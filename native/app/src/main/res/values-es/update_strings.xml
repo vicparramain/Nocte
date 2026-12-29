@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las actualizaciones de Nocte por GitHub (update/Updater.kt): Ajustes › Actualizaciones, en el grupo de Nocte, y Novedades en Inicio -->
+<resources>
+    <string name="section_updates">Actualizaciones</string>
+    <string name="settings_sub_updates">Esta versión y la siguiente, desde GitHub</string>
+    <string name="section_updates_note">Nocte busca una versión nueva una vez al día y se instala sola cuando nadie usa la tele, mejor de noche.</string>
+    <string name="settings_badge_update">Nueva</string>
+
+    <string name="updates_heading">Esta versión</string>
+    <string name="updates_state_off">Las actualizaciones están apagadas en esta versión.</string>
+    <string name="updates_state_never">Aún no ha buscado: lo hace sola una vez al día.</string>
+    <string name="updates_state_current">Es la versión más reciente.</string>
+    <string name="updates_state_checking">Buscando una versión nueva…</string>
+    <string name="updates_state_downloading">Descargando Nocte %1$s…</string>
+    <string name="updates_state_downloading_at">Descargando Nocte %1$s… %2$d %%</string>
+    <string name="updates_state_ready_os">Nocte %1$s está lista. Se instala sola cuando nadie usa la tele, mejor de noche.</string>
+    <string name="updates_state_ready">Nocte %1$s está lista. Se instala cuando nadie usa la tele; si Android pregunta antes, pulsa Instalar ahora.</string>
+    <string name="updates_state_asking">Nocte %1$s está lista. Android pregunta antes de instalarla: pulsa Instalar ahora.</string>
+    <string name="updates_state_permission">Nocte %1$s está lista. Antes, permite «Instalar apps desconocidas» a Nocte una vez, en los ajustes de la tele.</string>
+    <string name="updates_state_installing">Instalando Nocte %1$s…</string>
+    <string name="updates_failed_network">No pudo llegar a GitHub. Lo intentará más tarde.</string>
+    <string name="updates_failed_no_apk">Nocte %1$s no trae la versión para esta tele.</string>
+    <string name="updates_failed_no_sum">Nocte %1$s llegó sin su huella (SHA-256): no se instala.</string>
+    <string name="updates_failed_sha">La descarga de Nocte %1$s no coincidía con su huella: descartada.</string>
+    <string name="updates_failed_signature">Nocte %1$s no está firmada como esta: descartada.</string>
+    <string name="updates_failed_package">La descarga no era Nocte %1$s: descartada.</string>
+    <string name="updates_failed_space">No hay espacio para descargar Nocte %1$s.</string>
+    <string name="updates_failed_no_way">Nocte no puede instalarla sola sin su conexión con la tele: Ajustes › Ajustes de Android › Chromecast.</string>
+    <string name="updates_failed_install">Android no instaló Nocte %1$s. Instalar ahora lo intenta otra vez.</string>
+
+    <string name="updates_check_now">Buscar ahora</string>
+    <string name="updates_check_help">Busca una versión nueva de Nocte en GitHub. Lo hace sola una vez al día.</string>
+    <string name="updates_checked_never">Nunca</string>
+    <string name="updates_checked_today">Hoy, %1$s</string>
+    <string name="updates_checked_yesterday">Ayer, %1$s</string>
+    <string name="updates_said_checking">Buscando una versión nueva</string>
+    <string name="updates_install_now">Instalar ahora</string>
+    <string name="updates_install_help_os">La instala ya: Nocte se cierra un momento y vuelve sola.</string>
+    <string name="updates_install_help">La instala ya. Puede que Android te pregunte antes.</string>
+    <string name="updates_said_installing">Instalando Nocte %1$s</string>
+    <string name="updates_notes">Novedades de esta versión</string>
+    <string name="updates_notes_help">Lo que cambió en Nocte %1$s, como lo cuenta su versión.</string>
+    <string name="updates_notes_none">Sus notas llegan con la próxima comprobación.</string>
+
+    <string name="updates_unknown_heading">Para que se actualice sola</string>
+    <string name="updates_unknown">Instalar apps desconocidas</string>
+    <string name="updates_unknown_on">Permitido</string>
+    <string name="updates_unknown_off">Sin permitir</string>
+    <string name="updates_unknown_help">Permítelo una vez para que Nocte se actualice sola: OK abre la página de la tele. Si no se abre: Aplicaciones › Seguridad y restricciones › Fuentes desconocidas.</string>
+
+    <string name="novedades_title">Novedades de Nocte %1$s</string>
+    <string name="novedades_none">Nocte está al día: versión %1$s.</string>
+    <string name="novedades_ok">Entendido</string>
+    <string name="novedades_ready_title">Nocte %1$s está lista</string>
+    <string name="novedades_ready_asking">Android te pregunta antes de instalarla.</string>
+    <string name="novedades_ready_permission">Antes, permite «Instalar apps desconocidas» a Nocte una vez, en los ajustes de la tele: Ajustes › Actualizaciones te dice cómo.</string>
+    <string name="novedades_ready_later">Más tarde</string>
+</resources>

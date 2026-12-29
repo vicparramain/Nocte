@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared Nocte (Edition.kt): the main manifest without what NocteOS has only as the TV's home, by what the computer
+     granted it over adb, or for the household's own soundbar (which declares nothing here). An app opened from the TV's
+     own launcher (MainActivity's LEANBACK_LAUNCHER), never its home, on a TV where nothing is granted from a computer:
+     every permission it keeps is granted as it installs (INTERNET, the network's state, the exact alarms, the boot, the
+     music's foreground service and its wake lock) or asked of the household on the TV as a part first needs it (All files
+     access for Juegos, the microphone for Buscar's voice, the notifications for Avísame's reminders, the TV's listings for
+     the services' rows, the nearby devices for Panel rápido). Its package visibility is the main manifest's: Google TV's
+     launcher is on there and may answer the pages Ajustes de Android opens. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Nocte's own adb and KeyService back after an update (apps/SecureSettings.kt), Ajustes › Reposo's writes and Música
+         holding the TV's sleep off (music/MusicAwake.kt): only a computer grants it -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
+    <!-- Panel rápido's Wi-Fi name (quick/QuickReader.kt), which only the computer granted: nothing asks for it on the TV, and
+         the panel shows the Wi-Fi without its name -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+    <!-- Implied by libadb's manifest (no targetSdkVersion), which the shared Nocte never runs: All files access is Juegos' -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
+
+    <!-- Its updates through GitHub (update/SessionInstall.kt): its next version through Android's installer, by an update
+         of itself that asks for no action of the household where Android allows it. NocteOS installs by its own adb, and
+         declares neither. «Instalar apps desconocidas» is the household's, once, in the TV's own settings. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <uses-feature android:name="android.hardware.location" tools:node="remove" />
+    <uses-feature android:name="android.hardware.location.gps" tools:node="remove" />
+
+    <application>
+        <!-- The TV's home (Edition.HOME): Google TV's launcher stays the TV's -->
+        <activity-alias android:name=".HomeAlias" tools:node="remove" />
+        <!-- The remote's YouTube, Netflix and star buttons, which Google TV's launcher takes itself there, and Home held -->
+        <service android:name=".keys.KeyService" tools:node="remove" />
+        <!-- Cast's keeper at boot and the wireless debugging's pairing code: needed only while Google TV's launcher is off -->
+        <receiver android:name=".apps.CastBoot" tools:node="remove" />
+        <service android:name=".apps.PairingReader" tools:node="remove" />
+        <!-- Android's answer to its install session (update/SessionInstall.kt): the session's own PendingIntent alone -->
+        <receiver
+            android:name=".update.InstallStatus"
+            android:exported="false" />
+    </application>
+</manifest>

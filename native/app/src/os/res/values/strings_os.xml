@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NocteOS (Edition.kt): the household's edition, named so by its launcher's label alone. Everywhere else, in both
+     editions, it calls itself Nocte (brand_name and the words). -->
+<resources>
+    <string name="app_name" translatable="false">NocteOS</string>
+</resources>

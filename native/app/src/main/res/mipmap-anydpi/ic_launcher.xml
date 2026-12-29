@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nocte's icon (native/docs/brand/marca.html, A · Eclipse), drawn by native/tools/brand.py: the board's square on
+     the layers' 72 dp viewport; behind, the night's gradient; in front, the mark, the disc with its crescent of light
+     and its glow; its one colour for themed icons -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>

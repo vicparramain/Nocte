@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Oscuro, as kodyfin.palette has it: the window's ground before Compose draws -->
+    <color name="ground">#FF0A0B0E</color>
+    <!-- The night's ground (ui/look/Look.kt's Look.Night.middle, the night canvas's own): Android's splash screen, the
+         window's ground until Nocte's first frame, and Inicio's cover at its start (ui/EntryCover.kt) -->
+    <color name="brand_night">#FF0C0F15</color>
+</resources>

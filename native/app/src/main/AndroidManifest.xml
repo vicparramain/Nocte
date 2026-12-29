@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Jellyfin (GET requests only: jellyfin/Guard.kt refuses anything else) and the apps' banners -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Avísame cuando empiece (live/ReminderAlarms.kt): an exact alarm at a programme's start, granted as Nocte
+         installs from Android 13 (USE_EXACT_ALARM; SCHEDULE_EXACT_ALARM before), set again at boot; Android's notification
+         while another app is in front, which Android 13 and later ask the household for as the first reminder is set -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Juegos reads the household's games in Almacenamiento interno › Juegos and keeps their saves beside them (Juegos/.nocte),
+         and Tus fotos the folder Fotos and Send Files to TV's photos in Download (read and moved on the TV alone, never sent
+         anywhere): All files access, which the TV session grants once (appops set com.nocte.os MANAGE_EXTERNAL_STORAGE allow) -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Cast's keeper at every boot (apps/CastKeeper.kt) takes RECEIVE_BOOT_COMPLETED, declared once above for the
+         reminders; its adb connection to 127.0.0.1 needs INTERNET alone -->
+    <!-- Wireless debugging turned on again after a reboot (Settings.Global adb_wifi_enabled), and the key service back
+         among the accessibility services after an update (apps/SecureSettings.kt). A development permission: only the
+         computer grants it, once (tvspike.py home pairing: pm grant), and home restore takes it back -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <!-- Música's player (music/MusicService.kt): a media service that keeps playing while Nocte is browsed -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Panel rápido (quick/QuickReader.kt): the devices paired with the TV and which are connected (Dispositivos
+         cercanos), and the Wi-Fi's name, which Android tells only an app with the location permission while the TV's
+         location is on. Shown on the screen alone, never logged. Granted at install by tvspike.py (pm grant), with its undo;
+         where it was not, the panel asks Android's own question for the devices and shows the Wi-Fi without its name -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Seguir viendo's cards of the household's services and Recomendado en YouTube (apps/TvListings.kt): what the TV's apps
+         publish for Google TV's home (Watch Next, YouTube's recommended channel), read on the TV alone and never sent
+         anywhere. Android's own question asks for it as Ajustes › Inicio turns either on; tvspike.py grants it at install
+         (pm grant), with its undo -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
+    <!-- Nocte listening itself, Google's speech service without its window (ui/VoiceInput.kt): only while Voz listens -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- Panel rápido's permissions ask for no hardware: a TV without Bluetooth shows the tile so, and none has a GPS -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- Android 11+ package visibility: the apps row, the remote's app buttons, the launcher check -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <package android:name="com.google.android.youtube.tv" />
+        <package android:name="com.netflix.ninja" />
+        <package android:name="com.google.android.apps.tv.launcherx" />
+        <package android:name="com.google.android.tungsten.setupwraith" />
+        <package android:name="com.google.android.audioproxy" />
+        <package android:name="com.android.tv.settings" />
+        <!-- Google's speech recognition, which Buscar's mic names (ui/VoiceInput.kt) -->
+        <package android:name="com.google.android.tts" />
+        <!-- The TV's speech services, which Nocte listens through without their window -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <!-- The banner (Google TV's apps) and the icon: Nocte's brand (native/docs/brand/marca.html), drawn by native/tools/brand.py -->
+    <application
+        android:name=".NocteApp"
+        android:allowBackup="false"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Nocte">
+
+        <!-- Inicio, the glass benches and the player, picked by the intent's extras (MainActivity.kt) -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="density|keyboard|keyboardHidden|navigation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Panel rápido (docs/redesign: PanelRapido): a see-through window in a task of its own over whatever shows,
+             opened by Home held (keys/KeyService.kt) and by Inicio's clock; never in Recientes -->
+        <activity
+            android:name=".quick.QuickActivity"
+            android:configChanges="density|keyboard|keyboardHidden|navigation|screenLayout|screenSize|smallestScreenSize|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:resizeableActivity="false"
+            android:taskAffinity="${applicationId}.quick"
+            android:theme="@style/Theme.Nocte.Panel" />
+
+        <!-- Nocte as Android's HOME. Off until tools/tvspike.py's home step asks the app to turn it on
+             (DevProvider "home"), so the spike is never a home candidate on the TV before that. -->
+        <activity-alias
+            android:name=".HomeAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- The computer's way in over adb (content write/call): the config, the benches, HOME.
+             Exported, but it answers only the shell and root users (DevProvider.kt). Its authority, as every per-app
+             name, is the edition's (NocteOS's com.nocte.os.dev, the shared Nocte's com.nocte.tv.dev): several apps
+             of this code can live on one TV. -->
+        <provider
+            android:name=".dev.DevProvider"
+            android:authorities="${applicationId}.dev"
+            android:exported="true" />
+
+        <!-- Cast's credentials after every boot while Nocte is the home without Google TV (apps/CastKeeper.kt).
+             BOOT_COMPLETED is the system's alone to send; the receiver acts on nothing else. -->
+        <receiver
+            android:name=".apps.CastBoot"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+        <!-- Música's player: Media3's session service, so the music goes on while Nocte is browsed and the remote's
+             media keys reach it (music/MusicService.kt) -->
+        <service
+            android:name=".music.MusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+
+        <!-- The screensaver (docs/redesign: Salvapantallas). Android shows it only once the TV's settings
+             pick it (Settings.Secure screensaver_components), which waits for the household's OK. -->
+        <service
+            android:name=".dream.NocteDream"
+            android:exported="true"
+            android:label="@string/brand_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
+        <!-- The reminders' alarm, and Android's moments to set it again (live/ReminderAlarms.kt). Exported for those
+             broadcasts, which only the system sends; the alarm reaches it by its explicit intent. -->
+        <receiver
+            android:name=".live.ReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Nocte's updates through GitHub (update/UpdateJobs.kt): the daily look, the install at its moment, NocteOS's
+             looks after its update. Android's job scheduler alone binds it. -->
+        <service
+            android:name=".update.UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- The remote's YouTube, Netflix and star buttons once Google TV's launcher is off. Enabled
+             only by tools/tvspike.py's home step, never by itself. -->
+        <service
+            android:name=".keys.KeyService"
+            android:exported="true"
+            android:label="@string/keys_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/key_service" />
+        </service>
+
+        <!-- The code on Android's wireless debugging pairing screen, while a pairing started in Ajustes waits for it
+             (apps/PairingReader.kt). Off but for those minutes: Nocte turns it on and off itself (WRITE_SECURE_SETTINGS). -->
+        <service
+            android:name=".apps.PairingReader"
+            android:exported="true"
+            android:label="@string/pairing_reader_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/pairing_reader" />
+        </service>
+    </application>
+</manifest>
