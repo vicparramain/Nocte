@@ -58,7 +58,7 @@ fun SoundPanel(first: FocusRequester) {
     val hoursOptions = SoundbarHours.CHOICES.map { it to stringResource(R.string.sound_hours_value, hour(it), until) }
     val autoNote = stringResource(R.string.sound_auto_note, hour(state.from), until)
     val refusal = state.refused?.let { stringResource(if (it.dryRun) R.string.sound_refused_dry else R.string.sound_refused) }
-    LaunchedEffect(state.refused) { refusal?.let { bar.say(it) } }
+    LaunchedEffect(state.refused) { refusal?.let { bar.say(it, failed = true) } }
 
     PaneList {
         PaneSection(stringResource(R.string.sound_bar), first = true)

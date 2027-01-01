@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- A reminder's notification (live/ReminderAlarms.kt), drawn by native/tools/brand.py: Nocte's mark in its one
-     colour (native/docs/brand/marca.html: the disc's outline and the crescent), filling 20 of the 24 dp as Android
-     asks of a small icon. Android draws one by its shape alone, so it is white -->
+     colour (native/docs/brand/marca.html: the crescent whole and the night faint), filling 20 of the 24 dp as Android
+     asks of a small icon. Android draws one by its alpha alone, so it is white -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="182.4"
-    android:viewportHeight="182.4">
-    <path
-        android:fillType="evenOdd"
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M17.2,91.2a74,74 0 1,0 148,0a74,74 0 1,0 -148,0ZM23.2,91.2a68,68 0 1,0 136,0a68,68 0 1,0 -136,0Z" />
+    android:viewportWidth="132.96"
+    android:viewportHeight="132.96">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M19.897,64.897A76,76 0 1,1 117.503,162.503A72,72 0 1,0 19.897,64.897Z" />
+        android:pathData="M27.808,37.465A50,50 0 1,1 95.495,105.152A48,48 0 0,0 27.808,37.465Z" />
+    <path
+        android:fillAlpha="0.28"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.08,73.88a48,48 0 1,0 96,0a48,48 0 1,0 -96,0Z" />
 </vector>

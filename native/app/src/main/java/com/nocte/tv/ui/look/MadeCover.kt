@@ -33,9 +33,9 @@ data class MadeCover(val name: String?, val line: String?, val seed: String)
 /**
  * A title's own cover where Jellyfin keeps no picture of it, or its picture would not load (the household's wish of 10
  * December 2026: such cards were dark, with nothing to say what they were), in Nocte's language (the household, 28
- * December 2026: its pictures speak it, with no brand stamped on them): one of the night's tones ([Look.Live.tones],
- * picked by the title, so a row of them is not one colour and a title keeps its own), deep and quiet, and at its foot,
- * on the shade that keeps them legible on every tone ([Baked.madeCover]), its line as an eyebrow and its name in the
+ * December 2026: its pictures speak it, with no brand stamped on them): one of the night's six tones ([NightTone],
+ * picked by the title, so a row of them is not one colour and a title keeps its own) under a crescent of light, and at its foot,
+ * on the shade that keeps them legible on every tone ([NightArt.made], board 21), its line as an eyebrow and its name in the
  * kit's type ([Type.coverLine], [Type.coverName]), white alone, nothing glowing. The corners stay the cards' marks'.
  * Drawn at the card's size, where a picture would be, and so it moves with the card's lift as a picture does. Its words
  * stay within it ([coverFit]): a name whose longest word would not fit is set smaller, and it takes only the lines the
@@ -48,12 +48,12 @@ fun MadeCoverArt(cover: MadeCover, modifier: Modifier) {
     BoxWithConstraints(modifier) {
         val w = maxWidth.value.roundToInt().coerceAtLeast(1)
         val h = maxHeight.value.roundToInt().coerceAtLeast(1)
-        val tone = remember(cover.seed) { Math.floorMod(cover.seed.hashCode(), Look.Live.tones.size) }
-        val ground = remember(tone, w, h, scale) { Baked.madeCover(tone, w, h, scale) }
-        // A poster's (288, the one poster size) name at 36, a landscape card's (352 x 198) at 28, a small tile's smaller
-        val type = minOf(w * .125f, h * .142f, 36f).coerceAtLeast(COVER_FLOOR.toFloat()).roundToInt()
-        val pad = (minOf(w, h) * .085f).coerceIn(10f, 26f)
-        val lineSize = (type * .52f).roundToInt().coerceAtLeast(12)
+        val tone = remember(cover.seed) { NightTone.of(cover.seed) }
+        val ground = remember(tone, w, h, scale) { NightArt.made(tone, w, h, scale) }
+        // A poster's (288, the one poster size) name at board 21's 38, a landscape card's and a small tile's smaller
+        val type = minOf(w * .132f, h * .142f, 38f).coerceAtLeast(COVER_FLOOR.toFloat()).roundToInt()
+        val pad = (minOf(w, h) * .083f).coerceIn(10f, 26f)
+        val lineSize = (type * .45f).roundToInt().coerceAtLeast(12)
         val gap = type * .26f
         Image(ground, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         if (cover.name != null) {
@@ -62,7 +62,7 @@ fun MadeCoverArt(cover: MadeCover, modifier: Modifier) {
             }
             Column(Modifier.align(Alignment.BottomStart).padding(start = pad.dp, end = pad.dp, bottom = pad.dp)) {
                 if (cover.line != null) {
-                    BasicText(cover.line, style = Type.coverLine(lineSize), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(cover.line.uppercase(java.util.Locale.ROOT), style = Type.coverLine(lineSize), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(gap.dp))
                 }
                 BasicText(cover.name, style = Type.coverName(fit.size), maxLines = fit.lines, overflow = TextOverflow.Ellipsis)
@@ -92,7 +92,7 @@ private fun coverFit(measurer: TextMeasurer, name: String, line: String?, w: Int
         while (size > COVER_FLOOR && wide(longest, size) > room) size--
     }
     val over = if (line == null) 0f
-        else measurer.measure(line, Type.coverLine(lineSize), softWrap = false, maxLines = 1).size.height + gap * density
+        else measurer.measure(line.uppercase(java.util.Locale.ROOT), Type.coverLine(lineSize), softWrap = false, maxLines = 1).size.height + gap * density
     val oneLine = measurer.measure(name, Type.coverName(size), softWrap = false, maxLines = 1).size.height
     val lines = (((h - 2 * pad) * density - over) / oneLine.coerceAtLeast(1)).toInt().coerceIn(1, if (h > w) 5 else 3)
     return CoverFit(size, lines)

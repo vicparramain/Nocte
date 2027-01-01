@@ -7,7 +7,7 @@ plugins {
 // updater compares it, update/Updater.kt): X.Y.Z, each part 0 to 999, and its code X·1 000 000 + Y·1 000 + Z, so the code
 // rises with the name. Raised by hand before a version goes to the household's TV to be validated, never lowered.
 // -Pnocte.version=X.Y.Z builds another, for the updater's tests on the emulator (spike.md: Nocte, updates through GitHub)
-val nocteVersion: String = providers.gradleProperty("nocte.version").orNull ?: "0.1.0"
+val nocteVersion: String = providers.gradleProperty("nocte.version").orNull ?: "0.8.1"
 val nocteVersionCode: Int = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})""").matchEntire(nocteVersion)?.destructured
     ?.let { (major, minor, patch) -> major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt() }
     ?.takeIf { it > 0 }
@@ -68,7 +68,8 @@ android {
         // below). Both share the namespace, com.nocte.tv. The household's TV keeps the app it runs until its supervised
         // move to NocteOS, which installs beside it
         applicationId = "com.nocte.tv"
-        // RenderEffect and Surface.setFrameRate's change strategy: Android 12. The Streamer runs 14.
+        // NocteOS's: it runs on one TV, the household's Streamer, which has Android 14. The shared Nocte's is its own (plus,
+        // below)
         minSdk = 31
         targetSdk = 36
         versionCode = nocteVersionCode
@@ -120,11 +121,21 @@ android {
         // cores (games/Cores.kt)
         create("plus") {
             dimension = "edition"
+            // Its TV's Android is unknown too: Android 9 on, the oldest the shared Nocte was run on (31 December 2026,
+            // docs/spike.md, the shared Nocte: what an older Android leaves out). No library asks for more than 24, so
+            // nothing is overridden. Android 8 would want its own ways round (Typeface's weights, the installed app's
+            // signers, its long version code) and an image of its own to be seen on
+            minSdk = 28
             signingConfig = releaseSigning("com.nocte.tv")
+            // Compose's work for a screen reader, only while one reads (system/ScreenReaders.kt)
+            proguardFiles("proguard-plus.pro")
             buildConfigField("boolean", "OS", "false")
             buildConfigField("boolean", "PLUS", "true")
             ndk {
                 abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+                // Android 9's emulator image runs no ARM code: -Pnocte.x86 adds its ABI for that test alone, never for an
+                // APK that is published (native/tools/release.py refuses one)
+                if (providers.gradleProperty("nocte.x86").isPresent) abiFilters += "x86"
             }
         }
     }
@@ -160,6 +171,13 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // Does the shared Nocte ask an old Android for what it has not? `gradle.ps1 lintPlusDebug -Pnocte.api` runs those
+    // checks alone, against its minSdk (docs/spike.md, the shared Nocte)
+    if (providers.gradleProperty("nocte.api").isPresent) lint {
+        checkOnly += listOf("NewApi", "InlinedApi", "UnusedAttribute", "OldTargetApi", "ObsoleteSdkInt", "MissingPermission", "UnspecifiedRegisterReceiverFlag")
+        abortOnError = false
     }
 
     testOptions {
@@ -204,6 +222,8 @@ dependencies {
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
     // Live TV's risk check: Pluto TV's stitched HLS (the coordinator's addition, 7 December 2026)
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
+    // The household's IPTV lists (live/Iptv.kt, roadmap.md step 3): a list's channel may come by DASH, Media3's own module
+    implementation("androidx.media3:media3-exoplayer-dash:$media3")
     implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
     implementation("io.github.peerless2012:ass-media:0.5.1")
     // ass-media's own types (AssRender, AssTrack) at compile time, not only at run time
@@ -274,18 +294,20 @@ tasks.register("testDebugUnitTest") {
 // plays those keys on one screen instead; -Pshots.themes (mono, ember,mono or all) and .settle reach the tests as they are.
 // -Pshots.cost with .screen and .keys times what composing costs after each key, piece by piece (shots/PaneCost.kt);
 // with .trace=125 it follows the motion frame by frame instead, a key every 125 ms.
+// -Pshots.walk=inicio walks its rows faster than they move and checks where the focus lands (shots/FocusWalk.kt).
 // -Pshots.cold=1 opens each screen as after a cold start: no page shade baked yet (ShotTest's Options.cold).
 val shots = providers.gradleProperty("shots").isPresent
 val shotCost = providers.gradleProperty("shots.cost").isPresent
 val shotsDir = rootProject.layout.projectDirectory.dir("captures/shots").asFile.absolutePath
 val shotsPlusDir = rootProject.layout.projectDirectory.dir("captures/shots-plus").asFile.absolutePath
-val shotOptions = listOf("themes", "settle", "screen", "keys", "cold", "trace")
+val shotOptions = listOf("themes", "settle", "screen", "keys", "cold", "trace", "walk")
     .associateWith { providers.gradleProperty("shots.$it").orNull }.filterValues { it != null }
 val shotScreens = providers.gradleProperty("shots.only").orNull?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
 tasks.withType<Test>().configureEach {
     if (shots) {
         filter {
             when {
+                "walk" in shotOptions -> includeTestsMatching("com.nocte.tv.shots.FocusWalk")
                 shotCost -> includeTestsMatching("com.nocte.tv.shots.PaneCost")
                 "screen" in shotOptions -> includeTestsMatching("com.nocte.tv.shots.Keys")
                 shotScreens != null -> shotScreens.forEach { includeTestsMatching("com.nocte.tv.shots.Suite.$it") }

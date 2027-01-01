@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sources à la carte (Sources.kt: the wizard and Settings › Sources), Home without Jellyfin, the menu in Settings › Home,
+     and About. English sources; the Spanish UI lives in values-es/strings_sources.xml. -->
+<resources>
+    <!-- The sources, in Settings › Sources and in the wizard -->
+    <string name="section_sources">Sources</string>
+    <string name="settings_sub_sources">Where Nocte gets what you watch</string>
+    <string name="section_sources_note">Each source brings its places to the dock, its rows to Home and its results to Search. OK turns it on or off.</string>
+    <string name="sources_group">What you watch in Nocte</string>
+    <string name="sources_count">%1$d of %2$d</string>
+    <string name="source_jellyfin">Your Jellyfin</string>
+    <string name="source_jellyfin_note">Your films and series: Movies, Series, Anime and Documentaries, their rows on Home and their titles in Search.</string>
+    <string name="source_jellyfin_unset">Not connected yet: Settings › Setup › Set up again.</string>
+    <string name="source_jellyfin_next">Your films and series. You connect it in the next step.</string>
+    <string name="source_live">Live TV</string>
+    <string name="source_live_note">The free channels and their guide, in the dock and on Home.</string>
+    <string name="source_music">Music</string>
+    <string name="source_music_note">YouTube Music, radio and podcasts, and Keep listening on Home.</string>
+    <string name="source_games">Games</string>
+    <string name="source_games_note">The games in the TV\'s Juegos folder, and Keep playing on Home.</string>
+    <string name="source_services">Your apps and services</string>
+    <string name="source_services_note">The TV\'s apps on Home, what you left half-watched in them, and your services\' titles beside your own.</string>
+    <!-- What each source brings, in a sentence (Done, without Jellyfin) -->
+    <string name="source_live_phrase">live TV</string>
+    <string name="source_music_phrase">your music</string>
+    <string name="source_games_phrase">your games</string>
+    <string name="source_services_phrase">your apps</string>
+    <string name="sources_said_on">Source on: %1$s</string>
+    <string name="sources_said_off">Source off: %1$s</string>
+
+    <!-- The wizard's Sources step -->
+    <string name="setup_step_sources">Sources</string>
+    <string name="setup_step_sources_done">%1$d of %2$d on</string>
+    <string name="setup_step_jellyfin_off">Without Jellyfin</string>
+    <string name="setup_sources_title">What do you want to watch?</string>
+    <string name="setup_sources_body">Turn on what you have. Each source brings its places to the dock and its rows to Home; change it whenever you like in Settings › Sources.</string>
+    <string name="setup_done_without">Without Jellyfin, Home brings you %1$s. Should you want it one day, turn it on in Settings › Sources.</string>
+    <string name="setup_done_nothing">Nocte has no source on: turn one on in Settings › Sources.</string>
+
+    <!-- Home without Jellyfin -->
+    <string name="alone_live_coming_title">Live TV, in a moment</string>
+    <string name="alone_live_coming_note">Nocte is getting the channels and their guide ready: they come as soon as it has them.</string>
+    <string name="alone_live_off_title">Your Home, without live TV</string>
+    <string name="alone_live_off_note">To see what is on now here, turn on Live TV in Settings › Sources.</string>
+    <string name="alone_live_none_title">No channels for now</string>
+    <string name="alone_live_none_note">Nocte could not get the channels. It looks for them again in a while, or as you open Live TV.</string>
+    <string name="live_next_line">Next · %1$s · %2$s</string>
+
+    <!-- The menu in Settings › Home: its places, hidden and in the household's order -->
+    <string name="home_menu">Dock</string>
+    <string name="home_menu_note">Shows or hides it in the dock; Move changes its place.</string>
+    <string name="home_menu_home">Search is always the first of the dock. My list is over the clock, and Settings in the Quick panel.</string>
+
+    <!-- About -->
+    <string name="about_lead">Nocte brings together what you watch on the TV: your Jellyfin, live TV, your music, your games and your apps.</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_group_data">Data</string>
+    <string name="about_group_live">Live TV</string>
+    <string name="about_group_licences">Design and licences</string>
+    <string name="credit_weather">Weather data by Open-Meteo.com (CC BY 4.0), and the cities by GeoNames (CC BY 4.0); your network\'s place by GeoJS.</string>
+    <string name="credit_tmdb">Top 10, the sagas, your services\' titles and where to watch each, with data from TMDB: this product uses the TMDB API but is not endorsed or certified by TMDB. Where to watch: data by JustWatch.</string>
+    <string name="credit_trakt">Nocte uses Trakt but is not endorsed or certified by Trakt.</string>
+    <string name="credit_anime">Anime filler and recaps: MyAnimeList, through Jikan; its id mappings by Fribb\'s anime-lists.</string>
+    <string name="credit_skips">Skipping intros and credits: TheIntroDB, IntroDB and AniSkip.</string>
+    <string name="credit_music">YouTube and YouTube Music are trademarks of Google LLC, which does not endorse Nocte. Lyrics by LRCLIB; podcasts from the Apple Podcasts directory.</string>
+    <string name="credit_games">Games: box art by libretro-thumbnails; names by libretro-database; cores by libretro.</string>
+    <string name="credit_live">Channels and their guide: TDTChannels\' lists and guide (Apache License 2.0) and dobleM\'s guide; the free channels of Pluto TV, Samsung TV Plus (through i.mjh.nz) and Rakuten TV.</string>
+    <string name="credit_logos">Channel logos: dobleM\'s picons and Mediaset\'s image service; each logo is its channel\'s trademark.</string>
+    <string name="credit_look">The look and the brand are Nocte\'s own. Icons by Phosphor (MIT licence). Typefaces: Plus Jakarta Sans, and Inter for the subtitles (SIL Open Font License).</string>
+    <string name="credit_code">Parts of the code come from Vesper Home: Copyright (c) 2026 Horizon Home Kit contributors and Vesper Home contributors (MIT licence).</string>
+</resources>

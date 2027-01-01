@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
+import com.nocte.tv.Older
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
@@ -74,7 +75,7 @@ class DisplayWatch(private val activity: Activity, private val onChange: (ModeIn
         manager.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
     }
 
-    fun display(): Display? = activity.display
+    fun display(): Display? = Older.display(activity)
 
     fun current(): ModeInfo? = display()?.mode?.let { ModeInfo.of(it) }
 

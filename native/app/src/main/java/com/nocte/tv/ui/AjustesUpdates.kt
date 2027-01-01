@@ -107,10 +107,10 @@ internal fun UpdatesPanel(first: FocusRequester, onNotes: (FocusRequester) -> Un
             if (view.notes) stringResource(R.string.updates_notes_help, view.installed) else stringResource(R.string.updates_notes_none),
             Modifier.focusRequester(notesRow), chevron = view.notes, onClick = if (view.notes) ({ onNotes(notesRow) }) else null)
         if (!Edition.OS) {
-            PaneSection(stringResource(R.string.updates_unknown_heading))
+            PaneSection(stringResource(if (Updater.alone) R.string.updates_unknown_heading else R.string.updates_unknown_heading_asked))
             ValueSetting(stringResource(R.string.updates_unknown),
                 stringResource(if (mayInstall) R.string.updates_unknown_on else R.string.updates_unknown_off),
-                stringResource(R.string.updates_unknown_help), chevron = unknownPage != null,
+                stringResource(if (Updater.alone) R.string.updates_unknown_help else R.string.updates_unknown_help_asked), chevron = unknownPage != null,
                 onClick = unknownPage?.let { page ->
                     {
                         runCatching { SystemPages.open(context, page) }

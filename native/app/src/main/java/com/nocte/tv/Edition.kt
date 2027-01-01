@@ -36,6 +36,12 @@ object Edition {
      */
     const val TV_SETTINGS = OS
 
+    /**
+     * The remote's Home opening Nocte by a service its person switches on in the TV's own Accesibilidad (keys/HomeButton.kt). The
+     * shared Nocte's alone: NocteOS is the TV's home, and needs none.
+     */
+    const val HOME_BUTTON = PLUS
+
     /** The household's Sonos soundbar (sonos/): Ajustes › Sonido, the player's and Panel rápido's switches. NocteOS's alone. */
     const val SOUNDBAR = OS
 }

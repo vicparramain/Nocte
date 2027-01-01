@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nocte.tv.Out
+import com.nocte.tv.Source
+import com.nocte.tv.Sources
 import com.nocte.tv.dev.ConfigStore
 import com.nocte.tv.jellyfin.InicioRows
 import com.nocte.tv.jellyfin.Row
@@ -26,8 +28,14 @@ object AppsOnly {
     /** The rail's places that work without Jellyfin: Inicio, En directo, Música, Juegos and Ajustes. */
     val PLACES: Set<Place> = setOf(Place.HOME, Place.LIVE, Place.MUSIC, Place.GAMES, Place.SETTINGS)
 
-    /** Inicio's own rows that need no Jellyfin, in Inicio's first order (Server.inicio's). */
-    val ROWS: List<String> = listOf(InicioRows.LIVE, InicioRows.LISTENING, InicioRows.GAMES)
+    /**
+     * Inicio without Jellyfin's rows, in their first order (native/docs/roadmap.md, step 3): the household's channels, the
+     * services' Seguir viendo, Seguir escuchando and Seguir jugando (the desktop's plates but the first: ui/Escritorio.kt).
+     */
+    val ROWS: List<String> = listOf(InicioRows.LIVE, InicioRows.CONTINUE, InicioRows.LISTENING, InicioRows.GAMES)
+
+    /** Those rows' names, in the household's words (the strings'). */
+    data class Titles(val channels: String, val resume: String, val listening: String, val games: String)
 
     /** Whether Nocte runs without Jellyfin now: a state, so the rail and Inicio follow it at once. */
     var on by mutableStateOf(false)
@@ -62,15 +70,18 @@ object AppsOnly {
     fun places(all: List<Place>, alone: Boolean): List<Place> = if (!alone) all else all.filter { it in PLACES }
 
     /**
-     * Inicio's rows with the apps alone: Ahora en directo, Seguir escuchando and Seguir jugando unless hidden in Ajustes
-     * ([hidden]), each waiting to be filled by Inicio itself (taking no room while it has nothing), as Server.inicio makes
-     * them: the channels' and the games' cards landscape, the music's square covers.
+     * Inicio's rows without Jellyfin: Tus canales, Seguir viendo (the services' cards alone), Seguir
+     * escuchando and Seguir jugando, each of a source that is on ([off]: Sources) and unless hidden in Ajustes ([hidden]),
+     * each waiting to be filled by Inicio itself (taking no room while it has nothing), as Server.inicio makes them: the
+     * channels' and the games' cards landscape, the music's square covers; Seguir viendo always there, filled as the TV's
+     * listings come (TvRows).
      */
-    fun rows(live: String, liveNote: String, listening: String, games: String, hidden: Set<String>): List<Row> = listOfNotNull(
-        Row(InicioRows.LIVE, live, RowShape.LANDSCAPE, emptyList(), note = liveNote, pending = true),
-        Row(InicioRows.LISTENING, listening, RowShape.COVER, emptyList(), pending = true),
-        Row(InicioRows.GAMES, games, RowShape.LANDSCAPE, emptyList(), pending = true),
-    ).filter { it.key !in hidden }
+    fun rows(titles: Titles, hidden: Set<String>, off: Set<Source> = emptySet()): List<Row> = listOf(
+        Row(InicioRows.LIVE, titles.channels, RowShape.LANDSCAPE, emptyList(), pending = true),
+        Row(InicioRows.CONTINUE, titles.resume, RowShape.LANDSCAPE, emptyList()),
+        Row(InicioRows.LISTENING, titles.listening, RowShape.COVER, emptyList(), pending = true),
+        Row(InicioRows.GAMES, titles.games, RowShape.LANDSCAPE, emptyList(), pending = true),
+    ).filter { !InicioRows.nowhere(it.key, hidden) && Sources.rowOn(it.key, off) }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 }

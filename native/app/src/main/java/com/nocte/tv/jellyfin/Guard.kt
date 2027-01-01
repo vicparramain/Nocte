@@ -52,8 +52,8 @@ import java.net.Proxy
  * - The household's Sonos soundbar (sonos/; Kodyfin's, the household's wish of 2 December 2026, brought to Nocte on 9
  *   December): Modo noche and Mejora de diálogos are the speaker's own local control, plain HTTP on port 1400 of its
  *   private address on the home network (RFC 1918), asked by its name (sonos/SpeakerName: 10.0.0.5 is
- *   "10-0-0-5.soundbar.invalid", a name that never resolves anywhere; Android's network security config lets plain HTTP
- *   reach that domain alone). There only ([speakerVerdict]): its description by GET, and by POST to RenderingControl's
+ *   "10-0-0-5.soundbar.invalid", a name that never resolves anywhere, made when Android let plain HTTP reach listed
+ *   names alone). There only ([speakerVerdict]): its description by GET, and by POST to RenderingControl's
  *   control path, with no query, GetEQ and SetEQ (0 or 1) of NightMode and DialogLevel at InstanceID 0, the SOAPACTION
  *   header and the envelope saying the same. Nothing else reaches a speaker's name, nor a private address's port 1400.
  *   A SetEQ changes the household's sound: Nocte sends it for the household's switches and the night's hours, from the
@@ -368,10 +368,11 @@ class Guard(
     }
 
     /**
-     * Plain http within the home network alone: a second fence behind Android's policy (res/xml/network_security_config.xml),
-     * which lets plain http reach the soundbar's names alone, Jellyfin going by https (the household's server is https; 9
-     * December 2026: a Jellyfin at home over http, as its discovery gives it, would need the policy's cleartext again).
-     * Whatever the policy, this keeps plain http to the home network whatever the name: the connection's own address must
+     * Plain http within the home network alone, for the app's own client (NocteApp.http: the Jellyfin SDK's, the
+     * soundbar's, the radio's...). Android lets plain http through since 29 December 2026 (res/xml/
+     * network_security_config.xml: the household's IPTV lists may name any host, read by a client of their own,
+     * [ListReads]), so this is the fence: a Jellyfin at home over http, as its discovery gives it, passes; one anywhere
+     * else never. Whatever the name, the connection's own address must
      * be private (RFC 1918, IPv6's unique local), link-local or the device itself, reached directly. Anything else over http
      * fails here before a byte of the request leaves, a token or a password with it. A network interceptor, after the
      * connection is made: it sees each one, a redirect's too.
@@ -403,6 +404,34 @@ class Guard(
     class CleartextRefused : IOException("Nocte sends plain http only within the home network")
 
     /**
+     * What the household's IPTV lists read (live/Iptv.kt's ListHttp; the household, 29 December 2026: «permite http»): a
+     * list, its guide and its channels' streams, by http or https, at home or anywhere, as the household chose them. Their
+     * client (NocteApp.lists) reads there as nobody: GET alone, with no Authorization, Cookie or Jellyfin header. Added
+     * twice to that client, as [OutsideReads] is: before the connection, and on it (each hop of a redirect).
+     */
+    object ListReads : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val request = chain.request()
+            val why = verdict(request.method, request.headers.names())
+            if (why != null) {
+                Out.w("guard refused a list's read: $why")
+                throw ListRefused(why)
+            }
+            return chain.proceed(request)
+        }
+
+        /** Null when the request may go; else why not. */
+        fun verdict(method: String, headers: Set<String>): String? = when {
+            method != "GET" -> "a list's read only reads, by GET ($method)"
+            headers.any { it.lowercase() in OutsideReads.CREDENTIALS } -> "a list's read carries no credentials"
+            else -> null
+        }
+    }
+
+    /** A list's read that would not go as nobody, by GET ([ListReads]). */
+    class ListRefused(why: String) : IOException("Nocte reads a list only by GET, as nobody: $why")
+
+    /**
      * What Música's pódcasts read from the open web (music/Podcasts.kt, 9 December 2026): Apple's podcast directory by its
      * documented routes alone ([documented]), each podcast's own feed, its pictures and its episodes' sound, on whatever
      * hosts the feeds name; and the music session's pictures (the notification's, Google TV's media card: music/
@@ -427,7 +456,7 @@ class Guard(
         }
 
         /** Headers that would say who asks. */
-        private val CREDENTIALS = setOf("authorization", "proxy-authorization", "cookie", "x-emby-authorization",
+        val CREDENTIALS = setOf("authorization", "proxy-authorization", "cookie", "x-emby-authorization",
             "x-emby-token", "x-mediabrowser-token")
 
         /** Null when the request may go, as far as the request itself tells; else why not. */

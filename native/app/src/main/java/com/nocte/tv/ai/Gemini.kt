@@ -90,17 +90,6 @@ class Gemini(
     }
 
     /**
-     * True when Google takes the key for the model, false when it refuses it; AiError for anything else.
-     * Reading the model's description spends no quota.
-     */
-    suspend fun checkKey(): Boolean = try {
-        call("GET", "/models/$model")
-        true
-    } catch (e: AiError) {
-        if (e.kind == AiKind.KEY) false else throw e
-    }
-
-    /**
      * Ask the model, its answer JSON of [schema]. [budgetMs]: how long the tries may take, waits
      * included; [temperature]: the model's own (1.0 for Gemini 3) unless given. Text the household
      * reads asks 0.4: at 1.0 Flash-Lite misspelt Spanish now and then.

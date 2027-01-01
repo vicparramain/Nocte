@@ -6,7 +6,6 @@
     <string name="phone_off">Off: no phone can use Nocte.</string>
     <string name="phone_no_network">The TV is not on the home network right now.</string>
     <string name="phone_locked">Too many wrong codes. Leave this section and come back for a new one.</string>
-    <string name="phone_code">Code %1$s</string>
     <string name="phone_how">Scan it with the phone\'s camera, or open that address in its browser and type the code. One code for each phone.</string>
     <string name="phone_switch">Use Nocte from a phone</string>
     <string name="phone_paired">Phones paired</string>
@@ -73,6 +72,7 @@
     <string name="phone_web_sending_game" formatted="false">Sending %s…</string>
     <string name="phone_web_sent_game" formatted="false">%s is in Games.</string>
     <string name="phone_web_access">Nocte cannot keep games: give it access to all files in Settings › Games.</string>
+    <string name="phone_web_access_asked">Nocte cannot keep games: give it permission on the TV, in Settings › Games.</string>
     <string name="phone_web_unknown">Games cannot open that kind of file.</string>
     <string name="phone_web_room">It does not fit on the TV.</string>
     <string name="phone_web_too_long">It is too large.</string>
@@ -87,4 +87,8 @@
     <string name="phone_web_empty">That archive is empty.</string>
     <string name="phone_web_nothing_inside">There is no game for that console inside.</string>
     <string name="phone_web_updated">Nocte was updated on the TV: this is its new page.</string>
+    <string name="phone_web_digits">Numbers</string>
+    <string name="phone_web_arrows">Arrows</string>
+    <string name="phone_web_last">Previous channel</string>
+    <string name="phone_web_last_short">Previous</string>
 </resources>

@@ -11,7 +11,7 @@ import kotlin.math.min
 /**
  * What the daily request knows before it asks (Kodyfin's daily_input): the history sample, Elegidas para
  * ti's [candidates] (numbered 1..N), the themed rows' further ones ([more], the library's and then the
- * household's services'), today's carousel [picks] (numbered after them) and the last days' theme names.
+ * household's services') and the last days' theme names.
  */
 class DailyInput(
     val day: Long,
@@ -19,7 +19,6 @@ class DailyInput(
     val history: List<AiEntry>,
     val candidates: List<AiEntry>,
     val more: List<AiEntry>,
-    val picks: List<AiEntry>,
     val avoid: List<String>,
 ) {
     val offered: List<AiEntry> get() = candidates + more
@@ -27,16 +26,15 @@ class DailyInput(
 }
 
 /**
- * What the daily answer gives Inicio, checked: Elegidas para ti's titles with their reasons, the carousel's reasons, the
- * themed rows, and Para esta noche's title with its reason ([tonight]), which leads the carousel in the evening.
+ * What the daily answer gives Inicio, checked: Elegidas para ti's titles with their reasons, the themed rows, and Para esta
+ * noche's title with its reason ([tonight]), which leads Elegidas para ti in the evening.
  */
-class DailyResult(val chosen: List<Pair<UUID, String>>, val reasons: Map<UUID, String>, val themes: List<Theme>,
-                  val tonight: Pair<UUID, String>? = null) {
-    val empty: Boolean get() = chosen.isEmpty() && reasons.isEmpty() && themes.isEmpty() && tonight == null
+class DailyResult(val chosen: List<Pair<UUID, String>>, val themes: List<Theme>, val tonight: Pair<UUID, String>? = null) {
+    val empty: Boolean get() = chosen.isEmpty() && themes.isEmpty() && tonight == null
 }
 
 /**
- * Elegidas para ti, Para esta noche, the carousel's reasons and the themed rows, in one request to Gemini a
+ * Elegidas para ti, Para esta noche and the themed rows, in one request to Gemini a
  * day (Kodyfin's daily AI pass, kodyfin.ai): the library's titles never begun that suit the household's
  * taste ([Taste]) go as local numbers with only their name, year, kind, genres and rating, and the
  * household's history with their ratings; Gemini picks by number and writes the reasons and the rows'
@@ -68,14 +66,14 @@ object DailyAi {
 
     /**
      * The day's input: the taste from [history], the candidates from [library] (the library's films and
-     * series not watched, which [Taste.scored] sorts; none of [skip], none of today's [picks]), the themes'
+     * series not watched, which [Taste.scored] sorts; none of [skip]), the themes'
      * more and then the services' titles ([outside], [THEIRS] at most, none the history holds or the
      * library's offer), the last days' names ([avoid]).
      */
     fun input(day: Long, year: Int, history: History, library: List<LibraryTitle>, outside: List<OutsideCard>,
-              picks: List<AiEntry>, avoid: List<String>, skip: Set<UUID> = emptySet()): DailyInput {
+              avoid: List<String>, skip: Set<UUID> = emptySet()): DailyInput {
         val profile = Taste.profile(history)
-        val scored = Taste.scored(library, profile, history, day, year, skip + picks.mapNotNull { it.id }).map { it.second }
+        val scored = Taste.scored(library, profile, history, day, year, skip).map { it.second }
         val first = Taste.varied(scored, CANDIDATES, profile, PER_GENRE, SERIES_SHARE)
         val chosen = first.toHashSet()
         val pool = Taste.varied(scored.filter { it !in chosen }, Themes.POOL, profile, Themes.PER_GENRE, SERIES_SHARE)
@@ -83,10 +81,11 @@ object DailyAi {
         keys += history.started
         keys += history.finished.keys
         keys += history.said.filterValues { it != Said.SAVED }.keys
-        keys += picks.map { it.key }
+        // One of the library's another row has taken: its copy on a service neither
+        keys += library.filter { it.id in skip }.map { it.key }
         val theirs = outside.map { AiEntry.of(it) }.filter { keys.add(it.key) }.take(THEIRS)
         return DailyInput(day, year, Taste.sample(history, HISTORY, HISTORY_RATED), first.map { AiEntry.of(it) },
-            pool.map { AiEntry.of(it) } + theirs, picks, avoid)
+            pool.map { AiEntry.of(it) } + theirs, avoid)
     }
 
     // ----- the prompt -----
@@ -113,11 +112,9 @@ Motivos del tipo que buscamos (no los copies):
     private const val NO_HISTORY = "Aún no ha visto ni valorado nada."
     private const val CANDIDATES_HEADING = "Disponibles y sin ver (su título, año, tipo, géneros y nota de TMDb):"
     private const val CANDIDATES_WITH_PREMISES = "Disponibles y sin ver (su título, año, tipo, géneros y nota de TMDb; de algunos, también de qué va):"
-    private const val PICKS_HEADING = "Hoy, en el carrusel de Inicio:"
     private const val CHOSEN_TASK = "«Elegidas para ti»: elige unos %d títulos del 1 al %d que le vayan a encantar, el mejor primero, variados en géneros y con películas y series si las hay. Para cada uno, un motivo de 25 a 60 caracteres (una línea sobre su título cuando lo mira) con su gancho."
     /** Para esta noche (Kodyfin's idea, 8 December 2026): one of the same titles, the one that best follows what was watched lately. */
     private const val TONIGHT_TASK = "«Para esta noche»: elige del 1 al %d el título que mejor siga a lo que ha visto estos días, sobre todo a lo último, para verlo esta noche; puede ser uno de «Elegidas para ti». Su motivo, de 25 a 60 caracteres (una línea sobre su título), con su gancho y sin la palabra «noche», que ya va delante."
-    private const val PICKS_TASK = "«Carrusel»: un motivo para cada título del %d al %d, de 25 a 60 caracteres (una línea sobre su título), con su gancho."
     private val SAID_WORDS = mapOf(Said.LOVE to "Me encanta", Said.UP to "Me gusta", Said.DOWN to "No me gusta")
 
     /**
@@ -146,7 +143,7 @@ Motivos del tipo que buscamos (no los copies):
     private fun picked(first: Int, last: Int, count: Int): JSONObject =
         JSONObject().put("type", "array").put("maxItems", count).put("items", one(first, last))
 
-    /** (system, prompt, schema) of the daily request: the candidates numbered 1.., the picks after them. */
+    /** (system, prompt, schema) of the daily request: the candidates numbered 1... */
     fun prompt(input: DailyInput): Triple<String, String, JSONObject> {
         val parts = ArrayList<String>()
         parts += HISTORY_HEADING + "\n" + (if (input.history.isEmpty()) NO_HISTORY
@@ -161,18 +158,10 @@ Motivos del tipo que buscamos (no los copies):
             tasks += CHOSEN_TASK.format(min(CHOSEN, input.candidates.size), input.candidates.size)
             properties.put("elegidas", picked(1, input.candidates.size, CHOSEN + SPARE))
             required.put("elegidas")
-            // Para esta noche: one of the same titles, which Inicio puts first in the carousel in the evening
+            // Para esta noche: one of the same titles, which Inicio puts first in Elegidas para ti in the evening
             tasks += TONIGHT_TASK.format(input.candidates.size)
             properties.put("noche", one(1, input.candidates.size))
             required.put("noche")
-        }
-        if (input.picks.isNotEmpty()) {
-            val first = offered.size + 1
-            val last = first + input.picks.size - 1
-            parts += PICKS_HEADING + "\n" + input.picks.mapIndexed { index, entry -> line(entry, first + index) }.joinToString("\n")
-            tasks += PICKS_TASK.format(first, last)
-            properties.put("motivos", picked(first, last, input.picks.size))
-            required.put("motivos")
         }
         if (input.themed) {
             tasks += Themes.task(offered.size, input.avoid)
@@ -184,8 +173,8 @@ Motivos del tipo que buscamos (no los copies):
         return Triple(SYSTEM, parts.joinToString("\n\n"), schema)
     }
 
-    /** Whether there is anything to ask: candidates for Elegidas para ti or picks for their reasons. */
-    fun worthAsking(input: DailyInput): Boolean = input.candidates.size >= SHOWN_FEWEST || input.picks.isNotEmpty()
+    /** Whether there is anything to ask: candidates enough for Elegidas para ti. */
+    fun worthAsking(input: DailyInput): Boolean = input.candidates.size >= SHOWN_FEWEST
 
     // ----- the answer -----
 
@@ -221,8 +210,7 @@ Motivos del tipo que buscamos (no los copies):
      * What the answer gives Inicio: Elegidas para ti's titles with their reasons, checked and varied
      * ([Reasons.settle]: one that fails gives way to one made of the data), a title left without one left
      * out; Para esta noche's title, one of the same candidates, its reason checked alone (none without
-     * one); a reason for each carousel pick that has one; the themed rows ([Themes.read]), none repeating a
-     * title of Elegidas para ti or Para esta noche's.
+     * one); the themed rows ([Themes.read]), none repeating a title of Elegidas para ti or Para esta noche's.
      */
     fun result(answer: JSONObject, input: DailyInput): DailyResult {
         val history = input.history
@@ -237,12 +225,9 @@ Motivos del tipo que buscamos (no los copies):
             Reasons.settle(listOf(input.candidates[place] to said), history).single().takeIf { it.second.isNotEmpty() }
         }
         val tonight = night?.let { (entry, reason) -> entry.id?.let { it to reason } }
-        val lines = numbered(answer.optJSONArray("motivos"), input.offered.size + 1, input.picks).toMap()
-        val reasons = Reasons.settle(input.picks.mapIndexed { place, entry -> entry to (lines[place] ?: "") }, history)
-            .filter { it.second.isNotEmpty() }.mapNotNull { (entry, reason) -> entry.id?.let { it to reason } }.toMap()
         val themes = if (!input.themed) emptyList() else Themes.read(answer.optJSONArray("temas"), input.offered, history,
             input.avoid, input.year, (found.map { it.first.key } + listOfNotNull(night?.first?.key)).toSet())
-        return DailyResult(chosen, reasons, themes, tonight)
+        return DailyResult(chosen, themes, tonight)
     }
 
     /** The daily request: what it gives Inicio, and Gemini's answer (its usage and time) for the log. */

@@ -1,5 +1,6 @@
 package com.nocte.tv.phone
 
+import com.nocte.tv.live.IptvLists
 import org.json.JSONObject
 
 /**
@@ -37,41 +38,64 @@ data class PhoneWords(
     val game: String,
     val gameNote: String,
     val script: Map<String, String>,
+    /** Mando's two pads, the arrows' and the numbers' (Directo's channels), and the number pad's channel before. */
+    val digits: String = "Numbers",
+    val arrows: String = "Arrows",
+    val last: String = "Previous channel",
+    val lastShort: String = "Previous",
+    // Enviar's list for Directo (live/IptvLists.kt): its card's words, its fields' and its button's
+    val listKind: String = "",
+    val listTitle: String = "",
+    val listNote: String = "",
+    val listAddress: String = "",
+    val listName: String = "",
+    val listGuide: String = "",
+    val listButton: String = "",
 )
 
 /**
  * The phone's two pages, made on the TV: the pairing form (no script) and the app, whose script (assets/phone/app.js)
- * and style (app.css) the server serves itself. Every word is escaped; the script's words go as a JSON block it reads,
+ * and style (app.css, after the TV's own look, [PhoneLook]) the server serves itself. Every word is escaped; the script's words go as a JSON block it reads,
  * never runs (the page's policy runs no script of the page itself). Pure, tested.
  */
 object PhonePages {
-    fun pair(words: PhoneWords, note: String?): String = page(words, words.pairTitle, """
+    fun pair(words: PhoneWords, note: String?, look: PhoneLook = PhoneLook()): String = page(words, look, words.pairTitle, """
 <main class="pair">
-  <div class="brand">${mark()}<span>Nocte</span></div>
+  <div class="brand">${look.mark()}<span>Nocte</span></div>
   <h1>${esc(words.pairTitle)}</h1>
   <p>${esc(words.pairText)}</p>
   ${note?.let { """<p class="note" role="alert">${esc(it)}</p>""" } ?: ""}
   <form method="post" action="/pair" autocomplete="off">
     <label for="code">${esc(words.code)}</label>
     <input id="code" name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required>
-    <button type="submit">${esc(words.pairButton)}</button>
+    <button type="submit" class="wide">${esc(words.pairButton)}</button>
   </form>
 </main>""", script = false)
 
     /** The app's page; [build] (PhoneHost.build) goes to the script with its words. */
-    fun app(words: PhoneWords, build: String = ""): String = page(words, words.title, """
+    fun app(words: PhoneWords, build: String = "", look: PhoneLook = PhoneLook()): String = page(words, look, words.title, """
 <header>
-  <div class="brand">${mark()}<span>Nocte</span></div>
+  <div class="brand">${look.mark()}<span>Nocte</span></div>
   <div id="status" class="status" role="status" aria-live="polite"></div>
 </header>
 <main>
   <section id="remote" class="tab" data-tab="remote">
-    <div class="pad">
+    <div class="pads" role="group">
+      <button data-pad="arrows" aria-pressed="true">${svg(ARROWS)}<span>${esc(words.arrows)}</span></button>
+      <button data-pad="digits" aria-pressed="false">${svg(DIGITS)}<span>${esc(words.digits)}</span></button>
+    </div>
+    <div class="pad" data-pad-of="arrows">
       <button class="arrow up" data-key="up" aria-label="${esc(words.up)}">${svg(CHEVRON, "rotate(-90 12 12)")}</button>
       <button class="arrow left" data-key="left" aria-label="${esc(words.left)}">${svg(CHEVRON, "rotate(180 12 12)")}</button>
       <button class="ok" data-key="ok" aria-label="${esc(words.ok)}">OK</button>
       <button class="arrow right" data-key="right" aria-label="${esc(words.right)}">${svg(CHEVRON)}</button>
       <button class="arrow down" data-key="down" aria-label="${esc(words.down)}">${svg(CHEVRON, "rotate(90 12 12)")}</button>
+    </div>
+    <div class="digits" data-pad-of="digits" hidden>
+${(1..9).joinToString("\n") { """      <button data-key="$it">$it</button>""" }}
+      <button class="last" data-key="last" aria-label="${esc(words.last)}">${svg(LAST)}<span>${esc(words.lastShort)}</span></button>
+      <button data-key="0">0</button>
+      <button class="ok" data-key="ok" aria-label="${esc(words.ok)}">OK</button>
     </div>
     <div class="row">
       <button class="round" data-key="back" aria-label="${esc(words.back)}">${svg(BACK)}<span>${esc(words.back)}</span></button>
@@ -117,6 +141,16 @@ object PhonePages {
     <div id="systems" class="card" hidden></div>
     <div id="progress" class="progress" hidden><i id="progressBar"></i></div>
     <p id="sendNote" class="quiet" role="status" aria-live="polite"></p>
+    <form id="listForm" class="card" autocomplete="off">
+      <div class="kind">${esc(words.listKind)}</div>
+      <div class="name">${esc(words.listTitle)}</div>
+      <div class="line">${esc(words.listNote)}</div>
+      <textarea id="listAddress" rows="2" maxlength="${IptvLists.LONGEST_ADDRESS}" inputmode="url" autocapitalize="off" spellcheck="false" required placeholder="${esc(words.listAddress)}" aria-label="${esc(words.listAddress)}"></textarea>
+      <textarea id="listName" rows="1" maxlength="${IptvLists.LONGEST_NAME}" placeholder="${esc(words.listName)}" aria-label="${esc(words.listName)}"></textarea>
+      <textarea id="listGuide" rows="2" maxlength="${IptvLists.LONGEST_ADDRESS}" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="${esc(words.listGuide)}" aria-label="${esc(words.listGuide)}"></textarea>
+      <button type="submit" class="wide">${esc(words.listButton)}</button>
+    </form>
+    <p id="listSaid" class="quiet" role="status" aria-live="polite"></p>
   </section>
 </main>
 <nav>
@@ -127,18 +161,20 @@ object PhonePages {
 </nav>
 <script type="application/json" id="words">${json(if (build.isEmpty()) words.script else words.script + ("build" to build))}</script>""", script = true)
 
-    private fun page(words: PhoneWords, title: String, body: String, script: Boolean) = """<!doctype html>
+    private fun page(words: PhoneWords, look: PhoneLook, title: String, body: String, script: Boolean) = """<!doctype html>
 <html lang="${esc(words.lang)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0E0F13">
+<meta name="color-scheme" content="${look.scheme}">
+<meta name="theme-color" content="${look.ground}">
 <meta name="referrer" content="no-referrer">
 <title>${esc(title)}</title>
+<link rel="preload" href="/font.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/app.css">
-<link rel="icon" href="/icon.png">
-<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body>$body
 ${if (script) """<script src="/app.js"></script>""" else ""}
@@ -161,9 +197,6 @@ ${if (script) """<script src="/app.js"></script>""" else ""}
     /** The script's words as JSON that cannot end its block: every less-than sign written as its escape, u003c. */
     fun json(words: Map<String, String>): String = JSONObject(words as Map<*, *>).toString().replace("<", "\\u003c")
 
-    /** Nocte's icon (its launcher's: the mark on the night, native/tools/brand.py), served by the page itself. */
-    private fun mark() = """<img class="mark" src="/icon.png" alt="" width="32" height="32">"""
-
     private fun svg(path: String, transform: String? = null) =
         """<svg viewBox="0 0 24 24" aria-hidden="true"><path d="$path"${transform?.let { " transform=\"$it\"" } ?: ""} fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"""
 
@@ -179,5 +212,9 @@ ${if (script) """<script src="/app.js"></script>""" else ""}
     private const val KEYBOARD = "M4.5 5h15A2.5 2.5 0 0 1 22 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 16.5v-9A2.5 2.5 0 0 1 4.5 5zM6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M8 16h8"
     private const val SEND = "M22 2L11 13M22 2l-7 20-4-9-9-4z"
     private const val PHOTO = "M4.5 4h15A2.5 2.5 0 0 1 22 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-11A2.5 2.5 0 0 1 4.5 4zM2.5 16l5.5-5.5 4.5 4.5 3-3 6 6M15.5 8.5h.01"
+    /** The pads' own: four arrows out from the middle, a number's sign, and the way back to the channel before. */
+    private const val ARROWS = "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"
+    private const val DIGITS = "M10 3L8 21M16 3l-2 18M4 8.5h17M3 15.5h17"
+    private const val LAST = "M3 12a9 9 0 1 0 2.6-6.4L3 8M3 3v5h5"
     private const val GAME = "M6 9h4M8 7v4M15 10h.01M18 8h.01M7.5 4h9a5.5 5.5 0 0 1 5.4 6.5l-1 5.4a3 3 0 0 1-5.2 1.4L13.5 15h-3l-2.2 2.3a3 3 0 0 1-5.2-1.4l-1-5.4A5.5 5.5 0 0 1 7.5 4z"
 }

@@ -24,10 +24,10 @@ import com.nocte.tv.ui.look.PaneSection
 /**
  * A menu over the page (Aplicaciones' Mover and Quitar, Añadir app): its title, what it decides, the choices with the one
  * in use checked, a line of help. [pick] takes the index chosen; the focus goes back to [from]. A [chosen] of -1 is a menu:
- * nothing checked, the first choice focused.
+ * nothing checked, the first choice focused; [takesAway], which of them takes something away, in the danger's red.
  */
 class Asking(val title: String, val sub: String, val note: String?, val options: List<String>, val chosen: Int,
-             val pick: (Int) -> Unit, val from: FocusRequester)
+             val pick: (Int) -> Unit, val from: FocusRequester, val takesAway: Int = -1)
 
 /**
  * Ajustes › Reproducción as Vesper Home's pane: Idiomas (Audio, Subtítulos, Aspecto de los subtítulos, Recordar audio y
@@ -136,6 +136,6 @@ fun PlaybackPanel(first: FocusRequester, lookRow: FocusRequester, lookVersion: I
  */
 @Composable
 fun ChoiceDialog(asking: Asking, onClose: () -> Unit) {
-    GlassDialog(asking.title, asking.options.mapIndexed { index, option -> DialogChoice(option, checked = index == asking.chosen) },
+    GlassDialog(asking.title, asking.options.mapIndexed { index, option -> DialogChoice(option, checked = index == asking.chosen, danger = index == asking.takesAway) },
         focusAt = asking.chosen, onPick = asking.pick, onClose = onClose, sub = asking.sub, note = asking.note)
 }

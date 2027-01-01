@@ -1,6 +1,7 @@
 package com.nocte.tv.live
 
 import android.content.Context
+import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -8,6 +9,11 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import java.net.URLEncoder
 
 /**
@@ -17,10 +23,10 @@ import java.net.URLEncoder
  *   Infinity's own channels from Mediaset's image service, where dobleM's guide takes theirs. Pluto's, Samsung's and
  *   Rakuten's come in their own line-ups. TDTChannels' guide names no logo; its list names Facebook's and Twitter's
  *   profile pictures, one for several channels: never asked for.
- * - **When.** The live keeper's background pass fetches each new logo once, through Coil (its disk cache keeps it for the
- *   marks), and measures it ([LogoMeasure]); the lineup's file keeps what it measured ([LogoPlate]). A mark draws a logo
- *   only once it is measured, so no screen asks for one as it opens; one that cannot be had leaves the channel its
- *   monogram, and is asked for again at the next lineup.
+ * - **When.** The live keeper's pass fetches each new logo once, through Coil (its disk cache keeps it for the marks),
+ *   eight at a time, at once while Directo or the guide is open, and measures it ([LogoMeasure]); the lineup's file keeps
+ *   what it measured ([LogoPlate]). A mark draws a logo only once it is measured, so no mark asks for one as it is drawn;
+ *   one that cannot be had leaves the channel its monogram, and is asked for again at the next lineup.
  */
 object LiveLogos {
     /** dobleM's picons (github.com/davidmuma/picons_dobleM, its icon folder), by their names there. */
@@ -91,30 +97,41 @@ object LiveLogos {
     }
 
     /**
-     * [urls] fetched through Coil, [BATCH] at a time after [between] (the keeper's quiet moment), and measured: what each
-     * measured to, those that could not be had or drew nothing left out. Its disk cache keeps each for the marks.
+     * [urls] fetched through Coil, [BATCH] at a time and all of a batch at once, after [between] (the keeper's quiet
+     * moment, none while a live screen waits for them), and measured: what each measured to, those that could not be had or
+     * drew nothing left out; each batch handed to [measured] as it is done, so its marks draw then. Its disk cache keeps each
+     * for the marks. (Until 29 December 2026 one after another, a quiet moment before each batch: a fresh install's 44 logos
+     * took five minutes while the household watched.)
      */
-    suspend fun measure(context: Context, urls: Collection<String>, between: suspend () -> Unit): Map<String, LogoPlate> {
+    suspend fun measure(context: Context, urls: Collection<String>, between: suspend () -> Unit,
+                        measured: (Map<String, LogoPlate>) -> Unit = {}): Map<String, LogoPlate> = coroutineScope {
         val loader = SingletonImageLoader.get(context)
         val out = HashMap<String, LogoPlate>()
         for (batch in urls.chunked(BATCH)) {
             between()
-            for (url in batch) {
-                try {
-                    // Small and in memory's place, its pixels read: the marks ask for theirs at their own size
-                    val request = ImageRequest.Builder(context).data(url).size(LogoMeasure.SIZE).allowHardware(false)
-                        .memoryCachePolicy(CachePolicy.DISABLED).build()
-                    val bitmap = (loader.execute(request) as? SuccessResult)?.image?.toBitmap() ?: continue
-                    val pixels = IntArray(bitmap.width * bitmap.height)
-                    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-                    LogoMeasure.plate(pixels, bitmap.width, bitmap.height)?.let { out[url] = it }
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // A picture that cannot be read leaves its channel's monogram
-                }
+            val plates = batch.map { url -> async { url to plateOf(context, loader, url) } }.awaitAll()
+                .mapNotNull { (url, plate) -> plate?.let { url to it } }.toMap()
+            out.putAll(plates)
+            if (plates.isNotEmpty()) measured(plates)
+        }
+        out
+    }
+
+    /** One logo fetched and measured; none where it cannot be had or draws nothing (its channel keeps its monogram). */
+    private suspend fun plateOf(context: Context, loader: ImageLoader, url: String): LogoPlate? = try {
+        // Small and in memory's place, its pixels read: the marks ask for theirs at their own size
+        val request = ImageRequest.Builder(context).data(url).size(LogoMeasure.SIZE).allowHardware(false)
+            .memoryCachePolicy(CachePolicy.DISABLED).build()
+        (loader.execute(request) as? SuccessResult)?.image?.toBitmap()?.let { bitmap ->
+            withContext(Dispatchers.Default) {
+                val pixels = IntArray(bitmap.width * bitmap.height)
+                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+                LogoMeasure.plate(pixels, bitmap.width, bitmap.height)
             }
         }
-        return out
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
 }

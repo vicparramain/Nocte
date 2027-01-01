@@ -176,8 +176,10 @@ object TvRows {
     suspend fun refresh(context: Context) {
         val app = context.applicationContext
         val granted = TvListings.granted(app)
+        // Ajustes › Fuentes' services off: neither row reads anything (Sources)
+        val wanted = com.nocte.tv.Sources.on(app, com.nocte.tv.Source.SERVICES)
         val (cards, videos) = withContext(Dispatchers.IO) {
-            if (!granted) return@withContext emptyList<Title>() to emptyList()
+            if (!granted || !wanted) return@withContext emptyList<Title>() to emptyList()
             val logos = ProviderLogos.kept(app)
             val cards = if (!servicesWanted(app)) emptyList() else {
                 val chosen = CareerKeeper.mine(app).first
@@ -190,8 +192,11 @@ object TvRows {
             cards to videos
         }
         if (!told || cards != services || videos != youtube) {
-            Out.i(if (granted) "tv rows: ${cards.size} cards of the services for Seguir viendo, ${videos.size} videos of YouTube's"
-                else "tv rows: Android has not let Nocte read the TV's listings")
+            Out.i(when {
+                !wanted -> "tv rows: the services are off"
+                granted -> "tv rows: ${cards.size} cards of the services for Seguir viendo, ${videos.size} videos of YouTube's"
+                else -> "tv rows: Android has not let Nocte read the TV's listings"
+            })
             told = true
         }
         if (cards != services) services = cards

@@ -1,21 +1,16 @@
 package com.nocte.tv.ui
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,13 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -38,17 +29,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -60,23 +48,16 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.size.Scale
 import com.nocte.tv.Out
 import com.nocte.tv.R
-import com.nocte.tv.Tuning
 import com.nocte.tv.games.Access
 import com.nocte.tv.games.CoreState
 import com.nocte.tv.games.Cores
@@ -93,47 +74,47 @@ import com.nocte.tv.games.PlayFailure
 import com.nocte.tv.games.PlayProblem
 import com.nocte.tv.games.Saves
 import com.nocte.tv.games.StartFrom
+import com.nocte.tv.games.Storage
 import com.nocte.tv.games.Systems
-import com.nocte.tv.ui.look.ActionPill
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.nocte.tv.ui.look.ActionRow
+import com.nocte.tv.ui.look.GroupButton
+import com.nocte.tv.ui.look.BUTTON_H
+import com.nocte.tv.ui.look.BrisaGround
 import com.nocte.tv.ui.look.CardShape
-import com.nocte.tv.ui.look.Page
-import com.nocte.tv.ui.look.PageEmpty
-import com.nocte.tv.ui.look.PageEyebrow
-import com.nocte.tv.ui.look.PageGrid
-import com.nocte.tv.ui.look.PageHead
-import com.nocte.tv.ui.look.PageLoading
-import com.nocte.tv.ui.look.RowPivot
-import com.nocte.tv.ui.look.Shelf
-import com.nocte.tv.ui.look.ShelfCard
-import com.nocte.tv.ui.look.StillMoment
-import com.nocte.tv.ui.look.rememberPageShade
-import com.nocte.tv.ui.look.shelfHeight
-import com.nocte.tv.ui.look.ArtUnder
-import com.nocte.tv.ui.look.BarGlyph
-import com.nocte.tv.ui.look.Caps
-import com.nocte.tv.ui.look.DetailsCard
-import com.nocte.tv.ui.look.EYEBROW_INK
-import com.nocte.tv.ui.look.EmptyState
-import com.nocte.tv.ui.look.Icon
+import com.nocte.tv.ui.look.Counter
+import com.nocte.tv.ui.look.GameArt
+import com.nocte.tv.ui.look.KeyCaps
+import com.nocte.tv.ui.look.Home
 import com.nocte.tv.ui.look.Icons
+import com.nocte.tv.ui.look.Ink
 import com.nocte.tv.ui.look.LightRow
 import com.nocte.tv.ui.look.LoadingMark
-import com.nocte.tv.ui.look.MadeCover
-import com.nocte.tv.ui.look.MadeCoverArt
 import com.nocte.tv.ui.look.LocalCovered
-import com.nocte.tv.ui.look.LocalFrost
-import com.nocte.tv.ui.look.WallpaperGround
-import com.nocte.tv.ui.look.LocalLook
-import com.nocte.tv.ui.look.Look
 import com.nocte.tv.ui.look.MarkSize
+import com.nocte.tv.ui.look.MomentsSheet
 import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.Page
+import com.nocte.tv.ui.look.PageEyebrow
+import com.nocte.tv.ui.look.PageGrid
+import com.nocte.tv.ui.look.PageLoading
+import com.nocte.tv.ui.look.RowPivot
+import com.nocte.tv.ui.look.STATES_TOP
+import com.nocte.tv.ui.look.Shelf
+import com.nocte.tv.ui.look.ShelfCard
+import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.SpotlightWindow
+import com.nocte.tv.ui.look.LocalPageOpening
+import com.nocte.tv.ui.look.NightSign
+import com.nocte.tv.ui.look.NightTone
+import com.nocte.tv.ui.look.Tag
 import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.Ink
-import com.nocte.tv.ui.look.Gaps
-import com.nocte.tv.ui.look.PANEL_RADIUS
-import com.nocte.tv.ui.look.glass
+import com.nocte.tv.ui.look.WordLine
+import com.nocte.tv.ui.look.heldWaits
 import com.nocte.tv.ui.look.nudge
-import com.nocte.tv.ui.look.stillDim
+import com.nocte.tv.ui.look.rememberSettling
+import com.nocte.tv.ui.look.shelfCardHeight
+import com.nocte.tv.ui.look.shelfHeight
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -145,22 +126,23 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Juegos' page on the one anatomy (PageGrid, look.md 14): the focused game told by the page's head (its console, its
-// name, where it was left), its buttons as the head's pills, then a shelf per console, each focused shelf's heading
-// landing where the first one's stands, the shelves above it fading as they go up under the buttons
-/** The head while a game is told: its console on the first line, its name, what it is now on its line. */
-private const val HEAD_FIRST = true
-private const val HEAD_LINE = true
-/** The game's buttons: Continuar or Jugar, Partidas, Desde el principio, Eliminar (the head's pills). */
-private val BUTTONS_TOP = PageGrid.pillsTop(HEAD_FIRST, HEAD_LINE)
-/** The shelves' window, from the pills' foot: a shelf going up passes under its top. */
-private val ROWS_CLIP = BUTTONS_TOP + PageGrid.PILLS_H
-/** The first shelf's heading, where the focused shelf's lands; the next shelf's games show under it. */
-private val ROWS_TOP = PageGrid.contentTop(HEAD_FIRST, HEAD_LINE, pills = true)
-/** A game's screen whole, 4:3 ([CardShape.GAME]); Partidas' moments a little smaller ([CardShape.MOMENT]). */
+// Juegos is Inicio's page (Brisa's stage 1): the focused game in the window and its words beside it (SpotGrid.HERO), its
+// buttons under them, and a shelf per console. At rest the first shelf shows under the buttons; Down to it, the shelves
+// rise and the head goes smaller over them, as Inicio's open, each focused shelf's heading landing where the first one's
+// does, those above it fading as they go up
+/** The buttons' line under the words, Inicio's pick's. */
+private const val BUTTONS_TOP = 621
+private const val REST_GAP = 46
+/** The first shelf's heading at rest: under the buttons as a title's page's rows stand under its own. */
+private const val REST_TOP = BUTTONS_TOP + BUTTON_H + REST_GAP
+/** The shelves open, under the small head: Inicio's place for them. */
+private const val OPEN_TOP = Home.HERO_COMPACT_TOP + Home.HERO_COMPACT_H + Home.HERO_COMPACT_GAP
+/** Two of the game's buttons (the boards': 18). */
+/** A game's picture whole in its card (board 20: [CardShape.GAME]); Partidas' moments ([CardShape.MOMENT]). */
 private val GAME = CardShape.GAME
 private val MOMENT = CardShape.MOMENT
 /** A shelf from its heading to the next one's: the heading, the cards with their names, the shelves' gap. */
@@ -173,10 +155,6 @@ private const val CONTINUE_MAX = 12
  * without it; the cards and rows after them then glide into their places (Motion.glide).
  */
 private const val FOLD_MS = Motion.FADE_MS
-/** Partidas' sheet: its words, then its moments. */
-private const val SHEET_H = 568
-private const val MOMENTS_TOP = 204
-
 /** A game's pictures as the rows draw them: its card's, its hero's, and where it was left (its newest automatic state's). */
 internal data class GamePictures(val card: String? = null, val hero: String? = null, val saved: String? = null)
 
@@ -244,7 +222,7 @@ internal class GameDeletion(val ask: suspend (Game) -> GamesKeeper.DeleteAsk,
  * (GamesKeeper).
  */
 @Composable
-fun JuegosScreen(refresh: Int, onPlay: (Launch) -> Unit, onPlace: (Place) -> Boolean, onBack: () -> Unit) {
+fun JuegosScreen(refresh: Int, onPlay: (Launch) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     remember { GamesKeeper.load(context.applicationContext) }
@@ -260,8 +238,7 @@ fun JuegosScreen(refresh: Int, onPlay: (Launch) -> Unit, onPlace: (Place) -> Boo
     val pictures by GamesKeeper.pictures.collectAsState()
     val cores by Cores.all.collectAsState()
     // What each game has kept: read off the main thread when the games or their pictures change, and after a game
-    val kept by produceState(Triple(emptyMap<String, Long>(), emptyMap<String, List<ShownSlot>>(), emptyMap<String, GamePictures>()),
-        library, pictures, refresh) {
+    val kept by produceState<Triple<Map<String, Long>, Map<String, List<ShownSlot>>, Map<String, GamePictures>>?>(null, library, pictures, refresh) {
         val games = library?.games ?: return@produceState
         value = withContext(Dispatchers.IO) { keptOf(context, games) }
     }
@@ -277,7 +254,11 @@ fun JuegosScreen(refresh: Int, onPlay: (Launch) -> Unit, onPlace: (Place) -> Boo
     val deletion = remember {
         GameDeletion({ game -> GamesKeeper.ask(game) }, { game, saves, after -> GamesKeeper.delete(context, game, saves, after) })
     }
-    val data = JuegosData(access, library, kept.first, kept.second, kept.third, pads, cores)
+    // The page comes in once it knows which game goes first (PageOpening): the household's last, never another for a moment
+    val opening = LocalPageOpening.current
+    val known = kept != null || library == null
+    LaunchedEffect(known) { if (known) opening.whole = true }
+    val data = JuegosData(access, library, kept?.first.orEmpty(), kept?.second.orEmpty(), kept?.third.orEmpty(), pads, cores)
     JuegosContent(data, starting, problem, deletion,
         onStart = { start ->
             if (starting != null) return@JuegosContent
@@ -299,8 +280,8 @@ fun JuegosScreen(refresh: Int, onPlay: (Launch) -> Unit, onPlace: (Place) -> Boo
                 }
             }
         },
-        onPermission = { openAllFilesAccess(context) },
-        onPlace = onPlace, onBack = onBack)
+        onPermission = { Storage.ask(context) },
+        onScan = { GamesKeeper.scan() }, onBack = onBack)
 }
 
 /** When each game was last left, how many moments it keeps, and its pictures' addresses (the files Nocte keeps). */
@@ -322,22 +303,14 @@ private fun keptOf(context: Context, games: List<Game>): Triple<Map<String, Long
     return Triple(played, slots, pictures)
 }
 
-private fun fileAddress(file: File) = Uri.fromFile(file).toString()
+/** A picture Nocte keeps in a file, as Coil asks for it. */
+internal fun fileAddress(file: File) = Uri.fromFile(file).toString()
 
-/** Android's All files access for Nocte: its own page where the TV has one, else Nocte's app page. */
-internal fun openAllFilesAccess(context: Context) {
-    val tries = listOf(
-        Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName)),
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)),
-    )
-    for (intent in tries) {
-        if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
-    }
-    Out.i("games: no page for All files access")
-}
+/** Why Juegos cannot be read yet, and how to give it leave, as this Android asks for it ([Storage]). */
+internal val gamesAccessNote: Int get() = if (Storage.ASKED_OVER) R.string.games_no_access_note_asked else R.string.games_no_access_note
 
 /** Where the focus is: the game's buttons, the rows, or the top bar (the round buttons, the music's capsule). */
-private enum class GamesZone { BUTTONS, ROWS, TOP }
+private enum class GamesZone { BUTTONS, ROWS }
 
 /**
  * The game's buttons, each with its own focus, so the focus stays on one as others come and go (a game never left): the
@@ -349,9 +322,10 @@ private enum class HeroButton { PLAY, SAVES, RESTART, DELETE }
 private val MOVES = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight)
 
 /**
- * Juegos as drawn from what it is given (the shots draw it so), Inicio's page: the focused game's picture full screen under
- * Inicio's shade, its words in the compact spotlight, its buttons under them, the rows under the buttons. Up and Down go by
- * hand between the top bar, the buttons and the rows (Compose's search would skip the rows faded away above the focus);
+ * Juegos as drawn from what it is given (the shots draw it so), Inicio's page: the focused game's picture whole in the
+ * window, its words beside it, its buttons under them, the rows under the buttons; on the rows, the head smaller and the
+ * rows up under it. Up and Down go by hand between the top bar, the buttons and the rows (Compose's search would skip the
+ * rows faded away above the focus);
  * Left and Right at a row's ends keep the focus with the look's nudge. OK held on a game opens its menu. Its Eliminar de
  * la tele, as the buttons' Eliminar, asks first (Cancelar focused); then the game's cards and the rows it leaves empty
  * fade away, Juegos lists again in place, the rows after them move into their places and the focus goes to the game now
@@ -360,24 +334,23 @@ private val MOVES = setOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<String, PlayProblem>?, deletion: GameDeletion,
-                           onStart: (GameStart) -> Unit, onPermission: () -> Unit, onPlace: (Place) -> Boolean, onBack: () -> Unit) {
+                           onStart: (GameStart) -> Unit, onPermission: () -> Unit, onScan: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val look = LocalLook.current
     val covered = LocalCovered.current
     val menus = LocalCardMenus.current
     val scope = rememberCoroutineScope()
     val rows = remember(data.library, data.played, data.access) {
         if (data.access == Access.MISSING) emptyList() else gameRows(context.getString(R.string.games_row_continue), data.library, data.played)
     }
-    val permission = remember { FocusRequester() }
+    // Nothing to show and the way out of it, which has the focus: Android's permission, or the folder read again
+    val wayOut = remember { FocusRequester() }
+    val barred = data.access == Access.MISSING || data.library?.games?.isEmpty() == true
     val rowFocus = remember { HashMap<String, RowFocus>() }
     val rowStates = remember { HashMap<String, LazyListState>() }
     val buttons = remember { HeroButton.entries.associateWith { FocusRequester() } }
-    val topButtons = remember { List(3) { FocusRequester() } }
     val root = remember { FocusRequester() }
     var zone by remember { mutableStateOf(GamesZone.BUTTONS) }
     var button by remember { mutableStateOf(HeroButton.PLAY) }
-    var topAt by remember { mutableIntStateOf(0) }
     var focusedRowKey by remember { mutableStateOf<String?>(null) }
     var focusedGame by remember { mutableStateOf<Game?>(null) }
     var restedGame by remember { mutableStateOf<Game?>(null) }
@@ -401,7 +374,10 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
     }
     SideEffect {
         drawn.keys = rowKeys
-        if (focusedRowKey != focusedKey) focusedRowKey = focusedKey
+        // Only once a row has had the focus: until then the page tells the first row's, whichever comes to be it. Kept from the first
+        // rows that came, Seguir jugando arriving over them left Juegos told by the second row, and Back went to its start before
+        // it went out (the household, 30 December 2026: «tengo que dar dos veces atrás para salir»)
+        if (focusedRowKey != null && focusedRowKey != focusedKey) focusedRowKey = focusedKey
     }
     val focusedRow = rowKeys.indexOf(focusedKey).coerceAtLeast(0)
     val rested = restedGame ?: focusedGame
@@ -434,8 +410,7 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
     fun focusBack() {
         when {
             partidas != null || deleteWanted != null -> Unit
-            zone == GamesZone.TOP -> runCatching { topButtons[topAt].requestFocus() }
-            data.access == Access.MISSING -> runCatching { permission.requestFocus() }
+            barred -> runCatching { wayOut.requestFocus() }
             rows.isEmpty() || subject == null -> runCatching { root.requestFocus() }
             zone == GamesZone.BUTTONS -> focusButton(button)
             // Its card fades away: the focus waits on the page until Juegos lists again
@@ -444,12 +419,7 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
         }
     }
 
-    /** Up from the page's top: the music's mark while a song is queued, else Buscar. */
-    fun toTop() {
-        if (!CapsuleKeys.reach()) runCatching { topButtons[0].requestFocus() }
-    }
-
-    /** Down from the top bar: back to the buttons (the permission's where it is missing). */
+    /** Down from the status corner: back to the buttons (the permission's where it is missing). */
     fun fromTop(): Boolean {
         zone = GamesZone.BUTTONS
         focusBack()
@@ -461,7 +431,7 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
             zone == GamesZone.ROWS && focusedRow > 0 -> focusRow(focusedRow - 1)
             // Up from the rows lands on the game's first button, never on Eliminar left focused for another game
             zone == GamesZone.ROWS -> focusButton(HeroButton.PLAY)
-            else -> toTop()
+            else -> CornerWay.reach()
         }
     }
 
@@ -470,7 +440,6 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
             // The rows rest under the buttons from their first: Down goes to it
             GamesZone.BUTTONS -> focusRow(0)
             GamesZone.ROWS -> if (focusedRow < rows.lastIndex) focusRow(focusedRow + 1)
-            GamesZone.TOP -> Unit
         }
     }
 
@@ -532,14 +501,12 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
     val menuShown = menus.shown != null
     val asked = deleteWanted != null
     val settled = leaving == null
-    // Not while the rail holds the focus (Left at the page's edge): Right gives it back to the piece it came from
-    val railHolds = LocalRail.current?.holds == true
-    // The page's content comes with its shade (Page waits for it, the theme's baked once): the focus goes in once it has
-    val shaded = rememberPageShade(look) != null
-    LaunchedEffect(holding, onRoot, covered, rows.isEmpty(), subject == null, sheetShown, data.access, menuShown, asked, settled,
-        railHolds, shaded) {
-        if (covered || sheetShown || menuShown || asked || railHolds || !shaded) return@LaunchedEffect
-        if (holding && !(onRoot && settled && rows.isNotEmpty() && subject != null)) return@LaunchedEffect
+    // Not while the status corner holds it: it gives it back to the piece it came from
+    val away = focusAway()
+    LaunchedEffect(holding, onRoot, covered, rows.isEmpty(), subject == null, sheetShown, barred, menuShown, asked, settled,
+        away) {
+        if (covered || sheetShown || menuShown || asked || away) return@LaunchedEffect
+        if (holding && !(onRoot && (barred || settled && rows.isNotEmpty() && subject != null))) return@LaunchedEffect
         awaitFrame()
         focusBack()
     }
@@ -550,11 +517,20 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
             if (!covered && !sheetShown && !menuShown && !asked) focusButton(HeroButton.PLAY)
         }
     }
-    // The spotlight tells the first game at once, then a game only once the focus rests on it (Inicio's rule)
-    LaunchedEffect(focusedGame) {
-        if (restedGame != null) delay(HERO_REST_MS)
-        restedGame = focusedGame
+    // The spotlight tells the first game at once, then a game only once the focus rests on it (Inicio's rule); the focused
+    // game read in a snapshot, never in the page's body, which each press composed again whole
+    LaunchedEffect(Unit) {
+        snapshotFlow { focusedGame }.collectLatest { game ->
+            if (restedGame != null) heroRest()
+            restedGame = game
+        }
     }
+    // Down from the buttons and Up from the first row are one move, Inicio's: the rows rise under the head as it goes
+    // smaller about its window's top right and the buttons fade, on one time and curve
+    val open = zone == GamesZone.ROWS
+    val raised by animateFloatAsState(if (open) 1f else 0f, Motion.glide(if (open) Motion.PAGE_IN_MS else Motion.PAGE_OUT_MS), label = "raised")
+    val buttonsShown by animateFloatAsState(if (open) 0f else 1f, Motion.fade(if (open) Motion.PAGE_OUT_MS else Motion.PAGE_IN_MS),
+        label = "buttons")
     // The rows move only here: the focused one's heading to the first row's line on the app's follow, a held key taking it
     // on from where it is, at its speed; at rest under the buttons from their first. Menos animaciones: there at once
     val scroll = remember { Animatable(0f) }
@@ -585,15 +561,14 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
         return true
     }
 
-    // The game's picture, as the canvas under the page and its shade: a moment of play, else its title screen; a game with
-    // no picture keeps the last one's
-    val picture = subject?.let { data.pictures[it.key] }?.let { it.hero ?: it.card }
-    val lastPicture = remember { arrayOfNulls<String>(1) }
-    if (picture != null) lastPicture[0] = picture
-    val heroPicture = picture ?: lastPicture[0]
+    // The game's picture in the window: a moment of play, else its title screen; its colour is the window's light
+    val pictures = subject?.let { data.pictures[it.key] }
+    val art = subject?.let { WindowArt(it.key, pictures?.hero ?: pictures?.card) }
+    rememberCoverTone(art?.picture, seed = art?.key)
     Page(Modifier
         .drawWithContent { if (!covered) drawContent() }
-        .background(look.ground)
+        // Before the page's own handling of the keys, which goes from row to row
+        .heldWaits { scrolledRow * GAMES_ROW - scroll.value }
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown || sheetShown || deleteAsk != null) return@onPreviewKeyEvent false
             // Back as on every page of rows: from anywhere (a row, a game along it, the top bar) to Juegos as it opened, the
@@ -605,7 +580,6 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
                 return@onPreviewKeyEvent true
             }
             // The top bar moves its own focus
-            if (zone == GamesZone.TOP) return@onPreviewKeyEvent false
             // While a deleted game's card fades away the focus stays put
             if (leaving != null && event.key in MOVES) return@onPreviewKeyEvent true
             when (event.key) {
@@ -628,82 +602,77 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
         }
         .focusRequester(root)
         .focusable(),
-        // The theme's wallpaper washed with the focused game's colour under the page's shade: a game's pixels grown to the
-        // screen's size made its score as tall as the top bar (the PC's shots, 13 December), so the page shows its colours
-        // without its pixels ([SoftArt]). HeroBackdrop still reads the picture, for that colour and for the pages laid over
-        // Juegos, and draws nothing. With none yet (the folder's first reading, an empty Juegos), what lay under it, dimmed
         canvas = {
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }) { HeroBackdrop(heroPicture) }
-            SoftArt()
-            val bare by animateFloatAsState(if (heroPicture == null) 1f else 0f, Motion.fade(), label = "under")
-            if (bare > 0f) {
-                Box(Modifier.fillMaxSize().graphicsLayer {
-                    alpha = bare
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }) { ArtUnder(SHEET_DIM) }
+            BrisaGround()
+            if (art != null) SpotlightWindow {
+                // Its screen whole, in its console's own shape, over its own colours; with none, a picture of the night's, as a genre's
+                HeroBackdrop(null, standIn = art.picture, lying = false)
+                FadeSwap(art.takeIf { it.picture == null }) { NightSign(NightTone.of(it.key), Icons.game, Modifier.fillMaxSize()) }
             }
-        }
-    ) {
-        // The page's head tells the game the focus rests on (its console, its name, what it is now), fading from one to
-        // the next; with none to tell (the folder's first reading, no games, no leave to read them), Juegos' own name, as
-        // every place has it, its sentence or the loading mark where its content comes
+        }, shade = false) {
+        // The head tells the game the focus rests on (its console, its name, where it was left), fading from one to the next
+        // as Inicio's; with none to tell (the folder's first reading, no games, no leave to read them), Juegos' own name, as
+        // every place has it, and under it the wait, or what is missing and the way out of it
         val spot = subject?.let { gameSpot(it, data, starting, problem) }
-        val heads = remember { HashMap<String, SpotText>() }
-        if (spot != null) heads[spot.key.toString()] = spot
-        val juegos = stringResource(Place.GAMES.label)
-        FadeSwap(spot?.key?.toString() ?: "") { shown ->
-            val told = heads[shown]
-            if (told == null) PlaceTitle(juegos)
-            // What it is now (where it was left, its emulator coming, why it would not start), then who made it or its versions
-            else PageHead(told.name, first = { PageEyebrow(told.eyebrow.orEmpty()) },
-                line = listOfNotNull(told.note, told.line).joinToString(" · "))
-        }
+        InicioSpotlight(spot, compact = open)
+        FadeSwap(subject == null) { alone -> if (alone) PlaceTitle(stringResource(Place.GAMES.label)) }
 
         when {
-            data.access == Access.MISSING -> NoAccess(permission, onPermission)
-            data.library != null && data.library.games.isEmpty() -> PageEmpty(stringResource(R.string.games_empty_title),
-                line = stringResource(R.string.games_empty_note), icon = Icons.game)
+            data.access == Access.MISSING -> WayOut(stringResource(R.string.games_no_access_title), stringResource(gamesAccessNote),
+                Icons.game, stringResource(R.string.games_open_permission), Icons.gear, onPermission,
+                Modifier.offset(PageGrid.GUTTER.dp, STATES_TOP.dp), Modifier.focusRequester(wayOut))
+            barred -> WayOut(stringResource(R.string.games_empty_title), stringResource(R.string.games_empty_note), Icons.game,
+                stringResource(R.string.games_look_again), Icons.restart, onScan,
+                Modifier.offset(PageGrid.GUTTER.dp, STATES_TOP.dp), Modifier.focusRequester(wayOut))
             subject != null -> {
-                // Continuar (or Jugar), Partidas, Desde el principio and Eliminar as the head's pills
-                Row(Modifier.offset(PageGrid.GUTTER.dp, BUTTONS_TOP.dp), horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    fun Modifier.button(which: HeroButton) = focusRequester(buttons.getValue(which))
-                        .onFocusChanged {
-                            if (it.isFocused) {
-                                zone = GamesZone.BUTTONS
-                                button = which
-                            }
+                // Reanudar (or Jugar), Partidas, Desde el principio and Eliminar under the words, going as the rows rise
+                fun button(which: HeroButton, icon: ImageVector, words: String, act: () -> Unit) =
+                    GroupButton(icon, words, Modifier.focusRequester(buttons.getValue(which)), danger = which == HeroButton.DELETE, key = which, onClick = act)
+                ActionRow(button(HeroButton.PLAY, Icons.play, stringResource(if (hasSave) R.string.games_continue else R.string.games_play)) {
+                    onStart(GameStart(subject, if (hasSave) StartFrom.Left else StartFrom.Beginning))
+                }, listOfNotNull(
+                    if (hasSlots) button(HeroButton.SAVES, Icons.save, stringResource(R.string.games_saves)) { partidas = subject } else null,
+                    if (hasSave) button(HeroButton.RESTART, Icons.restart, stringResource(R.string.games_from_start)) {
+                        onStart(GameStart(subject, StartFrom.Beginning))
+                    } else null,
+                    button(HeroButton.DELETE, Icons.trash, stringResource(R.string.games_delete)) { askDelete(subject) },
+                ), Modifier
+                    .offset(PageGrid.GUTTER.dp, BUTTONS_TOP.dp)
+                    .graphicsLayer {
+                        alpha = buttonsShown
+                        compositingStrategy = CompositingStrategy.ModulateAlpha
+                    }, onFocused = { which, on ->
+                        if (on) {
+                            zone = GamesZone.BUTTONS
+                            button = which as HeroButton
                         }
-                        .nudge(first = which == shownButtons.first(), last = which == shownButtons.last())
-                    ActionPill(stringResource(if (hasSave) R.string.games_continue else R.string.games_play), Icons.play,
-                        onClick = { onStart(GameStart(subject, if (hasSave) StartFrom.Left else StartFrom.Beginning)) },
-                        modifier = Modifier.button(HeroButton.PLAY), primary = true)
-                    if (hasSlots) {
-                        ActionPill(stringResource(R.string.games_saves), Icons.save, onClick = { partidas = subject },
-                            modifier = Modifier.button(HeroButton.SAVES))
-                    }
-                    if (hasSave) {
-                        ActionPill(stringResource(R.string.games_from_start), Icons.restart,
-                            onClick = { onStart(GameStart(subject, StartFrom.Beginning)) }, modifier = Modifier.button(HeroButton.RESTART))
-                    }
-                    ActionPill(stringResource(R.string.games_delete), Icons.trash, onClick = { askDelete(subject) },
-                        modifier = Modifier.button(HeroButton.DELETE))
+                    }) {
                     // Nocte's loading mark while the game is prepared (its core on its way), past its first 400 ms
                     LoadingMark(starting == subject.key, size = MarkSize.SMALL)
                 }
+                // The pad and its battery at the line's other end, under the window's right corner
+                data.pads.firstOrNull()?.let { pad ->
+                    Box(Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = BUTTONS_TOP.dp, end = PageGrid.RIGHT.dp)
+                        .height(BUTTON_H.dp)
+                        .graphicsLayer {
+                            alpha = buttonsShown
+                            compositingStrategy = CompositingStrategy.ModulateAlpha
+                        }, contentAlignment = Alignment.Center) {
+                        Counter(pad.battery?.let { stringResource(R.string.games_pad_battery, pad.name, it) } ?: pad.name, icon = Icons.game)
+                    }
+                }
             }
-            // The folder's first reading: the kit's loader where the shelves come, under Juegos' name
+            // The folder's first reading: the page's wait
             else -> PageLoading(true)
         }
 
-        // The shelves' window, under the buttons: only the shelves round the focus are composed, each in its place. Those
-        // a deletion leaves empty fade away, and those after them move into their places as the shelves glide. Each is a
-        // keyed group of one loop with no condition round it, so a shelf whose place changed keeps its state and glides there
-        Box(Modifier
-            .fillMaxWidth()
-            .offset(y = ROWS_CLIP.dp)
-            .height((PageGrid.H - ROWS_CLIP).dp)
-            .clipToBounds()) {
+        // The shelves, at rest under the buttons, open under the small head: only those round the focus are composed, each in
+        // its place. Those a deletion leaves empty fade away, and those after them move into their places as the shelves
+        // glide. Each is a keyed group of one loop with no condition round it, so a shelf whose place changed keeps its state
+        // and glides there
+        Box(Modifier.fillMaxSize()) {
             val folding = leaving?.let { gone -> rows.filter { row -> row.games.all { it.key == gone } }.mapTo(HashSet()) { it.key } }.orEmpty()
             val near = rows.withIndex().filter { (index, _) -> index >= scrolledRow - ROWS_ABOVE && index <= scrolledRow + ROWS_BELOW }
             for ((index, row) in near) {
@@ -715,8 +684,10 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
                     }
                     Box(Modifier
                         .fillMaxWidth()
-                        .offset(y = (ROWS_TOP - ROWS_CLIP + index * GAMES_ROW).dp)
-                        .graphicsLayer { translationY = ((slot.value - index) * GAMES_ROW - scroll.value).dp.toPx() }) {
+                        .offset(y = (OPEN_TOP + index * GAMES_ROW).dp)
+                        .graphicsLayer {
+                            translationY = ((slot.value - index) * GAMES_ROW - scroll.value + (REST_TOP - OPEN_TOP) * (1f - raised)).dp.toPx()
+                        }) {
                         Faded(shown = index >= scrolledRow && row.key !in folding) {
                             GamesRow(row, data, rowFocus.getOrPut(row.key) { RowFocus() },
                                 rowStates.getOrPut(row.key) { LazyListState() }, leaving,
@@ -740,32 +711,11 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
             }
         }
 
-        // The rail and the clock's corner are the root's: Juegos marks its place (TopButtons) and puts the pad's battery
-        // under the clock's box at the right, as a third line of the corner
-        val pad = data.pads.firstOrNull()
-        TopButtons(Modifier, topButtons, canFocus = { true },
-            onPlace = { place -> onPlace(place) },
-            onFocused = {
-                zone = GamesZone.TOP
-                topAt = it
-            },
-            onLeft = { CapsuleKeys.reach() },
-            onDown = { fromTop() }, current = Place.GAMES)
-        pad?.let {
-            Box(Modifier.align(Alignment.TopEnd).padding(end = PageGrid.RIGHT.dp, top = PageGrid.CLOCK_BOTTOM.dp)) { PadPart(it) }
-        }
-        // Down or Back from the music's capsule come back to the buttons; Right from its pause goes on to Buscar
+        // Down or Back from the corner come back to the buttons
         val down: () -> Boolean = remember { { fromTop() } }
-        val toButtons: () -> Boolean = remember { { runCatching { topButtons[0].requestFocus() }.getOrDefault(false) } }
         DisposableEffect(covered) {
-            if (!covered) {
-                CapsuleKeys.down = down
-                CapsuleKeys.quick = toButtons
-            }
-            onDispose {
-                if (CapsuleKeys.down === down) CapsuleKeys.down = null
-                if (CapsuleKeys.quick === toButtons) CapsuleKeys.quick = null
-            }
+            if (!covered) CornerWay.down = down
+            onDispose { if (CornerWay.down === down) CornerWay.down = null }
         }
 
         partidas?.let { game ->
@@ -785,9 +735,9 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
         val ask = deleteAsk
         if (ask != null && !menuShown) key(ask) {
             val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
-            val choices = listOfNotNull(DialogChoice(stringResource(R.string.games_delete_cancel)),
-                DialogChoice(stringResource(R.string.games_delete), danger = true),
-                DialogChoice(stringResource(R.string.games_delete_with_saves), danger = true).takeIf { ask.saves })
+            val choices = listOfNotNull(DialogChoice(stringResource(R.string.games_delete_cancel), icon = Icons.close),
+                DialogChoice(stringResource(R.string.games_delete), danger = true, icon = Icons.trash),
+                DialogChoice(stringResource(R.string.games_delete_with_saves), danger = true, icon = Icons.trash).takeIf { ask.saves })
             GlassDialog(ask.game.title, choices, focusAt = 0,
                 onPick = { index -> if (index >= 1) delete(ask, saves = ask.saves && index == 2) },
                 onClose = {
@@ -805,32 +755,25 @@ internal fun JuegosContent(data: JuegosData, starting: String?, problem: Pair<St
     }
 }
 
-/**
- * Juegos' canvas, a library's: the theme's wallpaper ([WallpaperGround], look.md's glass law: a system screen's canvas),
- * washed with the focused game's colour ([Frost]'s tone), its colours without its pixels, fading from one game's to the
- * next as the glass's do. Since cristal honesto (29 December 2026) nothing is blurred: the frost's soft copy is gone. One
- * picture and a wash drawn, nothing computed a frame.
- */
-@Composable
-private fun SoftArt() {
-    WallpaperGround()
-    val frost = LocalFrost.current ?: return
-    Spacer(Modifier.fillMaxSize().drawBehind {
-        val now = frost.now
-        val before = frost.before
-        val mix = frost.mix
-        before?.let { drawRect(it, alpha = GAME_WASH * if (now == null) 1f - mix else 1f) }
-        now?.let { drawRect(it, alpha = GAME_WASH * mix) }
-    })
+/** What the window shows of a game ([key]): its [picture], or none and the cover Nocte draws for it ([GameArt]). */
+private data class WindowArt(val key: String, val picture: String?)
+
+/** Why [game] did not start, as its head and Buscar say it. */
+internal fun problemWords(context: Context, problem: PlayProblem, game: Game): String {
+    val system = Systems.BY_KEY[game.system]?.name.orEmpty()
+    return when (problem) {
+        PlayProblem.CORE_OFFLINE -> context.getString(R.string.games_core_offline, system)
+        PlayProblem.CORE_BROKEN, PlayProblem.NO_CORE -> context.getString(R.string.games_core_broken, system)
+        PlayProblem.NO_ACCESS -> context.getString(R.string.games_no_access_title)
+        PlayProblem.NO_FILE -> context.getString(R.string.games_no_file, game.title)
+        PlayProblem.NOT_OFFERED -> context.getString(R.string.games_not_offered, system)
+    }
 }
 
-/** How much of the focused game's colour washes the wallpaper. */
-private const val GAME_WASH = .34f
-
 /**
- * The game in the spotlight, as Inicio tells a title: its console (and a free game's mark) over its name, who made it or
- * its versions; under them where it was left and how to pause, while its console's emulator comes how far it is, or why it
- * could not start.
+ * The game in the spotlight, as Inicio tells a title: its console (and a free game's mark) over its name, where it was left,
+ * then who made it or its versions, and how to pause it; while its console's emulator comes how far it is, or why it could
+ * not start, in their place.
  */
 @Composable
 private fun gameSpot(game: Game, data: JuegosData, starting: String?, problem: Pair<String, PlayProblem>?): SpotText {
@@ -844,26 +787,18 @@ private fun gameSpot(game: Game, data: JuegosData, starting: String?, problem: P
         else -> null
     }
     val coreState = system?.core?.let { data.cores[it] }
-    val note = when {
-        problem?.first == game.key -> when (problem.second) {
-            PlayProblem.CORE_OFFLINE -> stringResource(R.string.games_core_offline, system?.name.orEmpty())
-            PlayProblem.CORE_BROKEN, PlayProblem.NO_CORE -> stringResource(R.string.games_core_broken, system?.name.orEmpty())
-            PlayProblem.NO_ACCESS -> stringResource(R.string.games_no_access_title)
-            PlayProblem.NO_FILE -> stringResource(R.string.games_no_file, game.title)
-            PlayProblem.NOT_OFFERED -> stringResource(R.string.games_not_offered, system?.name.orEmpty())
-        }
+    val now = when {
+        problem?.first == game.key -> problemWords(context, problem.second, game)
         coreState is CoreState.Downloading && (starting == game.key || starting == null) -> if (coreState.progress < 0f) {
             stringResource(R.string.games_core_fetching_start, system?.name.orEmpty())
         } else stringResource(R.string.games_core_fetching, system?.name.orEmpty(), (coreState.progress * 100).roundToInt())
         starting == game.key -> stringResource(R.string.games_opening)
-        else -> {
-            val left = data.played[game.key]
-            val where = if (left != null) stringResource(R.string.games_saved_when, spokenWhen(context, left))
-                else stringResource(R.string.games_not_started)
-            where + " · " + stringResource(R.string.games_pause_hint)
-        }
+        else -> null
     }
-    return SpotText(game.key, game.title, eyebrow = eyebrow, line = line, note = note)
+    val left = data.played[game.key]
+    val where = if (left != null) stringResource(R.string.games_saved_when, spokenWhen(context, left)) else stringResource(R.string.games_not_started)
+    return SpotText(game.key, game.title, eyebrow = eyebrow, facts = listOf(where), plot = now ?: line,
+        note = if (now == null) stringResource(R.string.games_pause_hint) else null)
 }
 
 /** "hoy a las 21:14", "ayer a las 21:14", "el martes a las 21:14", "el 4 de diciembre": when a moment was saved. */
@@ -892,6 +827,7 @@ internal fun spokenWhen(context: Context, at: Long, now: Long = System.currentTi
 @Composable
 private fun GamesRow(row: GameRow, data: JuegosData, focus: RowFocus, state: LazyListState, leaving: String?, focused: Boolean,
                      onFocused: (Int, Game) -> Unit, onClick: (Game) -> Unit, onLongClick: (Game) -> Unit) {
+    val context = LocalContext.current
     val density = LocalDensity.current
     val pivot = remember(density) { RowPivot(with(density) { PageGrid.GUTTER.dp.toPx() }) }
     val count = pluralStringResource(R.plurals.games_count, row.games.size, row.games.size)
@@ -904,8 +840,9 @@ private fun GamesRow(row: GameRow, data: JuegosData, focus: RowFocus, state: Laz
                 // Seguir jugando shows where each was left; a console's shelf the game's own picture
                 val picture = if (row.continuing) pictures?.saved ?: pictures?.card else pictures?.card
                 val shown by animateFloatAsState(if (game.key == leaving) 0f else 1f, Motion.fade(FOLD_MS), label = "leaving")
-                val cover = remember(game.key) { MadeCover(null, null, game.key) }
-                ShelfCard(GAME, game.title, null, onClick = { onClick(game) }, onLongClick = { onLongClick(game) },
+                // Seguir jugando's games are of every console: when each was left under its name, its console on its picture
+                val left = if (row.continuing) data.played[game.key]?.let { spokenWhen(context, it) } else null
+                ShelfCard(GAME, game.title, left, onClick = { onClick(game) }, onLongClick = { onLongClick(game) },
                     onFocused = { if (it) onFocused(index, game) },
                     card = focus.card(index, row.games.size),
                     modifier = Modifier
@@ -918,7 +855,10 @@ private fun GamesRow(row: GameRow, data: JuegosData, focus: RowFocus, state: Laz
                             alpha = shown
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                         }) {
-                    GameScreen(picture, GAME, Systems.BY_KEY[game.system]?.name, cover)
+                    GameArt(picture, game.key, GAME.w, GAME.h, Modifier.matchParentSize())
+                    if (row.continuing) Systems.BY_KEY[game.system]?.let { system ->
+                        Tag(system.name, Modifier.align(Alignment.TopStart).padding(Space.S12.dp), onArt = true)
+                    }
                 }
             }
         }
@@ -926,74 +866,8 @@ private fun GamesRow(row: GameRow, data: JuegosData, focus: RowFocus, state: Laz
 }
 
 /**
- * A game's screen on its card ([shape]): its [picture] whole, as a console's library shows its games; with none, the game's
- * own cover in the kit's tones (MadeCoverArt, picked by the game, so a shelf of them is not one colour) with the pad's mark
- * and its console's name ([plate]) on it.
- */
-@Composable
-private fun BoxScope.GameScreen(picture: String?, shape: CardShape, plate: String?, cover: MadeCover?) {
-    if (picture != null) {
-        GamePicture(picture, shape.w, shape.h, Modifier.matchParentSize())
-        return
-    }
-    cover?.let { MadeCoverArt(it, Modifier.matchParentSize()) }
-    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(if (plate != null) Icons.game else Icons.save, if (cover != null) Ink.mid else Look.Dark.quiet, 56.dp)
-        plate?.let {
-            Spacer(Modifier.height(Gaps.PIECES.dp))
-            Caps(it, 20, if (cover != null) Ink.high else Look.Dark.meta)
-        }
-    }
-}
-
-/**
- * A game's picture whole in its screen, asked for at the screen's size. It fades in over the screen's dark as every
- * picture does (Coil's crossfade, NocteApp), at once from the memory cache.
- */
-@Composable
-private fun GamePicture(url: String, width: Int, height: Int, modifier: Modifier) {
-    if (!Tuning.on("pictures")) return
-    val context = LocalPlatformContext.current
-    val request = remember(url, width, height) {
-        ImageRequest.Builder(context).data(url).size(width, height).scale(Scale.FIT).build()
-    }
-    AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
-}
-
-/**
- * The pad under the clock's corner, drawn as the corner's weather is (its glyph, its gap, its type): the pad's mark and
- * "DualSense · 80 %", its name alone where Android does not know its battery.
- */
-@Composable
-internal fun PadPart(pad: Pad) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        BarGlyph(Icons.game, 26.dp, Ink.high)
-        Spacer(Modifier.width(PageGrid.LINE_GAP.dp))
-        val text = pad.battery?.let { stringResource(R.string.games_pad_battery, pad.name, it) } ?: pad.name
-        // No wider than the clock's box it stands under
-        BasicText(text, style = Type.cornerWeather, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = PageGrid.CLOCK_W.dp))
-    }
-}
-
-/**
- * Without All files access Juegos cannot read the folder: said plainly on glass (EmptyState) where its content starts,
- * under its name, with the way to Android's permission.
- */
-@Composable
-private fun NoAccess(focus: FocusRequester, onPermission: () -> Unit) {
-    Column(Modifier.offset(PageGrid.GUTTER.dp, PageGrid.CONTENT_TOP.dp)) {
-        EmptyState(stringResource(R.string.games_no_access_title), line = stringResource(R.string.games_no_access_note),
-            icon = Icons.game)
-        Spacer(Modifier.height(PageGrid.CONTENT_GAP.dp))
-        ActionPill(stringResource(R.string.games_open_permission), Icons.gear, onClick = onPermission,
-            modifier = Modifier.focusRequester(focus), primary = true)
-    }
-}
-
-/**
- * Partidas: the game's saved moments on a sheet over the dimmed page (a title's page's card), each a picture of that
- * moment whole with when it was saved, the newest first. OK starts the game from it; Back closes.
+ * Partidas: the game's saved moments on a sheet over the dimmed page ([MomentsSheet]), each a picture of that moment whole
+ * with when it was saved, the newest first. OK starts the game from it; Back closes.
  */
 @Composable
 private fun PartidasSheet(game: Game, list: List<ShownSlot>, onPick: (Saves.Slot) -> Unit, onClose: () -> Unit) {
@@ -1001,11 +875,10 @@ private fun PartidasSheet(game: Game, list: List<ShownSlot>, onPick: (Saves.Slot
     val density = LocalDensity.current
     val first = remember { FocusRequester() }
     val sheet = remember { FocusRequester() }
-    val dim = remember { Animatable(0f) }
-    val pivot = remember(density) { RowPivot(with(density) { DetailsCard.PAD_X.dp.toPx() }) }
+    val pivot = remember(density) { RowPivot(with(density) { SHEET_PAD.dp.toPx() }) }
     val rowState = rememberLazyListState()
+    val settling = rememberSettling()
     LaunchedEffect(Unit) {
-        launch { dim.animateTo(1f, Motion.fade()) }
         awaitFrame()
         // On its first moment; on the sheet itself when none is left, so Back still closes it
         if (list.isEmpty() || runCatching { first.requestFocus() }.isFailure) runCatching { sheet.requestFocus() }
@@ -1013,25 +886,23 @@ private fun PartidasSheet(game: Game, list: List<ShownSlot>, onPick: (Saves.Slot
     Box(Modifier
         .fillMaxSize()
         .onPreviewKeyEvent { event ->
+            if (settling.leaving) return@onPreviewKeyEvent true
             if (event.key != Key.Back) return@onPreviewKeyEvent event.key == Key.DirectionUp || event.key == Key.DirectionDown
-            if (event.type == KeyEventType.KeyDown) onClose()
+            if (event.type == KeyEventType.KeyDown) settling.leave(onClose)
             true
         }
         .focusRequester(sheet)
         .focusable()) {
-        Spacer(Modifier.fillMaxSize().stillDim { dim.value })
-        StillMoment { MomentsFrame {
-            Column(Modifier.padding(start = DetailsCard.PAD_X.dp, top = DetailsCard.PAD_TOP.dp, end = DetailsCard.PAD_X.dp)) {
-                Caps(stringResource(R.string.games_saves_eyebrow), 20, EYEBROW_INK)
+        MomentsSheet(SHEET_H, settling) {
+            Column(Modifier.padding(start = SHEET_PAD.dp, top = SHEET_PAD.dp, end = SHEET_PAD.dp)) {
+                PageEyebrow(stringResource(R.string.games_saves_eyebrow))
                 Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-                BasicText(game.title, style = Type.sheetTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-                BasicText(stringResource(R.string.games_saves_note), style = Type.hint, maxLines = 1)
+                WordLine(game.title, Type.sheetTitle, Modifier.fillMaxWidth()) { Ink.full }
             }
             CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
                 LightRow(state = rowState,
                     modifier = Modifier.fillMaxWidth().offset(y = MOMENTS_TOP.dp),
-                    contentPadding = PaddingValues(start = DetailsCard.PAD_X.dp, end = DetailsCard.PAD_X.dp),
+                    contentPadding = PaddingValues(start = SHEET_PAD.dp, end = SHEET_PAD.dp),
                     horizontalArrangement = Arrangement.spacedBy(MOMENT.gap.dp)) {
                     itemsIndexed(list, key = { _, shown -> shown.slot.state.path }) { index, shown ->
                         MomentTile(shown, context,
@@ -1041,40 +912,24 @@ private fun PartidasSheet(game: Game, list: List<ShownSlot>, onPick: (Saves.Slot
                     }
                 }
             }
-        } }
+            KeyCaps(stringResource(R.string.games_saves_note), Modifier.align(Alignment.BottomStart).padding(start = SHEET_PAD.dp, bottom = Space.S32.dp))
+        }
     }
 }
 
-/**
- * Partidas' sheet in the screen's middle, a still moment: the kit's one glass with the panels' corners over the screen
- * dimmed evenly. It comes as a sheet does, fading in from a little smaller (Menos animaciones: the fade alone).
- */
-@Composable
-private fun MomentsFrame(content: @Composable BoxScope.() -> Unit) {
-    val opened = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { opened.animateTo(1f, Motion.fade()) }
-    Box(Modifier
-        .offset(DetailsCard.X.dp, ((PageGrid.H - SHEET_H) / 2).dp)
-        .size(DetailsCard.W.dp, SHEET_H.dp)
-        .graphicsLayer {
-            val p = opened.value
-            alpha = p
-            val s = 1f - Motion.zoom(1f - Motion.SHEET_FROM) * (1f - p)
-            scaleX = s
-            scaleY = s
-        }
-        .glass(PANEL_RADIUS.dp)
-        .clip(RoundedCornerShape(PANEL_RADIUS.dp)), content = content)
-}
+/** Partidas' sheet: the room round its words, its moments under them, and its height with its keys at its foot. */
+private const val SHEET_PAD = Space.S48
+private const val MOMENTS_TOP = SHEET_PAD + PageGrid.EYEBROW_H + PageGrid.LINE_GAP + PageGrid.TITLE_H + Space.S12
+private val SHEET_H = MOMENTS_TOP + shelfCardHeight(MOMENT) + Space.S32 + PageGrid.LINE_H + Space.S32
 
 /**
- * A moment of Partidas, the kit's card ([ShelfCard], [CardShape.MOMENT]): its picture whole in the game's screen (the save's
- * mark without one), its name (automatic or by hand) and when it was saved.
+ * A moment of Partidas, the kit's card ([ShelfCard], [CardShape.MOMENT]): its picture whole ([GameArt], the save's sign
+ * without one), its name (automatic or by hand) and when it was saved.
  */
 @Composable
 private fun MomentTile(shown: ShownSlot, context: Context, focus: Modifier, modifier: Modifier, onClick: () -> Unit) {
     ShelfCard(MOMENT, slotName(context, shown.slot), spokenWhen(context, shown.slot.at), onClick = onClick, modifier = modifier,
         card = focus) {
-        GameScreen(shown.picture, MOMENT, null, null)
+        GameArt(shown.picture, shown.slot.state.path, MOMENT.w, MOMENT.h, Modifier.matchParentSize(), Icons.save)
     }
 }

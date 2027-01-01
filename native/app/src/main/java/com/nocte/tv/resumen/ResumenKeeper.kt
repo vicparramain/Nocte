@@ -117,15 +117,30 @@ object ResumenKeeper {
     private suspend fun gather(context: Context, server: Server, period: Resumen.Period, zone: ZoneId,
                                pause: suspend () -> Unit): Summary? {
         var requests = 0
+        val plays = plays(context, server, period.start, Resumen.epochOf(period.end, zone), zone) {
+            requests++
+            pause()
+        }
+        val summary = Resumen.summarize(plays, period, zone)
+        val kind = if (period.kind == PeriodKind.YEAR) "the year's" else "the month's"
+        Out.i("resumen: $kind summary, " + (summary?.let { "${it.hours} h, ${it.films} films, ${it.episodes} episodes" } ?: "too little watched") +
+            " (${plays.size} plays, ${plays.count { it.source == Resumen.Source.LOG }} of the log; $requests requests)")
+        return summary
+    }
+
+    /**
+     * The household's plays from [from] (null: the first there is) to before [end] (epoch seconds), of the play log and
+     * Jellyfin's reads: Tu resumen's and Tu perfil's ([PerfilKeeper]). [pause] goes before each request.
+     */
+    internal suspend fun plays(context: Context, server: Server, from: LocalDate?, end: Long, zone: ZoneId,
+                               pause: suspend () -> Unit): List<Resumen.Play> {
         suspend fun <T> ask(block: suspend () -> T): T {
             pause()
-            requests++
             return withContext(Dispatchers.IO) { block() }
         }
-        val start = Resumen.epochOf(period.start, zone)
-        val end = Resumen.epochOf(period.end, zone)
+        val start = from?.let { Resumen.epochOf(it, zone) } ?: 0L
         // The SDK sends a date as the device's wall time (Server.epochOf): the period's first midnight here
-        val since = period.start.atStartOfDay()
+        val since = from?.atStartOfDay()
         val played = ArrayList<Resumen.Watched>()
         for (episodes in listOf(false, true)) {
             var at = 0
@@ -153,15 +168,9 @@ object ResumenKeeper {
                 at += page.size
             }
         }
-        pause()
-        val plays = withContext(Dispatchers.Default) {
+        return withContext(Dispatchers.Default) {
             Resumen.playsOf(start, end, played, inProgress, series, logged.map { it to items[it.id] }, anime)
         }
-        val summary = Resumen.summarize(plays, period, zone)
-        val kind = if (period.kind == PeriodKind.YEAR) "the year's" else "the month's"
-        Out.i("resumen: $kind summary, " + (summary?.let { "${it.hours} h, ${it.films} films, ${it.episodes} episodes" } ?: "too little watched") +
-            " (${plays.size} plays, ${plays.count { it.source == Resumen.Source.LOG }} of the log; $requests requests)")
-        return summary
     }
 
     /** Kodyfin's plays (its playlog.jsonl, brought over by KodyfinImport) from [KODYFIN_FROM] on, into the log: how many were new. */

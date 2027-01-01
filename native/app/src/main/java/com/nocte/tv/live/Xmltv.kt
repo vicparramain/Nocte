@@ -90,9 +90,16 @@ object Xmltv {
             ?.takeIf { it.isNotEmpty() && '|' !in it && !title.contains(it, ignoreCase = true) }
         val plot = pick(elements(inner, "desc"))?.let(::plot)
         val genre = elements(inner, "category").firstNotNullOfOrNull { Genres.of(clean(it.second)) }
-        val picture = if (art) attribute(firstTag(inner, "icon") ?: "", "src")?.takeIf { it.startsWith("https://") } else null
+        val picture = if (art) attribute(firstTag(inner, "icon") ?: "", "src")?.let(::picture) else null
         return Programme(start, stop, title, subtitle, plot, genre, picture)
     }
+
+    /**
+     * A programme's picture as Nocte asks it: by https, or by plain http from a box at home under its [IptvName] (a
+     * household's list's own guide); none by plain http from anywhere else, which Nocte never sends.
+     */
+    private fun picture(src: String): String? =
+        if (src.startsWith("https://")) src else IptvName.asked(src).takeIf { it != src }
 
     /** Of an element given in several languages, the Spanish one, else one with no language, else the first. */
     private fun pick(found: List<Pair<String?, String>>): String? =

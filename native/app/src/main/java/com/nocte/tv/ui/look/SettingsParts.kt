@@ -1,6 +1,7 @@
 package com.nocte.tv.ui.look
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -39,13 +40,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -58,55 +57,53 @@ import kotlinx.coroutines.delay
  * sheet. At its left a glass panel of the sections in their groups ([RailRow]), the one on show in its quiet chosen frame;
  * at its right the section's name and its line ([PaneHeader]), then its options as glass rows ([SettingRow]: a name, a
  * value and a chevron), their choices in the row itself ([ChoiceLine]); at its foot what the focused row is for and the
- * keys it takes ([HelpBar]). The focus is the kit's frame of light, the theme's light nowhere else. Board pixels: a dp is
+ * keys it takes ([KeysFoot]). The focus is the kit's frame of light, the theme's light nowhere else. Board pixels: a dp is
  * a pixel of the 1920x1080 board.
  */
 object SettingsSheet {
-    /** A page's one panel, where a page has one (the wizard, Aspecto de los subtítulos): inside the page's margins. */
-    const val LEFT = 72
-    const val TOP = 72
-    const val WIDTH = 1920 - 2 * LEFT
-    const val HEIGHT = 1080 - 2 * TOP
-    const val RADIUS = PANEL_RADIUS
     /**
-     * The sections' panel at the page's margins, 520 wide; inside it, its name where every page's title is
-     * ([PageGrid.TOP]), level with the section's at its right, and 22 at its sides.
+     * Ajustes, one sheet (stage 1's board «ajustes»): 1664x952 at 128, 64, its corners [SHEET_RADIUS], on the panel's
+     * surface lifted [Lift.E3]; its left [RAIL] a column of the sections, a hairline at its right; the section at [PANE_LEFT].
      */
+    const val SHEET_X = 128
+    const val SHEET_Y = 64
+    const val SHEET_W = 1664
+    const val SHEET_H = 952
+    const val SHEET_RADIUS = 28
+    /** The sections' column, 520 wide; its words from 28 in and 30 down, 464 wide. */
     const val RAIL = 520
-    const val RAIL_PAD_TOP = PageGrid.TOP - TOP
-    const val RAIL_PAD_X = 22
-    /** The pane: its words from 656 to 72 short of the screen's right edge, from where every page's title is down. */
-    const val PANE_LEFT = 656
-    const val PANE_TOP = PageGrid.TOP
-    const val PANE = 1920 - PANE_LEFT - 72
+    const val RAIL_X = SHEET_X + 28
+    const val RAIL_Y = SHEET_Y + 30
+    const val RAIL_W = 464
+    const val RAIL_PAD_X = 0
+    /** The section: its words 576 into the sheet, 44 down, 1040 wide. */
+    const val PANE_LEFT = SHEET_X + 576
+    const val PANE_TOP = SHEET_Y + 44
+    const val PANE = 1040
     /** The pane's foot (the focused row's help and keys), and what it keeps clear under it. */
-    const val HELP = 72
-    const val FOOT = 30
+    const val HELP = 64
+    const val FOOT = 1080 - SHEET_Y - SHEET_H + 22
     /** Room round the pane's list for a focused piece's growth and its frame's light; the rows keep to the pane's width. */
     const val LIST_X = 24
-    const val LIST_TOP = 40
+    const val LIST_TOP = 22
     const val LIST_BOTTOM = 56
-    const val LIST_W = PANE
     /** The gap between rows, and a grid's: the kit's, twice a piece's growth and the room between ([Gaps.PIECES]). */
     const val ROW_GAP = Gaps.PIECES
-    const val GRID_GAP = Gaps.PIECES
     /** A row's value at its right is cut short beyond this (its free text: an account's name, a city). */
     const val VALUE_MAX = 560
 
-    /** The wizard's rail's darker ground, and the lines: across a panel, between two, under a header. */
-    val railTint = Color(0x3306080C)
-    val railLine = Ink.edge
-    val divider = Ink.rule
-    val headerLine = Ink.edge
-    /** A bar's ground over video, and a confirmation's. */
-    val helpGround = Color(0x28000000)
-    val sayGround = Color(0xE614141A)
-    val sayRim = Color(0x24FFFFFF)
+}
+
+/** Ajustes' one sheet, drawn in its box: the panel's surface lifted [Lift.E3], a hairline at its sections' right ([sections]: a page
+ * of it with none, Aspecto de los subtítulos, has no line). */
+fun DrawScope.settingsSheet(sections: Boolean = true) {
+    surface(Brisa.look.panel, SettingsSheet.SHEET_RADIUS.dp.toPx(), Lift.E3)
+    if (sections) drawRect(Brisa.look.edge, Offset(SettingsSheet.RAIL.dp.toPx() - 1.dp.toPx(), 0f), Size(1.dp.toPx(), size.height))
 }
 
 /** A row's height, and a section's in the rail. */
 const val ROW_H = 76
-private const val RAIL_ROW_H = 56
+private const val RAIL_ROW_H = 64
 private const val RAIL_ROW_RADIUS = 12
 
 /**
@@ -122,11 +119,9 @@ class SettingsBar {
     /** The section's own help: a row with none of its own shows it. */
     var sectionHelp by mutableStateOf<String?>(null)
         private set
-    /** The confirmation on show, and the last one, kept while it fades. */
+    /** The confirmation on show. */
     var said by mutableStateOf<Said?>(null)
         internal set
-    var lastSaid by mutableStateOf("")
-        private set
     private var serial by mutableIntStateOf(0)
 
     /** The focused piece's help and keys. */
@@ -141,13 +136,12 @@ class SettingsBar {
         point(help, hint)
     }
 
-    /** A confirmation in the bar, 2.5 s ([long]: 4 s). */
-    fun say(text: String, long: Boolean = false) {
-        lastSaid = text
-        said = Said(text, long, ++serial)
+    /** A confirmation in the bar, 2.5 s; what could not be done ([failed]), 4 s and without its tick. */
+    fun say(text: String, failed: Boolean = false) {
+        said = Said(text, failed, ++serial)
     }
 
-    class Said(val text: String, val long: Boolean, val serial: Int)
+    class Said(val text: String, val failed: Boolean, val serial: Int)
 }
 
 val LocalSettingsBar = staticCompositionLocalOf { SettingsBar() }
@@ -170,67 +164,50 @@ private fun Modifier.pressed(onClick: () -> Unit, onFocus: (Boolean) -> Unit): M
     return bumps().onFocusChanged { onFocus(it.isFocused) }.clickable(source, null, onClick = onClick)
 }
 
-/** The wizard's rail's ground: a darker glass, rounded on its panel's side. */
-fun Modifier.railGround(): Modifier = drawBehind {
-    val r = SettingsSheet.RADIUS.dp.toPx()
-    val path = Path().apply {
-        addRoundRect(RoundRect(0f, 0f, size.width, size.height, topLeftCornerRadius = CornerRadius(r),
-            bottomLeftCornerRadius = CornerRadius(r)))
-    }
-    drawPath(path, SettingsSheet.railTint)
-}
-
-/** A thin line across a panel. */
-@Composable
-fun SheetLine(color: Color, modifier: Modifier = Modifier) {
-    Spacer(modifier.fillMaxWidth().height(1.dp).drawBehind { drawRect(color) })
-}
-
 /** The sections' panel's head: the page's name, a page's title ([Type.placeTitle]), over the first group. */
 @Composable
 fun RailBrand(title: String, modifier: Modifier = Modifier) {
-    BasicText(title, modifier.padding(start = 18.dp, end = 18.dp, bottom = 22.dp), style = Type.placeTitle, maxLines = 1,
-        overflow = TextOverflow.Ellipsis)
+    BasicText(title, modifier.padding(start = 24.dp, top = 14.dp, end = 24.dp, bottom = 4.dp), style = Type.sheetName,
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
-/** A group's name over its sections: the kit's quiet label ([Caps]), sentence case. [own] is no longer marked. */
+/** A group's name over its sections: the kit's eyebrow in the third tone, in capitals (the board: 26 over it, 8 under). */
 @Suppress("UNUSED_PARAMETER")
 @Composable
 fun RailEyebrow(text: String, own: Boolean, first: Boolean, modifier: Modifier = Modifier) {
-    Caps(text, 20, EYEBROW_INK, modifier.padding(start = 18.dp, top = if (first) 0.dp else 22.dp, bottom = 8.dp))
+    BasicText(text.uppercase(), modifier.padding(start = 24.dp, top = 26.dp, bottom = 8.dp), style = Type.eyebrow, maxLines = 1,
+        overflow = TextOverflow.Ellipsis)
 }
 
 /**
- * A section in the rail: its icon and name, and a count or value at its right. The section on show keeps its quiet chosen
- * frame wherever the focus is ([chosenFrame], never the light); focused, the frame of light, and no growth: the rows stand
- * close, as the menu's do.
+ * A section in the rail: its icon and name, and a count or value at its right. The section on show keeps its fine frame wherever
+ * the focus is ([entry]); focused, lit from within, and no growth: the rows stand close, as the menu's do.
  */
 @Composable
 fun RailRow(label: String, icon: ImageVector, badge: String?, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
             onFocused: (Boolean) -> Unit = {}) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    RailRowFace(label, icon, badge, selected, { p.value }, modifier.pressed(onClick) { focused = it; onFocused(it) })
+    val p = rememberFocusGlide()
+    RailRowFace(label, icon, badge, selected, { p.value }, modifier.pressed(onClick) { p.focus(it); onFocused(it) })
 }
 
 /** A category's face in Ajustes' rail, its focus [p] read only where it is drawn: a walk down the rail composes no row. */
 @Composable
 internal fun RailRowFace(label: String, icon: ImageVector, badge: String?, selected: Boolean, p: () -> Float,
                          modifier: Modifier = Modifier) {
-    val ink = { lerp(Ink.high, Ink.full, if (selected) 1f else p()) }
+    val look = Brisa.look
+    val ink = { if (p() > .5f) Brisa.accent else look.body }
     Row(modifier
         .fillMaxWidth()
         .height(RAIL_ROW_H.dp)
         .drawBehind {
             val focus = p()
             val r = RAIL_ROW_RADIUS.dp.toPx()
-            if (selected) chosenFrame(r, 1f - focus)
-            cinemaSurface(r, focus)
+            if (selected) entry(r, focus) else cinemaSurface(r, focus)
         }
-        .padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, ink, 28.dp)
-        BasicText(label, Modifier.weight(1f).padding(start = 18.dp), style = Type.railWord, color = { ink() }, maxLines = 1,
-            overflow = TextOverflow.Ellipsis)
+        BasicText(label, Modifier.weight(1f).padding(start = 20.dp), style = if (selected) Type.sheetRowHere else Type.sheetRow,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!badge.isNullOrEmpty()) {
             BasicText(badge, Modifier.padding(start = 12.dp).widthIn(max = 170.dp), style = Type.note, maxLines = 1,
                 overflow = TextOverflow.Ellipsis)
@@ -242,7 +219,7 @@ internal fun RailRowFace(label: String, icon: ImageVector, badge: String?, selec
 @Composable
 fun RailStatus(text: String, on: Boolean, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.size(8.dp).drawBehind { drawCircle(if (on) Ink.full else Look.Dark.track) })
+        Spacer(Modifier.size(8.dp).drawBehind { drawCircle(if (on) Ink.full else Ink.track) })
         BasicText(text, Modifier.padding(start = 12.dp), style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -251,12 +228,15 @@ fun RailStatus(text: String, on: Boolean, modifier: Modifier = Modifier) {
 @Composable
 fun PaneHeader(title: String, sub: String?, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
-        BasicText(title, style = Type.placeTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BasicText(title, style = Type.sheetTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!sub.isNullOrEmpty()) {
-            BasicText(sub, Modifier.padding(top = 8.dp), style = Type.pageLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicText(sub, Modifier.padding(top = 8.dp), style = Type.sheetNote, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
+
+/** The room a focused piece's halo takes past the pane's sides. */
+private const val HALO_ROOM = 56
 
 /**
  * The pane's list: what a section holds, in a column that scrolls under the focus, the focused row kept clear of its
@@ -270,8 +250,11 @@ fun PaneList(modifier: Modifier = Modifier, content: @Composable ColumnScope.() 
         rememberListPivot(SettingsSheet.LIST_TOP.dp, SettingsSheet.LIST_BOTTOM.dp, scroll = scroll)) {
         Column(modifier
             .fillMaxSize()
+            // Its fade's layer reaches past the pane, so a focused piece's halo is never cut at its sides
+            .reachPast(HALO_ROOM.dp, 0.dp)
+            .fadingEdges(scroll)
             .verticalScroll(scroll)
-            .padding(start = SettingsSheet.LIST_X.dp, top = SettingsSheet.LIST_TOP.dp, end = SettingsSheet.LIST_X.dp,
+            .padding(start = (SettingsSheet.LIST_X + HALO_ROOM).dp, top = SettingsSheet.LIST_TOP.dp, end = (SettingsSheet.LIST_X + HALO_ROOM).dp,
                 bottom = SettingsSheet.LIST_BOTTOM.dp),
             verticalArrangement = Arrangement.spacedBy(SettingsSheet.ROW_GAP.dp), content = content)
     }
@@ -290,53 +273,44 @@ fun PaneSection(title: String, value: String? = null, first: Boolean = false, gr
 
 /** A row's value that OK does not change: quiet, lit with the row, cut short when long. */
 @Composable
-fun RowValue(text: String, p: Float, modifier: Modifier = Modifier) {
+fun RowValue(text: String, p: () -> Float, modifier: Modifier = Modifier) {
     BasicText(text, modifier.padding(start = 28.dp).widthIn(max = SettingsSheet.VALUE_MAX.dp), style = VALUE_WORDS,
-        color = { lerp(Ink.mid, Ink.full, p) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        color = { lerp(Ink.mid, Ink.full, p()) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** A row's value's words (the sketches' quiet 24 px). */
-internal val VALUE_WORDS = Type.rowNote
+internal val VALUE_WORDS get() = Type.rowNote
 
 /** The chevron at a row's right: it opens another page, or steps its value on. */
 @Composable
-fun RowChevron(p: Float, modifier: Modifier = Modifier) {
-    Icon(Icons.chevron, lerp(Ink.low, Ink.full, p), 26.dp, modifier.padding(start = 10.dp))
+fun RowChevron(p: () -> Float, modifier: Modifier = Modifier) {
+    Icon(Icons.chevron, { lerp(Ink.low, Ink.full, p()) }, 26.dp, modifier.padding(start = 10.dp))
 }
 
-/** A row's glass at rest: the page's tint and its grain, a rounded rectangle of [radius]. */
-fun DrawScope.rowGlass(look: Look, radius: Float) {
-    drawRoundRect(look.glassTint, cornerRadius = CornerRadius(radius))
-    grain(radius)
-}
-
-/** A square button beside a row, a row's own height (Inicio's Mover): a row's glass; focused, the frame of light. */
+/** A square button beside a row, a row's own height (Inicio's Mover), set into the sheet as the row is; focused, the row's light. */
 @Composable
 fun RowButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) {
-    val look = LocalLook.current
-    var focused by remember { mutableStateOf(false) }
-    val p by cinemaFocus(focused)
+    val glide = rememberFocusGlide()
+    val p by glide
     Box(modifier
         .semantics { contentDescription = label }
-        .pressed(onClick) { focused = it; onFocused(it) }
+        .pressed(onClick) { glide.focus(it); onFocused(it) }
         .graphicsLayer { focusRise(p, Grow.PIECE) }
         .size(ROW_H.dp)
         .drawBehind {
-            val r = GLASS_RADIUS.dp.toPx()
-            rowGlass(look, r)
+            val r = INSET_RADIUS.dp.toPx()
+            insetFinish(r)
             cinemaSurface(r, p)
         }, contentAlignment = Alignment.Center) {
         Icon(icon, { lerp(Ink.mid, Ink.full, p) }, 26.dp)
     }
 }
 
-/** A card in a pane (Almacenamiento, Copia en el móvil, Acerca de): a row's glass, its content inside. */
+/** A card in a pane (Almacenamiento, Copia en el móvil, Acerca de): set into the sheet ([insetCard]), its content inside. */
 @Composable
 fun SettingCard(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val look = LocalLook.current
     Row(modifier
-        .fillMaxWidth()
-        .drawBehind { rowGlass(look, GLASS_RADIUS.dp.toPx()) }
+        .insetCard()
         .padding(horizontal = 28.dp, vertical = 24.dp), verticalAlignment = Alignment.CenterVertically, content = content)
 }
 
@@ -353,18 +327,16 @@ fun CardText(title: String, lines: String?, modifier: Modifier = Modifier) {
 
 /**
  * A row whose choices sit in it (Reposo's times, the subtitles' look): its name at the left ([value] after it, what it
- * is now where that is none of its choices), then its choices as words ([ChoiceWord]) at its right, on a row's glass.
+ * is now where that is none of its choices), then its choices as words ([ChoiceWord]) at its right, on the one glass.
  * Its choices take the focus, one at a time; the focus coming in from a row above or below lands on [entry], the kept
  * one's, wherever the key came from, so the rows round it need no link to it.
  */
 @Composable
 fun ChoiceLine(label: String, modifier: Modifier = Modifier, value: String? = null, entry: FocusRequester? = null,
                choices: @Composable RowScope.() -> Unit) {
-    val look = LocalLook.current
     Row(modifier
-        .fillMaxWidth()
+        .insetCard()
         .height(ROW_H.dp)
-        .drawBehind { rowGlass(look, GLASS_RADIUS.dp.toPx()) }
         .padding(start = 28.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).padding(end = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(label, Modifier.weight(1f, fill = false), style = ROW_WORDS, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -381,53 +353,45 @@ fun ChoiceLine(label: String, modifier: Modifier = Modifier, value: String? = nu
 }
 
 /** A row's name: a section's words in the rail ([Type.railWord]), so the panel and the pane read alike. */
-internal val ROW_WORDS = Type.railWord
+internal val ROW_WORDS get() = Type.listWord
 
 /**
- * One of a [ChoiceLine]'s choices: the kit's [SelectChip] bare on the row's glass, the one [kept] in its quiet chosen
- * frame ([chosenFrame]), as the rail marks the place you are in; focused, the frame of light, a piece's growth.
+ * One of a [ChoiceLine]'s choices: the kit's [SelectChip] bare on the row's surface, the one [kept] in its quiet chosen
+ * frame and the accent's tick ([chosenFrame]); focused, the accent's ring, a piece's growth.
  */
 @Composable
 fun ChoiceWord(label: String, kept: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) =
     SelectChip(label, kept, onClick, modifier, bare = true, onFocused = onFocused)
 
-/** [ChoiceWord] at a still focus [p] (the kit's board). */
-@Composable
-internal fun ChoiceWordFace(label: String, kept: Boolean, p: Float, modifier: Modifier = Modifier) =
-    SelectChipFace(label, kept, p, modifier, bare = true)
-
 /**
- * The page's foot: what the focused piece is for, two lines at most, at its left; the keys it takes at its right, quiet;
- * a confirmation ([SettingsBar.say]) on a little glass a moment in the help's place. [whole] is kept for its callers.
+ * A page's foot, the wizard's and Ajustes' alike (boards 14, 26 and «ajustes»): its [keys] at the left, each a cap
+ * ([KeyCaps]), and at the right what the focused piece is for ([SettingsBar.help]: a variant, an accent, a section; a row says
+ * it under its own name), or the page's own line ([standing]) where it has nothing to say; a confirmation
+ * ([SettingsBar.say]) stands there a moment with the accent's tick (none on what failed). The words fade from one to the next.
  */
-@Suppress("UNUSED_PARAMETER")
 @Composable
-fun HelpBar(modifier: Modifier = Modifier, whole: Boolean = false) {
+fun KeysFoot(keys: String, modifier: Modifier = Modifier, standing: String? = null) {
     val bar = LocalSettingsBar.current
     val said = bar.said
-    val saying by animateFloatAsState(if (said != null) 1f else 0f, Motion.fade(), label = "say")
     LaunchedEffect(said) {
         if (said == null) return@LaunchedEffect
-        delay(if (said.long) 4_000 else 2_500)
+        delay(if (said.failed) SAID_FAILED_MS else SAID_MS)
         if (bar.said === said) bar.said = null
     }
+    val words = said?.text ?: (bar.help ?: standing).orEmpty()
+    val style = Type.note.copy(textAlign = TextAlign.End)
     Row(modifier.fillMaxWidth().height(SettingsSheet.HELP.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            BasicText((bar.help ?: bar.sectionHelp).orEmpty(), Modifier.graphicsLayer { alpha = 1f - saying },
-                style = Type.note, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (saying > .01f) {
-                BasicText(bar.lastSaid, Modifier
-                    .graphicsLayer { alpha = saying }
-                    .drawBehind {
-                        val r = GLASS_RADIUS.dp.toPx()
-                        drawRoundRect(SettingsSheet.sayGround, cornerRadius = CornerRadius(r))
-                        grain(r)
-                    }
-                    .padding(horizontal = 22.dp, vertical = 12.dp), style = Type.note, color = { Ink.full }, maxLines = 1,
+        KeyCaps(keys)
+        Crossfade(words to said, Modifier.weight(1f).padding(start = Space.S48.dp), Motion.fade(), label = "foot") { (text, told) ->
+            Row(Modifier.fillMaxSize(), Arrangement.End, Alignment.CenterVertically) {
+                if (told != null && !told.failed) Icon(Icons.tick, { Brisa.accent }, 24.dp, Modifier.padding(end = Space.S12.dp))
+                BasicText(text, style = style, color = { if (told != null) Brisa.look.text else Brisa.look.meta }, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
-        // The keys it takes, the remote's arrows drawn as the kit's icons (look.md 7)
-        if (bar.hint.isNotEmpty()) HintWords(bar.hint, Modifier.padding(start = 40.dp), style = Type.note)
     }
 }
+
+/** How long a confirmation stands in the foot, and what could not be done. */
+private const val SAID_MS = 2_500L
+private const val SAID_FAILED_MS = 4_000L

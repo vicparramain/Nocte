@@ -1,38 +1,29 @@
 package com.nocte.tv.setup
 
+import com.nocte.tv.ui.look.PageLoading
+import com.nocte.tv.ui.look.Arrival
+import com.nocte.tv.ui.look.fadesWhole
+import com.nocte.tv.ui.look.ListRow
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -41,8 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -51,54 +40,55 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nocte.tv.NocteApp
 import com.nocte.tv.Out
 import com.nocte.tv.R
-import com.nocte.tv.NocteApp
+import com.nocte.tv.Source
+import com.nocte.tv.Sources
+import com.nocte.tv.phone.PhoneServer
 import com.nocte.tv.phone.PhoneService
+import com.nocte.tv.phone.PhoneState
 import com.nocte.tv.trakt.TraktShown
+import com.nocte.tv.ui.EDITION_SOURCES
+import com.nocte.tv.ui.SourceSwitches
 import com.nocte.tv.ui.TraktAsk
 import com.nocte.tv.ui.TraktDialog
-import com.nocte.tv.ui.look.ActionPill
-import com.nocte.tv.ui.look.Caps
-import com.nocte.tv.ui.look.Cinema
-import com.nocte.tv.ui.look.EYEBROW_INK
-import com.nocte.tv.ui.look.HelpBar
-import com.nocte.tv.ui.look.Icon
+import com.nocte.tv.ui.look.Appear
 import com.nocte.tv.ui.look.Icons
-import com.nocte.tv.ui.look.LoadingMark
 import com.nocte.tv.ui.look.LocalFrost
 import com.nocte.tv.ui.look.LocalLook
 import com.nocte.tv.ui.look.LocalSettingsBar
 import com.nocte.tv.ui.look.Look
-import com.nocte.tv.ui.look.MarkSize
+import com.nocte.tv.ui.look.LookChoices
 import com.nocte.tv.ui.look.Motion
-import com.nocte.tv.ui.look.RailBrand
-import com.nocte.tv.ui.look.RailEyebrow
-import com.nocte.tv.ui.look.RailStatus
+import com.nocte.tv.ui.look.NoQrCard
+import com.nocte.tv.ui.look.QrCard
 import com.nocte.tv.ui.look.RowChevron
 import com.nocte.tv.ui.look.RowValue
-import com.nocte.tv.ui.look.SettingCard
-import com.nocte.tv.ui.look.SettingRow
 import com.nocte.tv.ui.look.SettingsBar
 import com.nocte.tv.ui.look.SettingsSheet
-import com.nocte.tv.ui.look.SheetLine
 import com.nocte.tv.ui.look.Space
-import com.nocte.tv.ui.look.THEME_MINI_GAP
-import com.nocte.tv.ui.look.Theme
-import com.nocte.tv.ui.look.ThemeMini
-import com.nocte.tv.ui.look.Type
+import com.nocte.tv.ui.look.StepArrival
+import com.nocte.tv.ui.look.StepBar
+import com.nocte.tv.ui.look.StepCard
+import com.nocte.tv.ui.look.StepCode
+import com.nocte.tv.ui.look.StepFoot
+import com.nocte.tv.ui.look.StepGrid
+import com.nocte.tv.ui.look.StepLine
+import com.nocte.tv.ui.look.SmallNote
+import com.nocte.tv.ui.look.StepPage
+import com.nocte.tv.ui.look.WaitCard
 import com.nocte.tv.ui.look.WallpaperGround
-import com.nocte.tv.ui.look.glass
 import com.nocte.tv.ui.look.helps
-import com.nocte.tv.ui.look.railGround
+import com.nocte.tv.ui.look.lookTitle
+import com.nocte.tv.ui.sourcesPhrase
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 
 /**
  * The first-run wizard on the TV: Nocte's first start with no config opens it instead of an Inicio with nothing to show,
- * and Ajustes › Configuración opens it again ([again]). [onLook]: Bienvenida's theme, saved as Ajustes saves it; [onDone]
+ * and Ajustes › Configuración opens it again ([again]). [onLook]: Bienvenida's look, saved as Ajustes saves it; [onDone]
  * once Listo's Ir a Inicio is pressed, [onCancel] when Back leaves a run from Ajustes, [onLater] when a first start's
  * Bienvenida says Ahora no (Inicio with the apps alone: [AppsOnly]).
  */
@@ -129,34 +119,32 @@ fun SetupScreen(again: Boolean, onLook: (Look) -> Unit, onDone: () -> Unit, onCa
 }
 
 /**
- * The wizard as [model] has it, made as Vesper Home makes its own first run (its Ajustes opened on the setup checklist):
- * one glass sheet of Ajustes' measurements, the steps down its rail with the one on show lit, and the step's page on its
- * right under its header, over the bar of help. Its canvas is the artwork Ajustes lay over when it is opened again, and
- * on a first start Nocte's evening, of which its glass shows the blur (the shots draw it with invented states). Back
- * goes a state back; on Bienvenida it is the TV's own Back on a first start (Nocte as the home keeps it), and closes a
- * run from Ajustes. A first start's Bienvenida offers Ahora no ([onLater]).
+ * The wizard as [model] has it, as Brisa drew it (board 26; native/docs/brisa/make.py's asistente()): each step a page on
+ * the look's ground, the steps' bar at its top and the keys at its foot staying as the pages come and go between them
+ * (ui/look/StepParts.kt). The shots draw it with invented states. Back goes a state back; on Bienvenida it is the TV's own
+ * Back on a first start (Nocte as the home keeps it), and closes a run from Ajustes. A first start's Bienvenida offers
+ * Ahora no ([onLater]).
  */
 @Composable
 internal fun SetupContent(model: SetupModel, onLook: (Look) -> Unit, onDone: () -> Unit, onCancel: () -> Unit,
                           onLater: () -> Unit = {}) {
-    val look = LocalLook.current
     // Whether the wizard took the last Back's press: its release goes the same way, so Android never acts on a Back
     // the wizard used (nor the wizard on one it let go)
     val tookBack = remember { booleanArrayOf(false) }
     // Conectar Trakt's dialog over the wizard (the Trakt step's Conectar): it takes the keys and its own Back
     var traktAsking by remember { mutableStateOf(false) }
     val bar = remember { SettingsBar() }
-    // What the bar says where the focused piece has nothing of its own to say
+    // What the foot says where the focused piece has nothing of its own to say
     val later = stringResource(R.string.setup_later)
     LaunchedEffect(later) { bar.section(later, "") }
-    // A sheet opening, as Ajustes' (look.md 9): it grows from Motion.SHEET_FROM as it fades in
-    val opened = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { opened.animateTo(1f, Motion.fade(Motion.PAGE_IN_MS)) }
-    // A screen about no title: the theme's wallpaper under it, nothing of an artwork in its glass
-    CompositionLocalProvider(LocalSettingsBar provides bar, LocalFrost provides null, LocalPageKeys provides pageKeys(model)) {
+    // It fades in over what it opened on, its ground with it
+    val opened = remember { Arrival() }
+    LaunchedEffect(Unit) { opened.come() }
+    // A screen about no title: nothing of an artwork in its pieces
+    CompositionLocalProvider(LocalSettingsBar provides bar, LocalFrost provides null) {
         Box(Modifier
             .fillMaxSize()
-            .background(look.ground)
+            .fadesWhole(opened)
             .onPreviewKeyEvent { event ->
                 if (event.key != Key.Back) return@onPreviewKeyEvent false
                 if (traktAsking) {
@@ -176,240 +164,96 @@ internal fun SetupContent(model: SetupModel, onLook: (Look) -> Unit, onDone: () 
                 tookBack[0]
             }) {
             WallpaperGround()
-            Row(Modifier
-                .offset(SettingsSheet.LEFT.dp, SettingsSheet.TOP.dp)
-                .size(SettingsSheet.WIDTH.dp, SettingsSheet.HEIGHT.dp)
-                .graphicsLayer {
-                    val p = opened.value
-                    alpha = p
-                    val s = 1f - Motion.zoom(1f - Motion.SHEET_FROM) * (1f - p)
-                    scaleX = s
-                    scaleY = s
-                }
-                .glass(SettingsSheet.RADIUS.dp)) {
-                Steps(model)
-                Spacer(Modifier.width(Space.HAIRLINE.dp).fillMaxHeight().background(SettingsSheet.divider))
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Box(Modifier.weight(1f).fillMaxWidth().focusGroup()) {
-                        val kind = if (model.step == Step.JELLYFIN) model.jellyfin.javaClass.name else model.step.name
-                        key(kind) {
-                            Arrive {
-                                when (model.step) {
-                                    Step.WELCOME -> Welcome(model, onLook, onLater)
-                                    Step.JELLYFIN -> Jellyfin(model)
-                                    Step.KEYS -> Keys(model)
-                                    Step.TRAKT -> TraktStep(model, traktAsking, onConnect = { traktAsking = true })
-                                    Step.PHONE -> PhoneStep(model)
-                                    Step.DONE -> Done(model, onDone)
-                                }
-                            }
+            Steps(model)
+            Box(Modifier.fillMaxSize().focusGroup()) {
+                val kind = if (model.step == Step.JELLYFIN) model.jellyfin.javaClass.name else model.step.name
+                key(kind) {
+                    StepArrival {
+                        when (model.step) {
+                            Step.WELCOME -> Welcome(model, onLook, onLater)
+                            Step.SOURCES -> SourcesStep(model)
+                            Step.JELLYFIN -> Jellyfin(model)
+                            Step.KEYS -> Keys(model)
+                            Step.TRAKT -> TraktStep(model, traktAsking, onConnect = { traktAsking = true })
+                            Step.PHONE -> PhoneStep(model)
+                            Step.DONE -> Done(model, onDone)
                         }
-                        // The header's line stays as the pages come and go under it
-                        SheetLine(SettingsSheet.headerLine, Modifier.offset(y = HEAD.dp))
                     }
-                    HelpBar()
                 }
             }
+            Foot(model, bar, Modifier.align(Alignment.BottomStart))
             if (traktAsking) TraktDialog(TraktAsk.SIGN_IN) { traktAsking = false }
         }
     }
 }
 
+/** Whether the wizard goes through this step: with Jellyfin off in Fuentes, its own, the keys' and Trakt's are passed by. */
+private fun Step.runs(): Boolean = when (this) {
+    Step.JELLYFIN, Step.KEYS, Step.TRAKT -> Sources.on(Source.JELLYFIN)
+    else -> true
+}
 
+/** The steps' bar at the page's top: which run, which one is on, «Paso 3 de 7». */
+@Composable
+private fun Steps(model: SetupModel) {
+    val steps = Step.entries.map { it.runs() }
+    val at = model.step.ordinal
+    StepBar(steps, at, stringResource(R.string.setup_step_count, steps.take(at + 1).count { it }, steps.count { it }),
+        Modifier.padding(start = StepGrid.SIDE.dp, top = StepGrid.BAR_TOP.dp))
+}
 
-/** The page's header (the step's line and the state's title) and the line under it, as Ajustes' pane header. */
-private const val HEAD = 136
-
-/** The widest a page's text runs, and the phone's cards: its QR code's, and the code inside it. */
-private const val TEXT_W = 980
-private const val QR = 268
-private const val QR_CARD = QR + 56
-
-/** Quick Connect's tiles fading in over the loading mark as the code comes. */
-private const val CODE_FADE_MS = 200
-
-/** The band the loading mark holds while Nocte looks for Jellyfin, so the list comes where it stood. */
-private const val SEARCH_BAND_H = 66
-
-/** The keys the pieces of the page on show take, for the bar's pill: OK's word on each kind, Back's where it goes back. */
-private class PageKeys(val choose: String, val type: String, val apply: String, val back: String)
-
-private val LocalPageKeys = compositionLocalOf { PageKeys("", "", "", "") }
+/** The page's foot: the keys the focused piece takes and what it is for. Of its own, so a focus moving composes nothing else. */
+@Composable
+private fun Foot(model: SetupModel, bar: SettingsBar, modifier: Modifier = Modifier) = StepFoot(footKeys(bar.hint, backWord(model)), modifier, bar.sectionHelp)
 
 /** What Back does on [model]'s page: closes a run from Ajustes on Bienvenida, nothing on a first start's or once signed in. */
 @Composable
-private fun pageKeys(model: SetupModel): PageKeys {
-    val back = when {
-        model.step == Step.WELCOME -> if (model.again) stringResource(R.string.settings_hint_close) else ""
-        model.step == Step.JELLYFIN && model.jellyfin is JellyfinState.SignedIn -> ""
-        else -> stringResource(R.string.setup_hint_back)
-    }
-    fun with(ok: String) = if (back.isEmpty()) ok else "$ok · $back"
-    return PageKeys(with(stringResource(R.string.setup_hint_choose)), with(stringResource(R.string.setup_hint_type)),
-        with(stringResource(R.string.setup_hint_apply)), back)
+private fun backWord(model: SetupModel): String = when {
+    model.step == Step.WELCOME -> if (model.again) stringResource(R.string.settings_hint_close) else ""
+    model.step == Step.JELLYFIN && model.jellyfin is JellyfinState.SignedIn -> ""
+    else -> stringResource(R.string.setup_hint_back)
 }
 
 /**
- * The steps down the rail (Ajustes' sections' place): the sheet's name and Nocte's version at its head, the six steps
- * under their eyebrow, each with how it went, and at its foot where Nocte stands with Jellyfin. The rail takes no focus.
- */
-@Composable
-private fun Steps(model: SetupModel) {
-    val look = LocalLook.current
-    val config = model.config
-    val signed = model.signedIn
-    val signedIn = signed != null || (model.again && config != null)
-    val keys = KeyKind.entries.count { it.of(config) != null }
-    val context = LocalContext.current
-    val trakt = remember { NocteApp.of(context).trakt }
-    val traktOn = remember(trakt.version, model.step) { trakt.shown().state == TraktShown.State.CONNECTED }
-    val phone by PhoneService.state.collectAsState()
-    val step = model.step
-    Column(Modifier.width(SettingsSheet.RAIL.dp).fillMaxHeight().railGround()) {
-        RailBrand(stringResource(R.string.setup_title), Modifier.padding(start = Space.S24.dp, top = Space.S40.dp, end = Space.S24.dp))
-        SheetLine(SettingsSheet.railLine)
-        Column(Modifier.weight(1f).fillMaxWidth().padding(start = Space.S20.dp, top = Space.S16.dp, end = Space.S20.dp, bottom = Space.S20.dp),
-            verticalArrangement = Arrangement.spacedBy(Space.S4.dp)) {
-            RailEyebrow(stringResource(R.string.setup_rail_eyebrow), own = true, first = true)
-            StepRow(Icons.palette, stringResource(R.string.setup_step_welcome),
-                if (step > Step.WELCOME) stringResource(R.string.setup_step_welcome_done, look.theme.title)
-                else stringResource(R.string.setup_step_welcome_sub),
-                done = step > Step.WELCOME, current = step == Step.WELCOME)
-            StepRow(Icons.film, stringResource(R.string.setup_step_jellyfin),
-                stringResource(if (signedIn && step > Step.WELCOME) R.string.setup_step_jellyfin_done else R.string.setup_step_jellyfin_sub),
-                done = step > Step.JELLYFIN, current = step == Step.JELLYFIN)
-            StepRow(Icons.lock, stringResource(R.string.setup_step_keys),
-                if (step > Step.KEYS) stringResource(R.string.setup_step_keys_done, keys, KeyKind.entries.size)
-                else stringResource(R.string.setup_step_keys_sub),
-                done = step > Step.KEYS, current = step == Step.KEYS)
-            // Trakt and the phone: ticked when done, "in Ajustes" when passed by
-            StepRow(Icons.sync, stringResource(R.string.setup_step_trakt), stringResource(when {
-                traktOn -> R.string.setup_step_trakt_done
-                step > Step.TRAKT -> R.string.setup_step_later
-                else -> R.string.setup_step_trakt_sub
-            }), done = traktOn && step > Step.TRAKT, current = step == Step.TRAKT)
-            StepRow(Icons.phone, stringResource(R.string.setup_step_phone), stringResource(when {
-                phone.paired > 0 -> R.string.setup_step_phone_done
-                step > Step.PHONE -> R.string.setup_step_later
-                else -> R.string.setup_step_phone_sub
-            }), done = phone.paired > 0 && step > Step.PHONE, current = step == Step.PHONE)
-            StepRow(Icons.home, stringResource(R.string.setup_step_done), stringResource(R.string.setup_step_done_sub),
-                done = false, current = step == Step.DONE)
-        }
-        SheetLine(SettingsSheet.railLine)
-        // Where Nocte stands: the Jellyfin it signed in to, by its name once it has one
-        val name = signed?.server?.info?.name.orEmpty()
-        RailStatus(when {
-            !signedIn -> stringResource(R.string.settings_status_off)
-            name.isNotEmpty() -> name
-            else -> stringResource(R.string.settings_status_on)
-        }, on = signedIn, modifier = Modifier.padding(start = Space.S20.dp, top = Space.S16.dp, end = Space.S20.dp, bottom = Space.S24.dp))
-    }
-}
-
-/** A state's page coming in: a fade where it stands, as every part that comes late (look.md 9: [Motion.fade]). */
-@Composable
-private fun Arrive(content: @Composable () -> Unit) {
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { shown.animateTo(1f, Motion.fade()) }
-    Box(Modifier.fillMaxSize().graphicsLayer {
-        alpha = shown.value
-        compositingStrategy = CompositingStrategy.ModulateAlpha
-    }) { content() }
-}
-
-/**
- * A step's page: its header (the step's line in the accent's capitals and the state's title, over the frame's line),
- * then what to do, [body], and the buttons after them.
- */
-@Composable
-private fun Page(eyebrow: String, title: String, text: String?, buttons: @Composable RowScope.() -> Unit,
-                 body: @Composable ColumnScope.() -> Unit = {}) {
-    Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().height(HEAD.dp).padding(start = Space.S48.dp, top = Space.S32.dp, end = Space.S48.dp)) {
-            Caps(eyebrow, 21, EYEBROW_INK)
-            BasicText(title, Modifier.padding(top = Space.S8.dp), style = Type.sheetTitle, maxLines = 1,
-                overflow = TextOverflow.Ellipsis)
-        }
-        Column(Modifier.fillMaxWidth().weight(1f).padding(start = Space.S48.dp, top = Space.S32.dp, end = Space.S48.dp)) {
-            if (text != null) {
-                BasicText(text, Modifier.widthIn(max = TEXT_W.dp), style = Type.reading)
-            }
-            body()
-            Row(Modifier.padding(top = Space.S40.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(Space.S16.dp), content = buttons)
-        }
-    }
-}
-
-/** A page's button: a sheet's action pill ([primary] the step's own), saying its keys and its [help] in the bar. */
-@Composable
-private fun Pill(label: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false,
-                 help: String? = null) {
-    ActionPill(label, icon, onClick, modifier.helps(help, LocalPageKeys.current.choose), primary = primary)
-}
-
-/** A heading in the page (a section's in Ajustes' panes): its name in white capitals at 60 %, its value at the right. */
-@Composable
-private fun Heading(title: String, value: String?, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().padding(start = Space.S4.dp, end = Space.S4.dp)) {
-        Caps(title, 21, EYEBROW_INK, Modifier.weight(1f).alignByBaseline())
-        if (value != null) BasicText(value, Modifier.alignByBaseline(), style = Type.eyebrow, maxLines = 1)
-    }
-}
-
-/** Takes the focus to [requester] a frame after this state is drawn. */
-@Composable
-private fun FocusFirst(requester: FocusRequester) {
-    LaunchedEffect(requester) {
-        awaitFrame()
-        runCatching { requester.requestFocus() }
-    }
-}
-
-@Composable
-private fun eyebrow(step: Step): String = stringResource(R.string.setup_eyebrow, step.ordinal + 1, Step.entries.size,
-    stringResource(when (step) {
-        Step.WELCOME -> R.string.setup_step_welcome
-        Step.JELLYFIN -> R.string.setup_step_jellyfin
-        Step.KEYS -> R.string.setup_step_keys
-        Step.TRAKT -> R.string.setup_step_trakt
-        Step.PHONE -> R.string.setup_step_phone
-        Step.DONE -> R.string.setup_step_done
-    }))
-
-/**
- * Bienvenida: what the wizard does, and the theme in Ajustes' grid of eight, which every screen follows at once (the bar
- * says so). On a first start, Ahora no beside Empezar: Inicio with the apps alone, for a day the household's Jellyfin
- * cannot be reached ([onLater], [AppsOnly]), its help in the bar; a run from Ajustes has Back for it.
+ * Bienvenida: what the wizard does, and at its right how Nocte looks, Ajustes › Pantalla y aspecto's own choices, which the
+ * wizard follows at once (the foot says so). On a first start, Ahora no beside Empezar: Inicio with the apps alone, for a day
+ * the household's Jellyfin cannot be reached ([onLater], [AppsOnly]), its help in the foot; a run from Ajustes has Back for it.
  */
 @Composable
 private fun Welcome(model: SetupModel, onLook: (Look) -> Unit, onLater: () -> Unit) {
     val look = LocalLook.current
-    val bar = LocalSettingsBar.current
-    val context = LocalContext.current
-    val keys = LocalPageKeys.current
     val start = remember { FocusRequester() }
     FocusFirst(start)
-    Page(eyebrow(Step.WELCOME), stringResource(R.string.setup_welcome_title), stringResource(R.string.setup_welcome_body),
-        buttons = {
-            Pill(stringResource(R.string.setup_start), null, onClick = model::begin, modifier = Modifier.focusRequester(start),
-                primary = true)
-            if (!model.again) Pill(stringResource(R.string.setup_not_now), null, onClick = onLater,
-                help = stringResource(R.string.ahora_welcome_note))
-        }) {
-        Heading(stringResource(R.string.theme_label), look.theme.title, Modifier.padding(top = Space.S32.dp, bottom = Space.S16.dp))
-        // The seven themes as small screens in a line, as Ajustes › Pantalla y aspecto shows them
-        Row(horizontalArrangement = Arrangement.spacedBy(THEME_MINI_GAP.dp)) {
-            for (theme in Theme.entries) {
-                ThemeMini(theme, selected = theme == look.theme,
-                    onClick = {
-                        if (theme != look.theme) onLook(Look(theme))
-                        bar.say(context.getString(R.string.settings_said_theme, theme.title))
-                    },
-                    modifier = Modifier.helps(stringResource(R.string.accent_preview, theme.title), keys.apply))
+    StepPage(stringResource(R.string.setup_welcome_title), eyebrow = stringResource(R.string.setup_step_welcome),
+        body = stringResource(R.string.setup_welcome_body), words = StepGrid.WORDS_BESIDE, aside = {
+            Column(Modifier.width(StepGrid.CHOICE_W.dp), Arrangement.spacedBy(Space.S16.dp)) {
+                LookChoices(look, onLook, stringResource(R.string.setup_hint_apply))
             }
-        }
-    }
+        }, buttons = {
+            StepButton(stringResource(R.string.setup_start), Icons.arrowRight, model::toSources, Modifier.focusRequester(start), primary = true)
+            if (!model.again) {
+                StepButton(stringResource(R.string.setup_not_now), Icons.clock, onLater, help = stringResource(R.string.ahora_welcome_note))
+            }
+        })
+}
+
+/**
+ * Fuentes (native/docs/roadmap.md, step 3): what the household wants to watch, a switch a source as Ajustes › Fuentes has
+ * them ([SourceSwitches]: Tu Jellyfin, En directo, Música, Juegos, Tus apps y servicios), every one on at first; Seguir
+ * goes on to Jellyfin, or without it to the phone ([SetupModel.fromSources]). The focus starts on Seguir.
+ */
+@Composable
+private fun SourcesStep(model: SetupModel) {
+    val next = remember { FocusRequester() }
+    FocusFirst(next)
+    StepPage(stringResource(R.string.setup_sources_title), eyebrow = stringResource(R.string.setup_step_sources),
+        body = stringResource(R.string.setup_sources_body), words = StepGrid.WORDS_BESIDE, aside = {
+            Column(Modifier.width(StepGrid.CHOICE_W.dp), Arrangement.spacedBy(SettingsSheet.ROW_GAP.dp)) {
+                SourceSwitches(first = null, unset = R.string.source_jellyfin_next)
+            }
+        }, buttons = {
+            StepButton(stringResource(R.string.setup_next), Icons.arrowRight, model::fromSources, Modifier.focusRequester(next), primary = true)
+        })
 }
 
 /** The Jellyfin step, by its state. */
@@ -423,120 +267,122 @@ private fun Jellyfin(model: SetupModel) {
         is JellyfinState.Problem -> Problem(model, state)
         is JellyfinState.Code -> Code(model, state)
         is JellyfinState.Password -> Password(model, state)
-        is JellyfinState.SigningIn -> Waiting(stringResource(R.string.setup_signing_in), state.server.info.name.ifEmpty { null })
+        is JellyfinState.SigningIn -> Waiting(stringResource(R.string.setup_signing_in), state.server.info.name)
         is JellyfinState.SignedIn -> SignedIn(model, state)
         is JellyfinState.Current -> Current(model, state)
     }
 }
 
+/** The Jellyfin step's eyebrow. */
+@Composable
+private fun yourJellyfin(): String = stringResource(R.string.setup_step_jellyfin)
+
 /**
- * Busca tu Jellyfin: the loading mark where the Jellyfins found will be, then each as a row of Ajustes (its name, its
- * address, OK picks it); with none, writing its address is the step's own button.
+ * Busca tu Jellyfin: the wait where the Jellyfins found will be, then each as a row (its name, its address, OK picks it);
+ * with none, writing its address is the step's own button. A home without Jellyfin goes on without it.
  */
 @Composable
 private fun Finding(model: SetupModel, state: JellyfinState.Finding) {
-    val keys = LocalPageKeys.current
+    val context = LocalContext.current
     val first = remember { FocusRequester() }
     val type = remember { FocusRequester() }
-    FocusFirst(if (state.found.isNotEmpty()) first else type)
-    val text = when {
-        state.searching -> stringResource(R.string.setup_find_searching)
-        state.found.isEmpty() -> stringResource(R.string.setup_find_none)
+    val found = state.found.take(MOST_FOUND)
+    val waiting = state.searching && found.isEmpty()
+    FocusFirst(if (found.isNotEmpty()) first else type)
+    StepPage(stringResource(R.string.setup_find_title), eyebrow = yourJellyfin(), body = when {
+        waiting -> null
+        found.isEmpty() -> stringResource(R.string.setup_find_none)
         else -> stringResource(R.string.setup_find_found)
-    }
-    Page(eyebrow(Step.JELLYFIN), stringResource(R.string.setup_find_title), text, buttons = {
-        Pill(stringResource(R.string.setup_type), Icons.keyboard, onClick = model::type, modifier = Modifier.focusRequester(type),
-            primary = state.found.isEmpty())
-        Pill(stringResource(R.string.setup_from_phone), Icons.phone, onClick = { model.phone(PhoneAsk.ADDRESS) })
-        if (!state.searching) Pill(stringResource(R.string.setup_search_again), Icons.search, onClick = model::find)
-    }) {
-        if (state.searching && state.found.isEmpty()) {
-            Box(Modifier.padding(top = Space.S32.dp).height(SEARCH_BAND_H.dp), contentAlignment = Alignment.CenterStart) {
-                LoadingMark(true, Modifier.size(MarkSize.MEDIUM.px.dp), size = MarkSize.MEDIUM, color = Cinema.text)
+    }, tight = found.isNotEmpty(), buttons = {
+        StepButton(stringResource(R.string.setup_type), Icons.keyboard, model::type, Modifier.focusRequester(type), primary = found.isEmpty())
+        StepButton(stringResource(R.string.setup_from_phone), Icons.phone, { model.phone(PhoneAsk.ADDRESS) })
+        if (!state.searching) StepButton(stringResource(R.string.setup_search_again), Icons.search, model::find)
+        if (model.config == null) StepButton(stringResource(R.string.setup_find_without), Icons.arrowRight, {
+            Sources.set(context, Source.JELLYFIN, false)
+            model.without()
+        }, help = stringResource(R.string.setup_find_without_note))
+    }, needs = if (waiting) ({ WaitCard(stringResource(R.string.setup_find_searching)) }) else if (found.isEmpty()) null else ({
+        Column(verticalArrangement = Arrangement.spacedBy(SettingsSheet.ROW_GAP.dp)) {
+            found.forEachIndexed { index, server ->
+                ListRow(server.name.ifEmpty { stringResource(R.string.setup_found_unnamed) }, onClick = { model.pick(server) },
+                    modifier = (if (index == 0) Modifier.focusRequester(first) else Modifier)
+                        .focusProperties { if (index == 0) up = FocusRequester.Cancel }
+                        .helps(null, stringResource(R.string.setup_hint_choose)), trailing = { p ->
+                    RowValue(Addresses.hostOf(server.address), p)
+                    RowChevron(p)
+                })
             }
         }
-        if (state.found.isNotEmpty()) {
-            Column(Modifier.padding(top = Space.S28.dp), verticalArrangement = Arrangement.spacedBy(Space.S4.dp)) {
-                state.found.take(4).forEachIndexed { index, server ->
-                    SettingRow(server.name.ifEmpty { stringResource(R.string.setup_found_unnamed) }, onClick = { model.pick(server) },
-                        modifier = (if (index == 0) Modifier.focusRequester(first) else Modifier)
-                            .focusProperties { if (index == 0) up = FocusRequester.Cancel }
-                            .helps(null, keys.choose)) { p ->
-                        RowValue(Addresses.hostOf(server.address), p)
-                        RowChevron(p)
-                    }
-                }
-            }
-        }
-    }
+    }))
 }
 
+/** The Jellyfins a search shows at most: a home has one or two. */
+private const val MOST_FOUND = 4
+
+/** The address, typed on the TV. */
 @Composable
 private fun Typing(model: SetupModel, state: JellyfinState.Typing) {
     var address by remember { mutableStateOf(state.last) }
     val field = remember { FocusRequester() }
     FocusFirst(field)
-    Page(eyebrow(Step.JELLYFIN), stringResource(R.string.setup_type_title), stringResource(R.string.setup_type_body), buttons = {
-        Pill(stringResource(R.string.setup_connect), null, onClick = { model.connect(address) }, primary = true)
-        Pill(stringResource(R.string.setup_from_phone), Icons.phone, onClick = { model.phone(PhoneAsk.ADDRESS) })
+    StepPage(stringResource(R.string.setup_type_title), eyebrow = yourJellyfin(), body = stringResource(R.string.setup_type_body), buttons = {
+        StepButton(stringResource(R.string.setup_connect), Icons.tick, { model.connect(address) }, primary = true)
+        StepButton(stringResource(R.string.setup_from_phone), Icons.phone, { model.phone(PhoneAsk.ADDRESS) })
     }) {
-        SetupField(address, { address = it }, stringResource(R.string.setup_phone_address_label),
-            stringResource(R.string.setup_address_hint), LocalPageKeys.current.type, Modifier.padding(top = Space.S32.dp), focus = field,
-            uri = true, onDone = { model.connect(address) })
+        StepField(address, { address = it }, stringResource(R.string.setup_phone_address_label), stringResource(R.string.setup_address_hint),
+            field, uri = true, onDone = { model.connect(address) })
     }
 }
 
-/** The address or the account from the phone: its page's QR code, its address to type and the code, and the wait. */
+/**
+ * The address or the account from the phone: at the right what its camera reads, and for one that opens the page by hand its
+ * address there and here the code it asks for; or why there is no page to open.
+ */
 @Composable
 private fun Phone(model: SetupModel, state: JellyfinState.Phone) {
     val first = remember { FocusRequester() }
     FocusFirst(first)
     val page = state.page
-    val title = when {
-        state.locked -> stringResource(R.string.setup_phone_locked_title)
-        page == null -> stringResource(R.string.setup_phone_none_title)
-        state.ask == PhoneAsk.ACCOUNT -> stringResource(R.string.setup_phone_title_account)
-        else -> stringResource(R.string.setup_phone_title_address)
-    }
-    val text = when {
-        state.locked -> stringResource(R.string.setup_phone_locked_body)
-        page == null -> stringResource(R.string.setup_phone_none_body)
-        else -> stringResource(R.string.setup_phone_body)
-    }
-    Page(eyebrow(Step.JELLYFIN), title, text, buttons = {
-        if (state.locked) {
-            Pill(stringResource(R.string.setup_phone_new_page), Icons.phone, onClick = { model.phone(state.ask) },
-                modifier = Modifier.focusRequester(first), primary = true)
-        }
-        Pill(stringResource(R.string.setup_type_here), Icons.keyboard,
-            onClick = { if (state.ask == PhoneAsk.ACCOUNT) model.password() else model.type() },
-            modifier = if (state.locked) Modifier else Modifier.focusRequester(first), primary = page == null && !state.locked)
-    }) {
-        if (page != null && !state.locked) {
-            SettingCard(Modifier.padding(top = Space.S28.dp)) {
-                QrTile(page.url, side = QR)
-                Column(Modifier.padding(start = Space.S48.dp)) {
-                    PageAddress(page.address, stringResource(R.string.setup_phone_code, page.code.chunked(3).joinToString(" ")))
-                    StatusLine(stringResource(R.string.setup_phone_waiting), modifier = Modifier.padding(top = Space.S28.dp))
+    val here = { if (state.ask == PhoneAsk.ACCOUNT) model.password() else model.type() }
+    if (page == null || state.locked) {
+        StepPage(stringResource(if (state.locked) R.string.setup_phone_locked_title else R.string.setup_phone_none_title),
+            sign = if (state.locked) Icons.lock else Icons.wifi,
+            body = stringResource(if (state.locked) R.string.setup_phone_locked_body else R.string.setup_phone_none_body), buttons = {
+                if (state.locked) {
+                    StepButton(stringResource(R.string.setup_phone_new_page), Icons.restart, { model.phone(state.ask) },
+                        Modifier.focusRequester(first), primary = true)
                 }
-            }
-        }
+                StepButton(stringResource(R.string.setup_type_here), Icons.keyboard, here,
+                    if (state.locked) Modifier else Modifier.focusRequester(first), primary = !state.locked)
+            })
+        return
+    }
+    StepPage(stringResource(if (state.ask == PhoneAsk.ACCOUNT) R.string.setup_phone_title_account else R.string.setup_phone_title_address),
+        eyebrow = yourJellyfin(), body = stringResource(R.string.setup_phone_body), aside = {
+            QrCard(page.url, stringResource(R.string.setup_code_scan), orOpen(page.address))
+        }, buttons = {
+            StepButton(stringResource(R.string.setup_type_here), Icons.keyboard, here, Modifier.focusRequester(first))
+        }) {
+        StepCode(page.code, note = stringResource(R.string.setup_phone_waiting))
     }
 }
 
-/** A wait with nothing to press: what is happening, and the loading mark; the bar keeps Back's word. */
+/** Under a phone's picture: the address for one that opens it by hand («o abre 192.168.1.20:8095»). */
 @Composable
-private fun Waiting(title: String, about: String?) {
+private fun orOpen(address: String): String = stringResource(R.string.setup_scan_or, address.removePrefix("http://"))
+
+/** A wait with nothing to press: what is happening, and what with ([about]); the page holds the focus, so Back still leaves it. */
+@Composable
+private fun Waiting(title: String, about: String) {
     val bar = LocalSettingsBar.current
-    val keys = LocalPageKeys.current
-    LaunchedEffect(Unit) { bar.point(null, keys.back) }
-    Page(eyebrow(Step.JELLYFIN), title, about, buttons = {}) {
-        Box(Modifier.padding(top = Space.S32.dp)) {
-            LoadingMark(true, Modifier.size(MarkSize.MEDIUM.px.dp), size = MarkSize.MEDIUM, color = Cinema.text)
-        }
-    }
+    val page = remember { FocusRequester() }
+    FocusFirst(page)
+    LaunchedEffect(Unit) { bar.point(null, "") }
+    StepPage(title, Modifier.focusRequester(page).focusable(), eyebrow = yourJellyfin())
+    PageLoading(true, line = about.ifEmpty { yourJellyfin() })
 }
 
+/** What went wrong with the address, and what to do about it. */
 @Composable
 private fun Problem(model: SetupModel, state: JellyfinState.Problem) {
     val first = remember { FocusRequester() }
@@ -553,69 +399,72 @@ private fun Problem(model: SetupModel, state: JellyfinState.Problem) {
     }
     // An address that can never answer has only Cambiar la dirección; the others, Probar otra vez first
     val retry = state.trouble != Trouble.INVALID && state.trouble != Trouble.INSECURE
-    Page(eyebrow(Step.JELLYFIN), stringResource(title), text, buttons = {
+    StepPage(stringResource(title), sign = signOf(state.trouble), body = text, buttons = {
         if (retry) {
-            Pill(stringResource(R.string.setup_try_again), Icons.restart, onClick = { model.connect(state.address) },
-                modifier = Modifier.focusRequester(first), primary = true)
+            StepButton(stringResource(R.string.setup_try_again), Icons.restart, { model.connect(state.address) },
+                Modifier.focusRequester(first), primary = true)
         }
-        Pill(stringResource(R.string.setup_change_address), Icons.keyboard, onClick = model::type,
-            modifier = if (retry) Modifier else Modifier.focusRequester(first), primary = !retry)
-        Pill(stringResource(R.string.setup_from_phone), Icons.phone, onClick = { model.phone(PhoneAsk.ADDRESS) })
+        StepButton(stringResource(R.string.setup_change_address), Icons.keyboard, model::type,
+            if (retry) Modifier else Modifier.focusRequester(first), primary = !retry)
+        StepButton(stringResource(R.string.setup_from_phone), Icons.phone, { model.phone(PhoneAsk.ADDRESS) })
     })
 }
 
+private fun signOf(trouble: Trouble): ImageVector = when (trouble) {
+    Trouble.OFFLINE -> Icons.wifi
+    Trouble.INVALID, Trouble.NOT_JELLYFIN -> Icons.globe
+    Trouble.INSECURE, Trouble.CERTIFICATE -> Icons.shield
+    Trouble.NOT_FOUND, Trouble.SERVER -> Icons.cloud
+}
+
 /**
- * Quick Connect: the code in its tiles, its life in the accent, and the wait; until the code comes, the loading mark where
- * the tiles will be, and they fade in over it.
+ * Quick Connect, the step the board draws: the code over the bar of its life, its other ways in, and at the right Jellyfin's
+ * own page for it on the phone, the code already there; until the code comes, the wait in its place.
  */
 @Composable
 private fun Code(model: SetupModel, state: JellyfinState.Code) {
     val first = remember { FocusRequester() }
-    FocusFirst(first)
-    // The code's minutes left, read again each second
-    val now by produceState(model.now(), state.expiresAt) {
-        while (true) {
-            value = model.now()
-            delay(1_000)
-        }
+    FocusFirst(first, state.expired)
+    if (state.expired) {
+        StepPage(stringResource(R.string.setup_code_expired_title), sign = Icons.clock,
+            body = stringResource(R.string.setup_code_expired_body), buttons = {
+                StepButton(stringResource(R.string.setup_new_code), Icons.restart, model::quickConnect, Modifier.focusRequester(first), primary = true)
+                OtherWays(model)
+            })
+        return
     }
-    val title = if (state.expired) R.string.setup_code_expired_title else R.string.setup_code_title
-    val text = stringResource(if (state.expired) R.string.setup_code_expired_body else R.string.setup_code_body)
-    Page(eyebrow(Step.JELLYFIN), stringResource(title), text, buttons = {
-        if (state.expired) {
-            Pill(stringResource(R.string.setup_new_code), Icons.restart, onClick = model::quickConnect,
-                modifier = Modifier.focusRequester(first), primary = true)
-        }
-        Pill(stringResource(R.string.setup_other_address), null, onClick = model::find,
-            modifier = if (state.expired) Modifier else Modifier.focusRequester(first))
-        Pill(stringResource(R.string.setup_use_password), Icons.user, onClick = model::password)
-    }) {
-        if (state.expired) return@Page
-        Crossfade(state.code, Modifier.padding(top = Space.S32.dp), animationSpec = tween(CODE_FADE_MS), label = "code") { code ->
-            if (code != null) CodeTiles(code)
-            else Box(Modifier.height(CODE_TILE_H.dp), contentAlignment = Alignment.CenterStart) {
-                LoadingMark(true, Modifier.size(MarkSize.MEDIUM.px.dp), size = MarkSize.MEDIUM, color = Cinema.text)
+    val code = state.code
+    val life = rememberLife(state.expiresAt, QuickConnect.CODE_LIFE_MS, model::now)
+    StepPage(stringResource(R.string.setup_code_title), eyebrow = yourJellyfin(), body = stringResource(R.string.setup_code_body), aside = {
+        if (code != null) {
+            Appear {
+                QrCard(Addresses.quickConnect(state.server.base, code), stringResource(R.string.setup_code_phone),
+                    stringResource(R.string.setup_code_scan))
             }
         }
-        if (state.code != null) {
-            val left = (state.expiresAt - now).coerceAtLeast(0L)
-            val minutes = (left / 60_000L).toInt()
-            ExpiryLine(left / QuickConnect.CODE_LIFE_MS.toFloat(),
-                if (minutes >= 1) stringResource(R.string.setup_code_expires, minutes) else stringResource(R.string.setup_code_expires_soon),
-                Modifier.padding(top = Space.S32.dp))
-            val name = state.server.info.name
-            StatusLine(when {
-                state.trouble -> stringResource(R.string.setup_code_trouble)
-                name.isEmpty() -> stringResource(R.string.setup_code_status_home)
-                else -> stringResource(R.string.setup_code_status, name)
-            }, trouble = state.trouble, modifier = Modifier.padding(top = Space.S20.dp))
-        } else {
-            StatusLine(stringResource(R.string.setup_code_asking), modifier = Modifier.padding(top = Space.S32.dp))
+    }, buttons = { OtherWays(model, Modifier.focusRequester(first)) }) {
+        Crossfade(code, Modifier.height(StepGrid.CODE_H.dp), Motion.fade(), label = "code") { shown ->
+            if (shown == null) {
+                Box(Modifier.fillMaxSize(), Alignment.CenterStart) { WaitCard(stringResource(R.string.setup_code_asking)) }
+            } else {
+                StepCode(shown, left = { life.left }, trouble = state.trouble, note = when {
+                    state.trouble -> stringResource(R.string.setup_code_trouble)
+                    life.minutes >= 1 -> stringResource(R.string.setup_code_expires, life.minutes)
+                    else -> stringResource(R.string.setup_code_expires_soon)
+                })
+            }
         }
     }
 }
 
-/** The user name and password, where Quick Connect is off or not wanted; [PASSWORD_TRIES] wrong ones at most. */
+/** The ways in beside Quick Connect: the user and password ([first] its button's own), and another Jellyfin. */
+@Composable
+private fun OtherWays(model: SetupModel, first: Modifier = Modifier) {
+    StepButton(stringResource(R.string.setup_use_password), Icons.users, model::password, first)
+    StepButton(stringResource(R.string.setup_other_address), Icons.globe, model::find)
+}
+
+/** The user name and password, where Quick Connect is off or not wanted; [SetupModel.PASSWORD_TRIES] wrong ones at most. */
 @Composable
 private fun Password(model: SetupModel, state: JellyfinState.Password) {
     var user by remember { mutableStateOf(state.user) }
@@ -625,33 +474,32 @@ private fun Password(model: SetupModel, state: JellyfinState.Password) {
     val first = remember { FocusRequester() }
     FocusFirst(if (state.locked) first else if (state.refused) passwordField else userField)
     if (state.locked) {
-        Page(eyebrow(Step.JELLYFIN), stringResource(R.string.setup_password_locked_title),
-            stringResource(R.string.setup_password_locked_body), buttons = {
+        StepPage(stringResource(R.string.setup_password_locked_title), sign = Icons.lock,
+            body = stringResource(R.string.setup_password_locked_body), buttons = {
                 if (!state.quickOff) {
-                    Pill(stringResource(R.string.setup_use_quick), null, onClick = model::quickConnect,
-                        modifier = Modifier.focusRequester(first), primary = true)
+                    StepButton(stringResource(R.string.setup_use_quick), Icons.shield, model::quickConnect, Modifier.focusRequester(first),
+                        primary = true)
                 }
-                Pill(stringResource(R.string.setup_other_address), null, onClick = model::find,
-                    modifier = if (state.quickOff) Modifier.focusRequester(first) else Modifier, primary = state.quickOff)
+                StepButton(stringResource(R.string.setup_other_address), Icons.globe, model::find,
+                    if (state.quickOff) Modifier.focusRequester(first) else Modifier, primary = state.quickOff)
             })
         return
     }
-    val keys = LocalPageKeys.current
-    val text = stringResource(if (state.quickOff) R.string.setup_password_body_off else R.string.setup_password_body)
-    Page(eyebrow(Step.JELLYFIN), stringResource(R.string.setup_password_title), text, buttons = {
-        Pill(stringResource(R.string.setup_sign_in), null, onClick = { model.signIn(user, password) }, primary = true)
-        Pill(stringResource(R.string.setup_from_phone), Icons.phone, onClick = { model.phone(PhoneAsk.ACCOUNT) })
-        if (!state.quickOff) Pill(stringResource(R.string.setup_use_quick), null, onClick = model::quickConnect)
-    }) {
-        SetupField(user, { user = it }, stringResource(R.string.setup_user), "", keys.type, Modifier.padding(top = Space.S32.dp),
-            focus = userField, last = false)
-        SetupField(password, { password = it }, stringResource(R.string.setup_password), "", keys.type, Modifier.padding(top = Space.S24.dp),
-            focus = passwordField, password = true, onDone = { model.signIn(user, password) })
-        if (state.refused) StatusLine(stringResource(R.string.setup_password_refused), trouble = true, modifier = Modifier.padding(top = Space.S28.dp))
-        else StatusLine(stringResource(R.string.setup_password_warning), modifier = Modifier.padding(top = Space.S28.dp))
+    StepPage(stringResource(R.string.setup_password_title), eyebrow = yourJellyfin(), tight = true,
+        body = stringResource(if (state.quickOff) R.string.setup_password_body_off else R.string.setup_password_body), buttons = {
+            StepButton(stringResource(R.string.setup_sign_in), Icons.user, { model.signIn(user, password) }, primary = true)
+            StepButton(stringResource(R.string.setup_from_phone), Icons.phone, { model.phone(PhoneAsk.ACCOUNT) })
+            if (!state.quickOff) StepButton(stringResource(R.string.setup_use_quick), Icons.shield, model::quickConnect)
+        }) {
+        StepField(user, { user = it }, stringResource(R.string.setup_user), "", userField, last = false)
+        StepField(password, { password = it }, stringResource(R.string.setup_password), "", passwordField, Modifier.padding(top = Space.S20.dp),
+            password = true, onDone = { model.signIn(user, password) })
+        SmallNote(stringResource(if (state.refused) R.string.setup_password_refused else R.string.setup_password_warning),
+            Modifier.padding(top = Space.S16.dp), trouble = state.refused)
     }
 }
 
+/** Signed in: who, and where. */
 @Composable
 private fun SignedIn(model: SetupModel, state: JellyfinState.SignedIn) {
     val first = remember { FocusRequester() }
@@ -659,25 +507,25 @@ private fun SignedIn(model: SetupModel, state: JellyfinState.SignedIn) {
     val title = if (state.user.isEmpty()) stringResource(R.string.setup_signed_title_plain)
         else stringResource(R.string.setup_signed_title, state.user)
     val server = state.server.info.name.ifEmpty { Addresses.hostOf(state.server.base) }
-    Page(eyebrow(Step.JELLYFIN), title, stringResource(R.string.setup_signed_body, server), buttons = {
-        Pill(stringResource(R.string.setup_next), null, onClick = model::keys, modifier = Modifier.focusRequester(first), primary = true)
+    StepPage(title, eyebrow = yourJellyfin(), body = stringResource(R.string.setup_signed_body, server), buttons = {
+        StepButton(stringResource(R.string.setup_next), Icons.arrowRight, model::keys, Modifier.focusRequester(first), primary = true)
     })
 }
 
+/** A run from Ajustes: the Jellyfin Nocte already signs in to. */
 @Composable
 private fun Current(model: SetupModel, state: JellyfinState.Current) {
     val first = remember { FocusRequester() }
     FocusFirst(first)
-    Page(eyebrow(Step.JELLYFIN), stringResource(R.string.setup_current_title),
-        stringResource(R.string.setup_current_body, state.host), buttons = {
-            Pill(stringResource(R.string.setup_next), null, onClick = model::keys, modifier = Modifier.focusRequester(first),
-                primary = true)
-            Pill(stringResource(R.string.setup_sign_in_again), Icons.user, onClick = model::again)
-            Pill(stringResource(R.string.setup_other_address), null, onClick = model::find)
+    StepPage(stringResource(R.string.setup_current_title), eyebrow = yourJellyfin(), body = stringResource(R.string.setup_current_body, state.host),
+        buttons = {
+            StepButton(stringResource(R.string.setup_next), Icons.arrowRight, model::keys, Modifier.focusRequester(first), primary = true)
+            StepButton(stringResource(R.string.setup_sign_in_again), Icons.user, model::again)
+            StepButton(stringResource(R.string.setup_other_address), Icons.globe, model::find)
         })
 }
 
-/** The keys, from the phone: its page's QR code and code on a card at the left, each key's state on a card beside it. */
+/** The keys, from the phone: each with what it is for and whether it came, and at the right the phone's page and its code. */
 @Composable
 private fun Keys(model: SetupModel) {
     val first = remember { FocusRequester() }
@@ -685,89 +533,64 @@ private fun Keys(model: SetupModel) {
     val config = model.config
     val any = KeyKind.entries.any { it.of(config) != null }
     val page = model.keysPage
-    Page(eyebrow(Step.KEYS), stringResource(R.string.setup_keys_title), stringResource(R.string.setup_keys_body), buttons = {
-        Pill(stringResource(if (any) R.string.setup_next else R.string.setup_not_now), null, onClick = model::toTrakt,
-            modifier = Modifier.focusRequester(first), primary = true)
-        if (model.keysLocked) Pill(stringResource(R.string.setup_phone_new_page), Icons.phone, onClick = model::keysAgain)
-    }) {
-        Row(Modifier.padding(top = Space.S28.dp).height(IntrinsicSize.Min)) {
-            if (page != null) QrCard(page.url, page.address, page.code)
-            else NoPageCard(stringResource(if (model.keysLocked) R.string.setup_keys_locked else R.string.setup_keys_phone_none))
-            SettingCard(Modifier.padding(start = Space.S16.dp).fillMaxHeight()) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    for (kind in KeyKind.entries) {
-                        val has = kind.of(config) != null
-                        val fresh = kind in model.freshKeys
-                        val (name, purpose) = when (kind) {
-                            KeyKind.TMDB -> R.string.setup_key_tmdb to R.string.setup_key_tmdb_for
-                            KeyKind.GEMINI -> R.string.setup_key_gemini to R.string.setup_key_gemini_for
-                            KeyKind.TRAKT -> R.string.setup_key_trakt to R.string.setup_key_trakt_for
-                            KeyKind.OPENSUBTITLES -> R.string.setup_key_opensubtitles to R.string.setup_key_opensubtitles_for
-                        }
-                        // OpenSubtitles' account beside its key
-                        val account = kind == KeyKind.OPENSUBTITLES && config?.openSubtitlesUser != null
-                        InfoLine(stringResource(name), stringResource(purpose), stringResource(when {
-                            fresh -> R.string.setup_key_new
-                            has && account -> R.string.setup_key_account
-                            has -> R.string.setup_key_set
-                            else -> R.string.setup_key_missing
-                        }), has, fresh)
-                    }
-                    if (page != null) StatusLine(stringResource(R.string.setup_phone_waiting), modifier = Modifier.padding(top = Space.S4.dp))
-                }
+    StepPage(stringResource(R.string.setup_keys_title), eyebrow = stringResource(R.string.setup_step_keys),
+        body = stringResource(R.string.setup_keys_body), tight = true, aside = {
+            if (page != null) {
+                QrCard(page.url, stringResource(R.string.setup_code_scan), orOpen(page.address), code = page.code,
+                    life = stringResource(R.string.setup_phone_waiting))
+            } else if (model.keysLocked) {
+                NoQrCard(Icons.lock, stringResource(R.string.setup_keys_locked))
+            } else {
+                NoQrCard(Icons.wifi, stringResource(R.string.setup_keys_phone_none))
+            }
+        }, buttons = {
+            StepButton(stringResource(if (any) R.string.setup_next else R.string.setup_not_now),
+                if (any) Icons.arrowRight else Icons.clock, model::toTrakt, Modifier.focusRequester(first), primary = true)
+            if (model.keysLocked) StepButton(stringResource(R.string.setup_phone_new_page), Icons.restart, model::keysAgain)
+        }) {
+        Lines {
+            for (kind in KeyKind.entries) {
+                val has = kind.of(config) != null
+                // OpenSubtitles' account beside its key
+                val account = kind == KeyKind.OPENSUBTITLES && config?.openSubtitlesUser != null
+                StepLine(iconOf(kind), stringResource(nameOf(kind)), stringResource(useOf(kind)), state = stringResource(when {
+                    kind in model.freshKeys -> R.string.setup_key_new
+                    has && account -> R.string.setup_key_account
+                    has -> R.string.setup_key_set
+                    else -> R.string.setup_key_missing
+                }), done = has)
             }
         }
     }
 }
 
-/** The phone's page on a card: its QR code, and under it its address and code to type. */
-@Composable
-private fun QrCard(url: String, address: String, code: String) {
-    SettingCard(Modifier.width(QR_CARD.dp).fillMaxHeight()) {
-        Column {
-            QrTile(url, side = QR)
-            Spacer(Modifier.height(Space.S16.dp))
-            PageAddress(address, stringResource(R.string.setup_phone_code, code.chunked(3).joinToString(" ")), small = true)
-        }
-    }
+private fun iconOf(kind: KeyKind): ImageVector = when (kind) {
+    KeyKind.TMDB -> Icons.film
+    KeyKind.GEMINI -> Icons.spark
+    KeyKind.TRAKT -> Icons.sync
+    KeyKind.OPENSUBTITLES -> Icons.subs
 }
 
-/** Where the phone's page would be, with none to open: the phone's mark and why, on a card the QR card's width. */
-@Composable
-private fun NoPageCard(words: String) {
-    SettingCard(Modifier.width(QR_CARD.dp).fillMaxHeight()) {
-        Column {
-            Icon(Icons.phone, Cinema.text.copy(alpha = .55f), 44.dp)
-            BasicText(words, Modifier.padding(top = Space.S16.dp), style = Type.note)
-        }
-    }
+@StringRes
+private fun nameOf(kind: KeyKind): Int = when (kind) {
+    KeyKind.TMDB -> R.string.setup_key_tmdb
+    KeyKind.GEMINI -> R.string.setup_key_gemini
+    KeyKind.TRAKT -> R.string.setup_key_trakt
+    KeyKind.OPENSUBTITLES -> R.string.setup_key_opensubtitles
 }
 
-/** Listo: where Nocte signs in, and with which keys; Ir a Inicio. */
-@Composable
-private fun Done(model: SetupModel, onDone: () -> Unit) {
-    val first = remember { FocusRequester() }
-    FocusFirst(first)
-    val config = model.config
-    val signed = model.signedIn
-    val server = signed?.server?.info?.name?.ifEmpty { null } ?: config?.server?.let(Addresses::hostOf).orEmpty()
-    val user = signed?.user.orEmpty()
-    val names = KeyKind.entries.filter { it.of(config) != null }.map { kind ->
-        stringResource(when (kind) {
-            KeyKind.TMDB -> R.string.setup_key_tmdb
-            KeyKind.GEMINI -> R.string.setup_key_gemini
-            KeyKind.TRAKT -> R.string.setup_key_trakt
-            KeyKind.OPENSUBTITLES -> R.string.setup_key_opensubtitles
-        })
-    }
-    val text = (if (user.isEmpty()) stringResource(R.string.setup_done_body_plain, server)
-        else stringResource(R.string.setup_done_body, server, user)) + " " +
-        (if (names.isEmpty()) stringResource(R.string.setup_done_no_keys) else stringResource(R.string.setup_done_keys, names.joinToString(", ")))
-    Page(eyebrow(Step.DONE), stringResource(R.string.setup_done_title), text, buttons = {
-        Pill(stringResource(R.string.setup_go_home), Icons.home, onClick = onDone, modifier = Modifier.focusRequester(first),
-            primary = true)
-    })
+@StringRes
+private fun useOf(kind: KeyKind): Int = when (kind) {
+    KeyKind.TMDB -> R.string.setup_key_tmdb_for
+    KeyKind.GEMINI -> R.string.setup_key_gemini_for
+    KeyKind.TRAKT -> R.string.setup_key_trakt_for
+    KeyKind.OPENSUBTITLES -> R.string.setup_key_opensubtitles_for
 }
+
+/** A step's lines ([StepLine]), one under the other. */
+@Composable
+private fun Lines(content: @Composable () -> Unit) =
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(StepGrid.LINES_GAP.dp)) { content() }
 
 /**
  * Trakt (Kodyfin's wizard's Trakt step): with the app's Client ID (the keys' step), Conectar opens Ajustes › Trakt's own
@@ -787,35 +610,33 @@ private fun TraktStep(model: SetupModel, asking: Boolean, onConnect: () -> Unit)
         awaitFrame()
         runCatching { first.requestFocus() }
     }
-    val line = eyebrow(Step.TRAKT)
+    val line = stringResource(R.string.setup_step_trakt)
     when (shown.state) {
-        TraktShown.State.NO_APP -> Page(line, stringResource(R.string.setup_trakt_title),
-            stringResource(R.string.setup_trakt_no_app), buttons = {
-                Pill(stringResource(R.string.setup_next), null, onClick = model::toPhone, modifier = Modifier.focusRequester(first),
-                    primary = true)
+        TraktShown.State.NO_APP -> StepPage(stringResource(R.string.setup_trakt_title), eyebrow = line,
+            body = stringResource(R.string.setup_trakt_no_app), buttons = {
+                StepButton(stringResource(R.string.setup_next), Icons.arrowRight, model::toPhone, Modifier.focusRequester(first), primary = true)
             })
-        TraktShown.State.NONE, TraktShown.State.LOST -> Page(line, stringResource(R.string.setup_trakt_title),
-            stringResource(R.string.setup_trakt_body), buttons = {
-                Pill(stringResource(R.string.setup_trakt_connect), Icons.sync, onClick = onConnect,
-                    modifier = Modifier.focusRequester(first), primary = true)
-                Pill(stringResource(R.string.setup_not_now), null, onClick = model::toPhone)
+        TraktShown.State.NONE, TraktShown.State.LOST -> StepPage(stringResource(R.string.setup_trakt_title), eyebrow = line,
+            body = stringResource(R.string.setup_trakt_body), buttons = {
+                StepButton(stringResource(R.string.setup_trakt_connect), Icons.sync, onConnect, Modifier.focusRequester(first), primary = true)
+                StepButton(stringResource(R.string.setup_not_now), Icons.clock, model::toPhone)
             })
         TraktShown.State.CONNECTED -> {
             val who = if (shown.name.isEmpty()) stringResource(R.string.setup_trakt_account_plain)
                 else stringResource(R.string.setup_trakt_account, shown.name)
-            Page(line, stringResource(R.string.setup_trakt_connected_title),
-                who + " " + stringResource(if (shown.sync) R.string.setup_trakt_syncing else R.string.setup_trakt_sync_question),
+            StepPage(stringResource(R.string.setup_trakt_connected_title), eyebrow = line,
+                body = who + " " + stringResource(if (shown.sync) R.string.setup_trakt_syncing else R.string.setup_trakt_sync_question),
                 buttons = {
                     if (shown.sync) {
-                        Pill(stringResource(R.string.setup_next), null, onClick = model::toPhone,
-                            modifier = Modifier.focusRequester(first), primary = true)
+                        StepButton(stringResource(R.string.setup_next), Icons.arrowRight, model::toPhone, Modifier.focusRequester(first),
+                            primary = true)
                     } else {
                         // The household's yes turns the switch on: what Trakt watched comes to Jellyfin, and the other way
-                        Pill(stringResource(R.string.setup_trakt_sync_yes), Icons.sync, onClick = {
+                        StepButton(stringResource(R.string.setup_trakt_sync_yes), Icons.sync, {
                             trakt.setSync(true)
                             model.toPhone()
-                        }, modifier = Modifier.focusRequester(first), primary = true)
-                        Pill(stringResource(R.string.setup_not_now), null, onClick = model::toPhone)
+                        }, Modifier.focusRequester(first), primary = true)
+                        StepButton(stringResource(R.string.setup_not_now), Icons.clock, model::toPhone)
                     }
                 })
         }
@@ -823,9 +644,9 @@ private fun TraktStep(model: SetupModel, asking: Boolean, onConnect: () -> Unit)
 }
 
 /**
- * El móvil (Kodyfin's wizard ended on its Mando en el móvil): Nocte en el móvil's QR code, which pairs the phone as its
- * camera reads it, the address and the code for a phone that types them, and what the page does; a phone paired here
- * says so. A code opens as the step shows and closes as it goes, as in Ajustes › Nocte en el móvil, where it stays.
+ * El móvil (Kodyfin's wizard ended on its Mando en el móvil): what Nocte en el móvil does, and at the right what the phone's
+ * camera reads, which pairs it, with the address and the code for a phone that types them; a phone paired here says so. A code
+ * opens as the step shows and closes as it goes, as in Ajustes › Nocte en el móvil, where it stays.
  */
 @Composable
 private fun PhoneStep(model: SetupModel) {
@@ -845,35 +666,92 @@ private fun PhoneStep(model: SetupModel) {
             PhoneService.keepPairing()
         }
     }
-    val url = PhoneService.pairingUrl(state)
     val paired = state.paired > before
-    val open = PhoneService.on && url != null && !state.locked
-    Page(eyebrow(Step.PHONE), stringResource(R.string.setup_phone_step_title), stringResource(R.string.setup_phone_step_body),
-        buttons = {
-            Pill(stringResource(if (paired) R.string.setup_next else R.string.setup_not_now), null, onClick = model::toDone,
-                modifier = Modifier.focusRequester(first), primary = true)
+    StepPage(stringResource(R.string.setup_phone_step_title), eyebrow = stringResource(R.string.section_phone),
+        body = stringResource(R.string.setup_phone_step_body), tight = true, aside = { PairCard(state, paired) }, buttons = {
+            StepButton(stringResource(if (paired) R.string.setup_next else R.string.setup_not_now),
+                if (paired) Icons.arrowRight else Icons.clock, model::toDone, Modifier.focusRequester(first), primary = true)
         }) {
-        Row(Modifier.padding(top = Space.S28.dp).height(IntrinsicSize.Min)) {
-            if (open && url != null) QrCard(url, state.address.orEmpty(), state.code.orEmpty())
-            else NoPageCard(stringResource(when {
-                !PhoneService.on -> R.string.setup_phone_step_off
-                state.locked -> R.string.setup_phone_step_locked
-                else -> R.string.setup_phone_step_no_network
-            }))
-            SettingCard(Modifier.padding(start = Space.S16.dp).fillMaxHeight()) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                    InfoLine(stringResource(R.string.setup_phone_step_remote), stringResource(R.string.setup_phone_step_remote_for), "",
-                        has = false, fresh = false)
-                    InfoLine(stringResource(R.string.setup_phone_step_type), stringResource(R.string.setup_phone_step_type_for), "",
-                        has = false, fresh = false)
-                    InfoLine(stringResource(R.string.setup_phone_step_send), stringResource(R.string.setup_phone_step_send_for), "",
-                        has = false, fresh = false)
-                    if (open) {
-                        StatusLine(stringResource(if (paired) R.string.setup_phone_step_paired else R.string.setup_phone_step_waiting),
-                            modifier = Modifier.padding(top = Space.S4.dp))
-                    }
-                }
+        Lines {
+            StepLine(Icons.phone, stringResource(R.string.setup_phone_step_remote), stringResource(R.string.setup_phone_step_remote_for))
+            StepLine(Icons.keyboard, stringResource(R.string.setup_phone_step_type), stringResource(R.string.setup_phone_step_type_for))
+            StepLine(Icons.share, stringResource(R.string.setup_phone_step_send), stringResource(R.string.setup_phone_step_send_for))
+        }
+    }
+}
+
+/** What pairs a phone (board 14's card): its camera's picture, the address and the code to type, their life; or why there is none. */
+@Composable
+private fun PairCard(state: PhoneState, paired: Boolean) {
+    val url = PhoneService.pairingUrl(state)
+    when {
+        paired -> NoQrCard(Icons.phone, stringResource(R.string.setup_phone_step_paired))
+        !PhoneService.on -> NoQrCard(Icons.phone, stringResource(R.string.setup_phone_step_off))
+        state.locked -> NoQrCard(Icons.lock, stringResource(R.string.setup_phone_step_locked))
+        state.address == null -> NoQrCard(Icons.wifi, stringResource(R.string.setup_phone_step_no_network))
+        url != null -> {
+            val life = rememberLife(state.until, PhoneServer.PAIRING_MS, System::currentTimeMillis)
+            QrCard(url, stringResource(R.string.setup_code_scan), orOpen(state.address), code = state.code, left = { life.left },
+                life = if (life.minutes >= 1) stringResource(R.string.setup_phone_expires, life.minutes)
+                    else stringResource(R.string.setup_phone_expires_soon))
+        }
+    }
+}
+
+/** Listo: where Nocte signs in, and with which keys, how each step went at the right; Ir a Inicio. */
+@Composable
+private fun Done(model: SetupModel, onDone: () -> Unit) {
+    val first = remember { FocusRequester() }
+    FocusFirst(first)
+    val config = model.config
+    val user = model.signedIn?.user.orEmpty()
+    val server = jellyfinName(model)
+    val names = KeyKind.entries.filter { it.of(config) != null }.map { stringResource(nameOf(it)) }
+    // Without Jellyfin (Fuentes): what Inicio brings instead, or that nothing is on
+    val brought = sourcesPhrase()
+    val text = when {
+        !Sources.on(Source.JELLYFIN) ->
+            if (brought == null) stringResource(R.string.setup_done_nothing) else stringResource(R.string.setup_done_without, brought)
+        else -> (if (user.isEmpty()) stringResource(R.string.setup_done_body_plain, server)
+            else stringResource(R.string.setup_done_body, server, user)) + " " +
+            (if (names.isEmpty()) stringResource(R.string.setup_done_no_keys) else stringResource(R.string.setup_done_keys, names.joinToString(", ")))
+    }
+    StepPage(stringResource(R.string.setup_done_title), eyebrow = stringResource(R.string.setup_step_done), body = text,
+        aside = { Recap(model) }, buttons = {
+            StepButton(stringResource(R.string.setup_go_home), Icons.home, onDone, Modifier.focusRequester(first), primary = true)
+        })
+}
+
+/** The Jellyfin Nocte signs in to, by its name once it has one, else by its address. */
+private fun jellyfinName(model: SetupModel): String =
+    model.signedIn?.server?.info?.name?.ifEmpty { null } ?: model.config?.server?.let(Addresses::hostOf).orEmpty()
+
+/** How each step went, in a card: done in the accent, or left for Ajustes. With Jellyfin off its steps say so in one line. */
+@Composable
+private fun Recap(model: SetupModel) {
+    val context = LocalContext.current
+    val phone by PhoneService.state.collectAsState()
+    val later = stringResource(R.string.setup_step_later)
+    StepCard(start = true) {
+        Lines {
+            StepLine(Icons.palette, stringResource(R.string.setup_look), lookTitle(LocalLook.current), done = true)
+            val on = EDITION_SOURCES.count { Sources.on(it) }
+            StepLine(Icons.sliders, stringResource(R.string.setup_step_sources),
+                stringResource(R.string.setup_step_sources_done, on, EDITION_SOURCES.size), done = on > 0)
+            if (Sources.on(Source.JELLYFIN)) {
+                StepLine(Icons.film, yourJellyfin(), jellyfinName(model), done = true)
+                val keys = KeyKind.entries.count { it.of(model.config) != null }
+                StepLine(Icons.lock, stringResource(R.string.setup_step_keys),
+                    if (keys > 0) stringResource(R.string.setup_step_keys_done, keys, KeyKind.entries.size) else later, done = keys > 0)
+                val trakt = remember { NocteApp.of(context).trakt }
+                val connected = remember(trakt.version) { trakt.shown().state == TraktShown.State.CONNECTED }
+                StepLine(Icons.sync, stringResource(R.string.setup_step_trakt),
+                    if (connected) stringResource(R.string.setup_step_trakt_done) else later, done = connected)
+            } else {
+                StepLine(Icons.film, yourJellyfin(), stringResource(R.string.setup_step_jellyfin_off))
             }
+            StepLine(Icons.phone, stringResource(R.string.setup_step_phone),
+                if (phone.paired > 0) stringResource(R.string.setup_step_phone_done) else later, done = phone.paired > 0)
         }
     }
 }

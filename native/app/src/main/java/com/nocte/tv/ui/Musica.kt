@@ -1,20 +1,17 @@
 package com.nocte.tv.ui
 
-import com.nocte.tv.ui.look.PillGrid
 import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -22,11 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -47,15 +42,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -90,42 +83,46 @@ import com.nocte.tv.music.PodcastEpisode
 import com.nocte.tv.music.PodcastStore
 import com.nocte.tv.music.Podcasts
 import com.nocte.tv.music.RadioStations
+import com.nocte.tv.music.Separators
 import com.nocte.tv.music.Shelf
 import com.nocte.tv.music.Song
 import com.nocte.tv.music.Start
+import com.nocte.tv.music.Station
 import com.nocte.tv.music.TubePodcasts
-import com.nocte.tv.ui.look.ActionPill
-import com.nocte.tv.ui.look.BUTTON_H
+import com.nocte.tv.ui.look.EdgeBump
+import com.nocte.tv.ui.look.heldWaits
+import com.nocte.tv.ui.look.ActionRow
+import com.nocte.tv.ui.look.CoverActions
+import com.nocte.tv.ui.look.GroupButton
+import com.nocte.tv.ui.look.ArtBlend
+import com.nocte.tv.ui.look.BrisaGround
 import com.nocte.tv.ui.look.CARD_WORDS_GAP
 import com.nocte.tv.ui.look.CardShape
-import com.nocte.tv.ui.look.EmptyState
 import com.nocte.tv.ui.look.Gaps
-import com.nocte.tv.ui.look.HintWords
+import com.nocte.tv.ui.look.KeyCaps
 import com.nocte.tv.ui.look.Icons
 import com.nocte.tv.ui.look.LightRow
 import com.nocte.tv.ui.look.LoadingMark
 import com.nocte.tv.ui.look.LocalCovered
-import com.nocte.tv.ui.look.LocalLook
+import com.nocte.tv.ui.look.Looks
 import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.MusicGrid
+import com.nocte.tv.ui.look.NightCover
+import com.nocte.tv.ui.look.NothingState
 import com.nocte.tv.ui.look.Page
-import com.nocte.tv.ui.look.PageEmpty
-import com.nocte.tv.ui.look.PageFailed
 import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.PageHead
 import com.nocte.tv.ui.look.PageLoading
 import com.nocte.tv.ui.look.PillsRow
 import com.nocte.tv.ui.look.ROW_HEADING_H
-import com.nocte.tv.ui.look.RowHeading
 import com.nocte.tv.ui.look.RowPivot
-import com.nocte.tv.ui.look.ScreenLayer
 import com.nocte.tv.ui.look.SearchPad
 import com.nocte.tv.ui.look.SelectChip
 import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.SpotWords
+import com.nocte.tv.ui.look.Spotlight
 import com.nocte.tv.ui.look.nudge
-import com.nocte.tv.ui.look.rememberListPivot
-import com.nocte.tv.ui.look.rememberPageShade
 import com.nocte.tv.ui.look.shelfCardHeight
-import com.nocte.tv.ui.look.shelvesScrim
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
@@ -157,8 +154,9 @@ internal sealed interface MusicView {
 }
 
 /** Música's tabs: Para ti, Biblioteca, Pódcasts (YouTube's, the household's where signed in) and Buscar. */
-internal enum class MusicTab(val label: Int) {
-    HOME(R.string.music_home), LIBRARY(R.string.music_library), PODCASTS(R.string.podcast_row), SEARCH(R.string.music_search)
+internal enum class MusicTab(val label: Int, val icon: ImageVector) {
+    HOME(R.string.music_home, Icons.star), LIBRARY(R.string.music_library, Icons.notes),
+    PODCASTS(R.string.podcast_row, Icons.mic), SEARCH(R.string.music_search, Icons.search)
 }
 
 /**
@@ -235,11 +233,11 @@ internal class MusicFocus {
  * An album, a playlist, an artist or a podcast opens over them, and Sonando ahora with the cover, the queue, the controls
  * and the lyrics. [nowPlaying] opens it on Sonando ahora; [alone] on it alone (the top's music mark, over any place:
  * Back goes back there), or on [opening] alone (a page of Mi lista's music, over Mi lista: Back goes back to its card).
- * [onPlace]: the rail's places.
+ * [onView], its caller's pages: what it opens is one of them, as a title's is, the cover pressed becoming it ([Becomes]).
  */
 @Composable
-internal fun MusicaScreen(nowPlaying: Boolean, onPlace: (Place) -> Boolean, onBack: () -> Unit, opening: MusicView? = null,
-                          alone: Boolean = false, startTab: MusicTab = MusicTab.HOME) {
+internal fun MusicaScreen(nowPlaying: Boolean, onBack: () -> Unit, opening: MusicView? = null,
+                          alone: Boolean = false, startTab: MusicTab = MusicTab.HOME, onView: ((MusicView) -> Unit)? = null) {
     var stack by remember {
         mutableStateOf<List<MusicView>>(if (alone) listOf(opening ?: MusicView.Playing)
             else listOfNotNull(MusicView.Tabs, MusicView.Playing.takeIf { nowPlaying }, opening))
@@ -251,7 +249,7 @@ internal fun MusicaScreen(nowPlaying: Boolean, onPlace: (Place) -> Boolean, onBa
     // Signed in, the account's own name, which Música's lines leave out (AccountWords): kept, else asked once
     LaunchedEffect(signedIn) { if (signedIn == true) AccountName.learn(context) }
     fun push(view: MusicView) {
-        stack = stack + view
+        if (onView != null && view != MusicView.SignIn) onView(view) else stack = stack + view
     }
     fun pop() {
         if (stack.size <= 1) onBack() else stack = stack.dropLast(1)
@@ -270,13 +268,17 @@ internal fun MusicaScreen(nowPlaying: Boolean, onPlace: (Place) -> Boolean, onBa
                     MusicLikes.forget()
                     signedIn = false
                 },
-                onPlace = onPlace, onBack = onBack)
+                onBack = onBack)
             is MusicView.Page -> CollectionView(top.collection, onPlaying = { push(MusicView.Playing) },
                 onArtist = { push(MusicView.ArtistOpen(it)) }, onBack = ::pop)
             is MusicView.ArtistOpen -> ArtistView(top.artist, onOpen = { item -> openItem(context, item, ::push) },
                 onPlaying = { push(MusicView.Playing) }, onBack = ::pop)
             is MusicView.PodcastOpen -> PodcastView(top.podcast, onPlaying = { push(MusicView.Playing) }, onBack = ::pop)
             MusicView.Playing -> SonandoScreen(onBack = ::pop, onOpen = { view ->
+                if (onView != null) {
+                    onView(view)
+                    return@SonandoScreen
+                }
                 val back = stack.size >= 2 && samePage(stack[stack.size - 2], view)
                 Out.i("sonando: ${pageWord(view)} page from what plays${if (back) ", the one under it" else ""}")
                 stack = openedFromPlaying(stack, view)
@@ -298,7 +300,7 @@ internal fun MusicaScreen(nowPlaying: Boolean, onPlace: (Place) -> Boolean, onBa
  * OK on a card: an album's or a playlist's page, an artist's, a podcast's, a song with its radio after it, a live station
  * or a pódcast's episode from where it was left (Sonando ahora for the last three).
  */
-private fun openItem(context: Context, item: MusicItem, push: (MusicView) -> Unit) {
+internal fun openItem(context: Context, item: MusicItem, push: (MusicView) -> Unit) {
     when (item) {
         is Collection, is Artist, is Podcast -> musicView(item)?.let(push)
         is PodcastEpisode -> {
@@ -374,7 +376,7 @@ private sealed interface MusicLoad<out T> {
 }
 
 private suspend fun <T> musicLoad(block: suspend () -> T): MusicLoad<T> = try {
-    MusicLoad.Ready(block())
+    MusicLoad.Ready(block().also { com.nocte.tv.ui.look.Moves.calm() })
 } catch (e: CancellationException) {
     throw e
 } catch (e: MusicException) {
@@ -387,20 +389,18 @@ private suspend fun <T> musicLoad(block: suspend () -> T): MusicLoad<T> = try {
 // ----- the tabs ---------------------------------------------------------------------------------------------
 
 /**
- * Música's tabs as Inicio's page (Mi lista's for its music): the focused card's light full screen under the page's
- * shade, the spotlight telling it (its kind, its name, its line and, in the rows, what OK does), the rows under it, each
- * focused row's heading landing on one line in one glide ([Landing]) and along a row the focused card at the page's edge.
- * The tabs and the account in a dock at the top, centred, clear of the corner's clock (the rail at the left marks Música).
- * Up from the first row goes to the tab on show; Back from anywhere on the page too, every row back at its first card (a
- * page of rows' Back, look.md rule 8: the page starts at its tabs); Down from a tab to the page; Back from a tab leaves
- * Música.
+ * Música's tabs: a place on the plain ground (boards 11 and 20), its name, its tabs as the page's chips and its rows of
+ * covers under them, their names under each; after the name, while the focus is in the rows, what OK does. Each focused
+ * row's heading lands on one line in one glide ([Landing]), and along a row the focused card at the page's edge. The rail at
+ * the left marks Música. Up from the first row goes to the tab on show; Back from anywhere on the page too, every row back
+ * at its first card (a page of rows' Back, look.md rule 8: the page starts at its tabs); Down from a tab to the page; Back
+ * from a tab leaves Música.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem) -> Unit, onSignIn: () -> Unit,
-                      onSignOut: () -> Unit, onPlace: (Place) -> Boolean, onBack: () -> Unit) {
+                      onSignOut: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val look = LocalLook.current
     val covered = LocalCovered.current
     val menus = LocalCardMenus.current
     val scope = rememberCoroutineScope()
@@ -411,12 +411,15 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
     var onTabs by remember { mutableStateOf(false) }
     val firstKey = remember { FocusRequester() }
     val signInPill = remember { FocusRequester() }
-    /** TopButtons' three, for its signature: the rail takes the focus itself. */
-    val topButtons = remember { List(3) { FocusRequester() } }
+    // Asked again where YouTube Music did not answer (Reintentar), the focus on it as Down comes from the tabs
+    var attempt by remember { mutableIntStateOf(0) }
+    val retry = remember { FocusRequester() }
     val tab = focus.tab
 
-    val home by produceState<MusicLoad<List<Shelf>>>(MusicCache.home?.let { MusicLoad.Ready(it.second) } ?: MusicLoad.Loading, signedIn) {
+    val home by produceState<MusicLoad<List<Shelf>>>(MusicCache.home?.let { MusicLoad.Ready(it.second) } ?: MusicLoad.Loading,
+        signedIn, attempt) {
         if (signedIn == null) return@produceState
+        if (value is MusicLoad.Failed) value = MusicLoad.Loading
         val kept = MusicCache.home
         if (kept != null && System.currentTimeMillis() - kept.first < KEEP_MS) return@produceState
         val loaded = musicLoad {
@@ -438,8 +441,9 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
         Out.i("music: para ti, ${(loaded as? MusicLoad.Ready)?.value?.size ?: 0} rows")
     }
     val library by produceState<MusicLoad<List<Shelf>>>(MusicCache.library?.let { MusicLoad.Ready(it.second) } ?: MusicLoad.Loading,
-        signedIn, tab) {
+        signedIn, tab, attempt) {
         if (signedIn != true || tab != MusicTab.LIBRARY) return@produceState
+        if (value is MusicLoad.Failed) value = MusicLoad.Loading
         val kept = MusicCache.library
         if (kept != null && System.currentTimeMillis() - kept.first < KEEP_MS) return@produceState
         val loaded = musicLoad { libraryShelves(context) }
@@ -451,8 +455,9 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
     val yoursTitle = stringResource(R.string.podcast_yours)
     val newestTitle = stringResource(R.string.podcast_new_episodes)
     val podcastsTab by produceState<MusicLoad<List<Shelf>>>(MusicCache.podcasts?.let { MusicLoad.Ready(it.second) } ?: MusicLoad.Loading,
-        signedIn, tab) {
+        signedIn, tab, attempt) {
         if (signedIn == null || tab != MusicTab.PODCASTS) return@produceState
+        if (value is MusicLoad.Failed) value = MusicLoad.Loading
         val kept = MusicCache.podcasts
         if (kept != null && System.currentTimeMillis() - kept.first < KEEP_MS) return@produceState
         val loaded = musicLoad {
@@ -517,7 +522,7 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
     val subject = remember { derivedStateOf { restedItem ?: focusedItem ?: shelvesNow.firstOrNull()?.items?.firstOrNull() } }
     LaunchedEffect(Unit) {
         snapshotFlow { focusedItem }.collectLatest { item ->
-            if (restedItem != null) delay(HERO_REST_MS)
+            if (restedItem != null) heroRest()
             restedItem = item
         }
     }
@@ -531,8 +536,6 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
         landing.land(((index - from) * MUSIC_ROW_H).toFloat() + landing.shift)
     }
     val pivot = rememberRowPivot()
-    // The page's shade (the scaffold's, Page): the page draws once it is there, never a frame without it
-    val shade = rememberPageShade(look)
     // Every row's first covers into Coil's memory once the rows have come, so a row's cards show theirs as they come
     LaunchedEffect(shelves) {
         if (shelves.isEmpty()) return@LaunchedEffect
@@ -571,12 +574,19 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
     fun toPage(): Boolean = when {
         tab == MusicTab.SEARCH -> runCatching { firstKey.requestFocus() }.getOrDefault(false)
         tab == MusicTab.LIBRARY && signedIn == false -> runCatching { signInPill.requestFocus() }.getOrDefault(false)
-        else -> shelves.firstOrNull()?.let { focus.rows[rowKey(tab, 0, it)]?.restore() } == true
+        else -> shelves.firstOrNull()?.let { focus.rows[rowKey(tab, 0, it)]?.restore() } == true ||
+            runCatching { retry.requestFocus() }.getOrDefault(false)
     }
-    // Whether the page's content has come: Page composes it once its shade is made (a few frames late at a cold start)
-    var there by remember { mutableStateOf(false) }
-    LaunchedEffect(there) {
-        if (!there) return@LaunchedEffect
+    /** Up ([way] -1) or Down (1) from the row with the focus to the one beside it ([RowFocus.goTo]); false where there is none. */
+    fun step(way: Int): Boolean {
+        val at = focus.focusedRow
+        val next = shelves.getOrNull(at + way) ?: return false
+        val to = focus.rows[rowKey(tab, at + way, next)] ?: return true
+        val from = shelves.getOrNull(at)?.let { focus.rows[rowKey(tab, at, it)] }
+        if (from != null) from.goTo(to) else to.home()
+        return true
+    }
+    LaunchedEffect(Unit) {
         awaitFrame()
         focusBack()
     }
@@ -588,20 +598,21 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
         awaitFrame()
         focusBack()
     }
-    // The top's music mark (CapsuleKeys): Down from it comes back where the focus was
+    // The top's music mark (CornerWay): Down from it comes back where the focus was
     val back = rememberUpdatedState { focusBack() }
     DisposableEffect(covered) {
         val down: () -> Boolean = {
             back.value()
             true
         }
-        if (!covered) CapsuleKeys.down = down
-        onDispose { if (CapsuleKeys.down === down) CapsuleKeys.down = null }
+        if (!covered) CornerWay.down = down
+        onDispose { if (CornerWay.down === down) CornerWay.down = null }
     }
 
     Page(Modifier
-        .drawWithContent { if (!covered && shade != null) drawContent() }
-        .background(look.ground)
+        .drawWithContent { if (!covered) drawContent() }
+        // Before the page's own handling of the keys, which goes from row to row
+        .heldWaits { landing.shift }
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown || askSignOut) return@onPreviewKeyEvent false
             val inRows = focus.focusedRow >= 0 && tab != MusicTab.SEARCH
@@ -614,6 +625,8 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
                     focus.tabs()
                     true
                 }
+                event.key == Key.DirectionUp && inRows -> step(-1)
+                event.key == Key.DirectionDown && inRows -> step(1)
                 event.key == Key.Back -> {
                     backOnRows(atStart = onTabs, toStart = ::toTabs, out = onBack)
                     true
@@ -621,14 +634,7 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
                 else -> false
             }
         },
-        // The focused card's light full screen (what plays while nothing is focused), under the page's shade and the
-        // shelves' darker foot (Inicio's page)
-        canvas = {
-            MusicTabsLight(subject)
-            ScreenLayer(remember { shelvesScrim() })
-        }) {
-        // The page's content has come (Page composes it once its shade is made): the first focus can land
-        LaunchedEffect(Unit) { there = true }
+        canvas = { MusicTabsGround(subject) }, shade = false) {
         // The page's name at its head, and after it what OK does on the focused card while the focus is in the rows
         PageHead(stringResource(R.string.place_music)) { MusicTabsNote(subject, focus) }
 
@@ -641,22 +647,18 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
                     MusicTab.LIBRARY -> library
                     else -> podcastsTab
                 }
-                // The kit's loader where the rows come, until they do
-                PageLoading(load is MusicLoad.Loading && !(tab == MusicTab.LIBRARY && signedIn != true), top = ROWS_TOP)
+                // The page's wait, until the rows come
+                PageLoading(load is MusicLoad.Loading && !(tab == MusicTab.LIBRARY && signedIn != true))
                 when {
-                    tab == MusicTab.LIBRARY && signedIn == false -> Column(Modifier.offset(GUTTER.dp, ROWS_TOP.dp)) {
-                        EmptyState(stringResource(R.string.music_library_signed_out_title),
-                            line = stringResource(R.string.music_library_signed_out), icon = Icons.user)
-                        Spacer(Modifier.height(Gaps.CARDS.dp))
-                        ActionPill(stringResource(R.string.music_sign_in), Icons.user, onClick = onSignIn, primary = true,
-                            modifier = Modifier
-                                .focusRequester(signInPill)
-                                .onPreviewKeyEvent { event ->
-                                    if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) focus.tabs() else false
-                                })
-                    }
+                    tab == MusicTab.LIBRARY && signedIn == false -> WayOut(stringResource(R.string.music_library_signed_out_title),
+                        stringResource(R.string.music_library_signed_out), Icons.user, stringResource(R.string.music_sign_in), Icons.user,
+                        onAction = onSignIn, modifier = Modifier.offset(GUTTER.dp, ROWS_TOP.dp), button = Modifier
+                            .focusRequester(signInPill)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) focus.tabs() else false
+                            })
                     load is MusicLoad.Ready && shelves.isEmpty() ->
-                        PageEmpty(stringResource(R.string.music_empty), icon = MusicIcons.note, top = ROWS_TOP)
+                        NothingState(MusicIcons.note, stringResource(R.string.music_empty), Modifier.offset(GUTTER.dp, ROWS_TOP.dp))
                 }
                 // The rows, under the tabs: one going up goes under their foot, fading away (Inicio's shelves).
                 // Only the rows round the focus are composed, each in its place (Juegos' way): Para ti brings a dozen rows
@@ -671,10 +673,7 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
                     Box(Modifier
                         .fillMaxWidth()
                         .offset(y = (ROWS_TOP - ROWS_CLIP).dp)
-                        .graphicsLayer {
-                            translationY = -(focus.focusedRow.coerceAtLeast(0) * MUSIC_ROW_H - landing.shift).dp.toPx()
-                            alpha = landing.fade.value
-                        }) {
+                        .landsOn(landing) { focus.focusedRow.coerceAtLeast(0) * MUSIC_ROW_H }) {
                         shelves.forEachIndexed { index, shelf ->
                             if (index < near - ROWS_ABOVE || index > near + ROWS_BELOW) return@forEachIndexed
                             val rowId = rowKey(tab, index, shelf)
@@ -698,26 +697,30 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
                                 }
                             }
                         }
-                        // Under the rows that came (Radio en directo's, alone), the word that YouTube Music did not answer
+                        // Under the rows that came (Radio en directo's, alone), the word that YouTube Music did not answer, and
+                        // the way out of it: the list's last row, which the page glides to as to any other
                         if (load is MusicLoad.Failed) {
-                            val at = shelves.size * MUSIC_ROW_H
-                            when {
-                                load.signedOut -> PageEmpty(stringResource(R.string.music_signed_out),
-                                    line = stringResource(R.string.music_signed_out_line), icon = Icons.user, top = at)
-                                else -> PageFailed(stringResource(if (tab == MusicTab.PODCASTS) R.string.podcast_tab_failed_title
-                                    else R.string.music_failed_title), top = at)
+                            val at = shelves.size
+                            val wordsAt = Modifier.offset(GUTTER.dp, (at * MUSIC_ROW_H).dp)
+                            val button = Modifier.focusRequester(retry).onFocusChanged {
+                                if (!it.isFocused) return@onFocusChanged
+                                land(at)
+                                focus.focusedRow = at
                             }
+                            if (load.signedOut) WayOut(stringResource(R.string.music_signed_out), stringResource(R.string.music_signed_out_line),
+                                Icons.user, stringResource(R.string.music_sign_in), Icons.user, onSignIn, wordsAt, button)
+                            else MusicFailed(stringResource(if (tab == MusicTab.PODCASTS) R.string.podcast_tab_failed_title
+                                else R.string.music_failed_title), onRetry = {
+                                    // The button goes with its sentence: the focus back on the tab, the page at its top
+                                    focus.tabs()
+                                    attempt++
+                                }, wordsAt, button)
                         }
                     }
                 }
             }
         }
 
-        // Where Música is, for the rail drawn at the root (the corner's clock with it), and its way back: the tab on show.
-        // Música's tabs and the account, the page's pills at the gutter under its name: Left from the first opens the rail
-        TopButtons(Modifier, topButtons,
-            canFocus = { !covered && !askSignOut }, onPlace = { place -> onPlace(place) }, onFocused = {},
-            onDown = { focus.tabs() }, current = Place.MUSIC)
         MusicTabsBar(focus, signedIn, Modifier.padding(horizontal = GUTTER.dp).offset(y = PageGrid.PILLS_TOP.dp),
             onFocused = { into ->
                 onTabs = into
@@ -754,26 +757,29 @@ private fun MusicTabs(focus: MusicFocus, signedIn: Boolean?, onOpen: (MusicItem)
 }
 
 /**
- * The tabs' canvas: the light of the card the spotlight tells, else of what plays. A scope of its own, so a card coming to
- * rest composes it and [MusicTabsSpot] alone, never the page ([MusicTabs]).
+ * The tabs' ground, the plain one: a place's grid takes no colour of its covers. The accent does, under Sigue a la imagen:
+ * the colour of the card the page tells, else of what plays ([rememberCoverTone]). A scope of its own, so a card coming to
+ * rest composes it and [MusicTabsNote] alone, never the page ([MusicTabs]).
  */
 @Composable
-private fun MusicTabsLight(subject: State<MusicItem?>) {
+private fun MusicTabsGround(subject: State<MusicItem?>) {
+    BrisaGround()
     val item = subject.value
-    MusicLight(item?.cover ?: MusicHub.current?.cover, outside = item?.outside ?: (MusicHub.episode?.podcast?.onYouTube == false))
+    if (Looks.follows) rememberCoverTone(item?.cover ?: MusicHub.current?.cover,
+        outside = item?.outside ?: (MusicHub.episode?.podcast?.onYouTube == false))
 }
 
 /**
  * After the page's name, what OK does on the card that rests (Ponerla, y su radio después; Abrir), only while the focus is
  * in the rows: the page's hint on its title's line, in a scope of its own as [MusicTabsLight], so a card coming to rest
- * composes it alone.
+ * in the rows: the page's hint on its title's line, in a scope of its own as [MusicTabsGround], so a card coming to rest
  */
 @Composable
 private fun RowScope.MusicTabsNote(subject: State<MusicItem?>, focus: MusicFocus) {
     val inRows by remember(focus) { derivedStateOf { focus.focusedRow >= 0 } }
     val note = subject.value?.takeIf { inRows }?.let { musicSpotText(it).note }
     if (note != null) {
-        HintWords(note, Modifier.alignByBaseline().padding(start = Gaps.CARDS.dp))
+        KeyCaps(note, Modifier.align(Alignment.CenterVertically).padding(start = Gaps.CARDS.dp))
     }
 }
 
@@ -799,7 +805,7 @@ private suspend fun preloadCovers(context: Context, shelves: List<Shelf>) {
             loader.execute(wideRequest(context, item.cover ?: continue, EPISODE_PICTURE))
         } else {
             val url = MusicParse.sized(item.cover, 260) ?: continue
-            loader.execute(coverRequest(context, url, 260, item.outside))
+            loader.execute(coverRequest(context, url, 260, item.outside, plate = item is Station))
         }
         delay(20)
     }
@@ -828,7 +834,8 @@ private suspend fun libraryShelves(context: Context): List<Shelf> = coroutineSco
 
 /**
  * Música's tabs, the page's pills at the gutter ([PillsRow]), the kit's choices ([SelectChip]): Para ti, Biblioteca,
- * Pódcasts and Buscar, the one on show chosen; then, a card's gap further, the account, its icon and its word (Iniciar
+ * Pódcasts and Buscar, the one on show chosen; then, a card's gap further, what sounds while something is queued (Sonando
+ * ahora: the status corner tells the song on the desktop alone), and the account, its icon and its word (Iniciar
  * sesión, or Cerrar sesión). Walking them keeps the page on show (the TV, 9 December 2026: passing over them switched the
  * whole page, three times along the bar); OK shows a tab ([onTab]), the focus staying on it. Down goes to the page
  * ([onDown]); Left from the first opens the rail, and the row's other end bumps.
@@ -836,7 +843,9 @@ private suspend fun libraryShelves(context: Context): List<Shelf> = coroutineSco
 @Composable
 private fun MusicTabsBar(focus: MusicFocus, signedIn: Boolean?, modifier: Modifier, onFocused: (Boolean) -> Unit,
                          onTab: (MusicTab) -> Unit, onDown: () -> Boolean, onSignIn: () -> Unit, onSignOut: () -> Unit) {
-    val parts = MusicTab.entries.size + if (signedIn != null) 1 else 0
+    val sounding = MusicHub.active
+    val nowPlaying = LocalNowPlaying.current
+    val parts = MusicTab.entries.size + (if (sounding) 1 else 0) + if (signedIn != null) 1 else 0
     fun keys(index: Int) = Modifier
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -845,19 +854,20 @@ private fun MusicTabsBar(focus: MusicFocus, signedIn: Boolean?, modifier: Modifi
                     onDown()
                     true
                 }
-                // Nothing above the tabs: the rail opens from the left, never from the top
-                Key.DirectionUp -> true
+                // Up goes on to the status corner, as on every page (StatusCorner)
                 else -> false
             }
         }
         .nudge(first = index == 0, last = index == parts - 1)
     PillsRow(bleed = GUTTER.dp, gap = Gaps.PIECES.dp, modifier = modifier.onFocusChanged { onFocused(it.hasFocus) }) {
         MusicTab.entries.forEachIndexed { index, each ->
-            SelectChip(stringResource(each.label), on = each == focus.tab, onClick = { onTab(each) },
-                modifier = Modifier.focusRequester(focus.tabRequesters.getValue(each)).then(keys(index)))
+            SelectChip(stringResource(each.label), on = each == focus.tab, tab = true, onClick = { onTab(each) },
+                modifier = Modifier.focusRequester(focus.tabRequesters.getValue(each)).then(keys(index)), icon = each.icon)
         }
+        if (sounding || signedIn != null) Spacer(Modifier.width(Gaps.CARDS.dp))
+        if (sounding) SelectChip(stringResource(R.string.music_now_playing), on = false, onClick = nowPlaying,
+            modifier = keys(MusicTab.entries.size), icon = MusicIcons.note)
         if (signedIn != null) {
-            Spacer(Modifier.width(Gaps.CARDS.dp))
             SelectChip(stringResource(if (signedIn) R.string.music_sign_out else R.string.music_sign_in), on = false,
                 onClick = if (signedIn) onSignOut else onSignIn, modifier = keys(parts - 1),
                 icon = if (signedIn) Icons.exit else Icons.user)
@@ -869,13 +879,14 @@ private fun MusicTabsBar(focus: MusicFocus, signedIn: Boolean?, modifier: Modifi
 
 // Buscar's field and keys (SearchPad, ui/Buscar.kt's), the page's content under its tabs
 private const val FIELD_TOP = PageGrid.GRID_TOP
-/** The results right of the keys, as Buscar's: the rows' headings from the field's top, their covers 300 (look.md). */
+/** The results right of the keys, as Buscar's: the rows' headings from the field's top, their covers board 20's. */
 private const val RESULTS_X = GUTTER + SearchPad.WIDTH + SearchPad.RESULTS_GAP
+/** The room the results keep at their left for the first card's growth. */
 private const val SEARCH_GAP = Space.S24
 /** From a row's top to its covers: its heading (RowHeading) and the room for the focused cover's zoom. */
 private const val SEARCH_TO_CARDS = ROW_HEADING_H + CARD_WORDS_GAP
 /** A row of results from its heading to the next one's: the heading, the covers with their words (ShelfCard), a shelves' gap. */
-private val SEARCH_ROW_H = SEARCH_TO_CARDS + shelfCardHeight(CardShape.MUSIC_SEARCH) + PageGrid.SHELF_GAP
+private val SEARCH_ROW_H = SEARCH_TO_CARDS + shelfCardHeight(CardShape.MUSIC) + PageGrid.SHELF_GAP
 private const val SEARCH_PAUSE = 500L
 
 /**
@@ -895,7 +906,8 @@ private fun MusicSearchView(focus: MusicFocus, firstKey: FocusRequester, onTabs:
     // A search under way (the loading mark where its rows come), and the words of one YouTube Music did not answer
     var asking by remember { mutableStateOf(false) }
     var failedFor by remember { mutableStateOf<String?>(null) }
-    val results by produceState<MusicSearch?>(MusicSearchState.results, query) {
+    var attempt by remember { mutableIntStateOf(0) }
+    val results by produceState<MusicSearch?>(MusicSearchState.results, query, attempt) {
         MusicSearchState.query = query
         val words = query.trim()
         if (words.length < 2) {
@@ -984,17 +996,45 @@ private fun MusicSearchView(focus: MusicFocus, firstKey: FocusRequester, onTabs:
     // Where there are no results, a sentence where they come (look.md, rule 11): the page's states, at the results' side
     val sentence = Modifier.widthIn(max = (PageGrid.W - RESULTS_X - GUTTER).dp)
     when {
-        blank -> PageEmpty(stringResource(R.string.music_search_start_title), sentence,
-            line = stringResource(R.string.music_search_start), icon = Icons.search, top = FIELD_TOP, left = RESULTS_X)
-        found != null && found.empty -> PageEmpty(stringResource(R.string.music_search_none, found.query), sentence,
-            line = stringResource(R.string.search_none_line), icon = Icons.search, top = FIELD_TOP, left = RESULTS_X)
+        blank -> NothingState(Icons.search, stringResource(R.string.music_search_start_title), sentence.offset(RESULTS_X.dp, FIELD_TOP.dp),
+            line = stringResource(R.string.music_search_start))
+        found != null && found.empty -> NothingState(Icons.search, stringResource(R.string.music_search_none, found.query),
+            sentence.offset(RESULTS_X.dp, FIELD_TOP.dp), line = stringResource(R.string.search_none_line))
         found == null && !asking && failedFor == query.trim() ->
-            PageFailed(stringResource(R.string.music_failed_title), sentence, top = FIELD_TOP, left = RESULTS_X)
+            MusicFailed(stringResource(R.string.music_failed_title), onRetry = {
+                // The button goes with its sentence: the focus back on the keys
+                runCatching { firstKey.requestFocus() }
+                failedFor = null
+                attempt++
+            }, sentence.offset(RESULTS_X.dp, FIELD_TOP.dp))
     }
-    PageLoading(asking && found == null && !blank, top = FIELD_TOP, left = RESULTS_X)
+    PageLoading(asking && found == null && !blank)
     if (!blank && found != null) {
+        // Up and Down go from row to row by their order, from the first up to the tabs, as on the other tabs, and past the last
+        // nowhere: they went to the keys
+        fun step(way: Int): Boolean {
+            val at = focus.searchRow
+            if (at + way < 0) {
+                onUp()
+                return true
+            }
+            fun rowAt(index: Int) = shown.getOrNull(index)?.let { focus.searchRows["${found.query}:${it.first}"] }
+            val to = rowAt(at + way)
+            if (at + way >= shown.size) EdgeBump.bump(FocusDirection.Down)
+            else if (to != null) rowAt(at)?.goTo(to) ?: to.home()
+            return true
+        }
         // A row going up passes out of the column at the field's height, fading (Inicio's shelves under the spotlight)
         Box(Modifier
+            .heldWaits { landing.shift }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> step(-1)
+                    Key.DirectionDown -> step(1)
+                    else -> false
+                }
+            }
             .offset(y = (FIELD_TOP - SEARCH_GAP).dp)
             .fillMaxWidth()
             .height((PageGrid.H - FIELD_TOP + SEARCH_GAP).dp)
@@ -1002,10 +1042,7 @@ private fun MusicSearchView(focus: MusicFocus, firstKey: FocusRequester, onTabs:
             Box(Modifier
                 .offset(x = (RESULTS_X - SEARCH_GAP).dp, y = SEARCH_GAP.dp)
                 .width((PageGrid.W - RESULTS_X + SEARCH_GAP).dp)
-                .graphicsLayer {
-                    translationY = -(focus.searchRow.coerceAtLeast(0) * SEARCH_ROW_H - landing.shift).dp.toPx()
-                    alpha = landing.fade.value
-                }) {
+                .landsOn(landing) { focus.searchRow.coerceAtLeast(0) * SEARCH_ROW_H }) {
                 shown.forEachIndexed { index, (label, items) ->
                     val id = "${found.query}:$label"
                     key(id) {
@@ -1041,7 +1078,7 @@ internal object MusicSearchState {
 
 /**
  * A search's row of results, as readable as Buscar's (the household found smaller ones «muy pequeños», 9 December 2026):
- * its heading (how many, or where the focus stands), square covers of 300 (an artist's round, an episode's wide), the
+ * its heading (how many, or where the focus stands), square covers of 240 (an artist's round, an episode's wide), the
  * focused one coming to the row's first place. Left from the first goes back to the keys.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -1055,13 +1092,13 @@ private fun SearchRow(title: String, items: List<MusicItem>, focus: RowFocus, st
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
                     .offset(y = (SEARCH_TO_CARDS - LIFT_ROOM_TOP).dp).then(focus.row(list = state)),
                 contentPadding = PaddingValues(start = SEARCH_GAP.dp, end = GUTTER.dp, top = LIFT_ROOM_TOP.dp, bottom = LIFT_ROOM_BOTTOM.dp),
-                horizontalArrangement = Arrangement.spacedBy(SEARCH_GAP.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(CardShape.MUSIC.gap.dp)) {
                 itemsIndexed(items, key = { index, item -> "${item.key}#$index" }) { index, item ->
                     MusicCard(item, focus.card(index, items.size).nudge(first = false, last = index == items.lastIndex),
-                        Modifier.liftedItem().leavingFade(state, index, SEARCH_GAP.dp),
+                        Modifier.liftedItem().leavingFade(state, index, CardShape.MUSIC.gap.dp),
                         onFocused = { onFocused(item) }, onClick = { onOpen(item) },
                         // OK held on what Mi lista can hold: its menu; on a song it is OK, as before
-                        onLongClick = if (MusicSaved.savable(item)) ({ onHeld(item) }) else null, search = true)
+                        onLongClick = if (MusicSaved.savable(item)) ({ onHeld(item) }) else null)
                 }
             }
         }
@@ -1107,18 +1144,18 @@ private const val LISTS = "EgeKAQQoADgBahIQBRAJEAMQBBAQEAoQDhAVEBE%3D"
 // ----- an album's or a playlist's page -------------------------------------------------------------------------
 
 /**
- * An album, a playlist or a mix on its cover's light: its kind, name and who made it at the page's head (the scaffold's);
- * under it at the left its cover with Reproducir, Aleatorio, the artist's page and Mi lista's heart under it; its songs at
- * the right on a glass panel (more as the list nears its end). OK on a song plays the list from it and opens Sonando ahora. Back from the songs goes to Reproducir, the
- * list back at its top; from there, out.
+ * An album, a playlist or a mix, on its cover's light: its cover whole at the left, its kind, its name and who made it under
+ * it, and Reproducir, Aleatorio, the artist's page and Mi lista's heart ([CoverColumn]); beside it its songs (more as the
+ * list nears its end). OK on a song plays the list from it and opens Sonando ahora. Back from the songs goes to
+ * Reproducir, the list back at its top; from there, out.
  */
 @Composable
 private fun CollectionView(collection: Collection, onPlaying: () -> Unit, onArtist: (Artist) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val look = LocalLook.current
     val scope = rememberCoroutineScope()
     val covered = LocalCovered.current
     val play = remember { FocusRequester() }
+    val retry = remember { FocusRequester() }
     // Right from the buttons: the first song in view, not the one level with them
     val firstSong = remember { FocusRequester() }
     val list = rememberLazyListState()
@@ -1126,10 +1163,13 @@ private fun CollectionView(collection: Collection, onPlaying: () -> Unit, onArti
     var inList by remember { mutableStateOf(false) }
     var songs by remember { mutableStateOf<List<Song>>(emptyList()) }
     var more by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
     val page by produceState<MusicLoad<CollectionPage>>(
-        synchronized(MusicCache) { MusicCache.pages[collection.id] }?.let { MusicLoad.Ready(it) } ?: MusicLoad.Loading, collection.id) {
+        synchronized(MusicCache) { MusicCache.pages[collection.id] }?.let { MusicLoad.Ready(it) } ?: MusicLoad.Loading,
+        collection.id, attempt) {
         val kept = synchronized(MusicCache) { MusicCache.pages[collection.id] }
         if (kept == null) {
+            value = MusicLoad.Loading
             value = musicLoad {
                 MusicParse.collection(collection.id, MusicHub.tube(context).browse(collection.id)) ?: throw MusicException(404)
             }
@@ -1141,6 +1181,7 @@ private fun CollectionView(collection: Collection, onPlaying: () -> Unit, onArti
         }
     }
     val shown = (page as? MusicLoad.Ready)?.value
+    val failed = page is MusicLoad.Failed
     // More songs as the list nears its end (a long playlist, the liked songs)
     val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= songs.size - 8 } }
     LaunchedEffect(nearEnd, more) {
@@ -1157,15 +1198,12 @@ private fun CollectionView(collection: Collection, onPlaying: () -> Unit, onArti
         scope.launch { MusicRecent.played(context, collection.copy(cover = collection.cover ?: shown?.cover)) }
         onPlaying()
     }
-    // Whether the page's content has come: Page composes it once its shade is made (a few frames late at a cold start)
-    var there by remember { mutableStateOf(false) }
-    LaunchedEffect(shown != null, covered, there) {
-        if (covered || shown == null || !there) return@LaunchedEffect
+    // The focus on Reproducir as its songs come, and again as what covered it closes; on Reintentar where they did not
+    LaunchedEffect(shown != null, failed, covered) {
+        if (covered || (shown == null && !failed)) return@LaunchedEffect
         awaitFrame()
-        runCatching { play.requestFocus() }
+        runCatching { (if (failed) retry else play).requestFocus() }
     }
-    // The page's shade (the scaffold's, Page): the page draws once it is there
-    val shade = rememberPageShade(look)
     val numbered = collection.kind == CollectionKind.ALBUM || collection.kind == CollectionKind.SINGLE
 
     /** Back from the songs: the list back at its top, the focus on Reproducir. */
@@ -1174,71 +1212,47 @@ private fun CollectionView(collection: Collection, onPlaying: () -> Unit, onArti
         return runCatching { play.requestFocus() }.getOrDefault(false)
     }
     Page(Modifier
-        .drawWithContent { if (!covered && shade != null) drawContent() }
-        .background(look.ground)
+        .drawWithContent { if (!covered) drawContent() }
         .onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown && event.key == Key.Back) {
                 backOnRows(atStart = !inList, toStart = ::toStart, out = onBack)
                 true
             } else false
         },
-        // The cover's light full screen under the page's shade: the head's words read over its darker left
-        canvas = { MusicLight(shown?.cover ?: collection.cover) }) {
-        // The page's content has come (Page composes it once its shade is made): the first focus can land
-        LaunchedEffect(Unit) { there = true }
+        canvas = { MusicGround(shown?.cover ?: collection.cover, seed = collection.key) }, shade = false) {
         // Who made it, unless it is the account itself (one of the household's own lists)
         val by = AccountWords.line(shown?.by?.name ?: collection.subtitle, AccountName.current)
-        MusicPageHead(kindWord(collection.kind), shown?.title ?: collection.title,
-            listOfNotNull(by.takeIf { it.isNotEmpty() }, shown?.detail?.takeIf { it.isNotEmpty() }).joinToString(" · "))
-        Column(Modifier.offset(GUTTER.dp, MUSIC_PAGE_TOP.dp).width(MUSIC_PAGE_COLUMN.dp)) {
-            MusicCover(shown?.cover ?: collection.cover, PAGE_COVER_ASK, Modifier.size(MUSIC_PAGE_COVER.dp)
-                .clip(RoundedCornerShape(MUSIC_COVER_RADIUS.dp)), seed = collection.key)
-            Spacer(Modifier.height(PageGrid.CONTENT_GAP.dp))
-            // The actions in a grid as wide as the cover, never under the songs' panel: the music's own (Reproducir, lit,
-            // and Aleatorio), then its maker's page and Mi lista's heart, last, so nothing before it moves; with no maker's
-            // page, Reproducir across the whole line. Right from the grid's right edge, on to the songs
+        CoverColumn(kindWord(collection.kind), shown?.title ?: collection.title,
+            listOfNotNull(by.takeIf { it.isNotEmpty() }, shown?.detail?.takeIf { it.isNotEmpty() }).joinToString(" · "), cover = {
+                MusicCover(shown?.cover ?: collection.cover, PAGE_COVER_ASK, Modifier.matchParentSize(), seed = collection.key)
+            }) {
+            // The actions: Reproducir, and under it, in one strip, Aleatorio, its maker's page and Mi
+            // lista, last, so nothing before it moves. Right from them, on to the songs
             val author = shown?.by
             val authorId = author?.id?.takeIf { it.startsWith("UC") }
-            PillGrid(listOfNotNull<@Composable (Modifier) -> Unit>(
-                { pill ->
-                    ActionPill(stringResource(R.string.play), Icons.play, onClick = { start(0) }, primary = true,
-                        modifier = pill.focusRequester(play))
-                },
-                { pill ->
-                    ActionPill(stringResource(R.string.music_shuffle), MusicIcons.shuffle, onClick = { start(0, shuffle = true) },
-                        modifier = pill)
-                },
-                if (author != null && authorId != null) ({ pill ->
-                    ActionPill(stringResource(R.string.music_artist), Icons.user, onClick = {
-                        onArtist(Artist(authorId, author.name, "", null))
-                    }, modifier = pill)
-                }) else null,
+            CoverActions(GroupButton(Icons.play, stringResource(R.string.play), Modifier.focusRequester(play)) { start(0) }, listOfNotNull(
+                GroupButton(MusicIcons.shuffle, stringResource(R.string.music_shuffle), key = "shuffle") { start(0, shuffle = true) },
+                if (author != null && authorId != null) GroupButton(Icons.user, stringResource(R.string.music_artist), key = "artist") {
+                    onArtist(Artist(authorId, author.name, "", null))
+                } else null,
                 // Mi lista keeps it as its card draws it: the page's name, cover and maker where the card had none (an
                 // album opened from Sonando ahora)
-                { pill ->
-                    MyListHeart(collection.copy(title = shown?.title ?: collection.title, cover = collection.cover ?: shown?.cover,
-                        subtitle = collection.subtitle.ifEmpty { shown?.by?.name.orEmpty() }), modifier = pill)
-                },
-            ), Modifier.fillMaxWidth(), right = firstSong.takeIf { songs.isNotEmpty() })
+                myListButton(collection.copy(title = shown?.title ?: collection.title, cover = collection.cover ?: shown?.cover,
+                    subtitle = collection.subtitle.ifEmpty { shown?.by?.name.orEmpty() })),
+            ), right = if (songs.isNotEmpty()) firstSong else retry.takeIf { failed })
         }
-        PagePanel({ RowHeading(stringResource(R.string.music_songs), note = songs.size.takeIf { it > 0 && more == null }?.toString()) }) {
-            if (page is MusicLoad.Failed) {
-                EmptyState(stringResource(R.string.music_failed_title), onGlass = false, line = stringResource(R.string.try_again),
-                    icon = MusicIcons.note)
-            }
+        Beside({ ListHeading(stringResource(R.string.music_songs), songs.size.takeIf { more == null }) }) {
+            val at = Modifier.padding(start = MusicGrid.ROW_IN.dp, top = Space.S24.dp)
+            if (failed) MusicFailed(stringResource(R.string.music_failed_title), onRetry = {
+                runCatching { play.requestFocus() }
+                attempt++
+            }, at, Modifier.focusRequester(retry))
             LoadingMark(page is MusicLoad.Loading, Modifier.fillMaxSize())
-            // Down at the last song stays there (it went to the buttons, below at the left)
-            CompositionLocalProvider(LocalBringIntoViewSpec provides rememberListPivot(96.dp, list = list)) {
-                LazyColumn(state = list, modifier = Modifier.fillMaxSize().panelFade(list)
-                    .onFocusChanged { inList = it.hasFocus }
-                    .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Down) cancelFocusChange() } },
-                    contentPadding = PaddingValues(horizontal = MUSIC_LIST_PAD.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-                    itemsIndexed(songs, key = { index, song -> "${song.id}#$index" }) { index, song ->
-                        SongLine(song, if (numbered) index + 1 else null,
-                            if (index == list.firstVisibleItemIndex) Modifier.focusRequester(firstSong) else Modifier,
-                            showCover = !numbered, onClick = { start(index) })
-                    }
+            BesideList(list, Modifier.padding(top = MUSIC_LIST_TOP.dp).onFocusChanged { inList = it.hasFocus }) {
+                itemsIndexed(songs, key = { index, song -> "${song.id}#$index" }) { index, song ->
+                    SongRow(song, if (numbered) index + 1 else null,
+                        if (index == list.firstVisibleItemIndex) Modifier.focusRequester(firstSong) else Modifier,
+                        onClick = { start(index) })
                 }
             }
         }
@@ -1247,44 +1261,45 @@ private fun CollectionView(collection: Collection, onPlaying: () -> Unit, onArti
 
 // ----- an artist's page ------------------------------------------------------------------------------------
 
-/** The artist's buttons as the column's first row: their pills, and the gap to the rows under them. */
-private const val ARTIST_BUTTONS_H = BUTTON_H + PageGrid.CONTENT_GAP
-/** The column's rows going up pass under the head's foot, fading. */
-private const val ARTIST_CLIP = MUSIC_PAGE_TOP - PageGrid.HEAD_GAP
+/** An artist's rows under their head (the ficha's, make.py), and where a focused row's heading lands: the window's top. */
+private const val ARTIST_ROWS = 768
+private const val ARTIST_LAND = MusicGrid.TOP
 
 /**
- * An artist as Inicio's page: their banner full screen (their photo's light where they have none), them at the page's
- * head (the scaffold's), Aleatorio, Mix and Mi lista's heart under it, then their rows, each landing on the buttons' line.
- * Back from the rows goes to the buttons, every row back at its first card; from them back where the page was opened.
+ * An artist, a title's page for a person (the kit's [Spotlight]): their picture in the window, their name beside it, and
+ * Aleatorio, Mix and Mi lista's heart under it; then their rows, the page gliding up to each. Back from the rows goes to the
+ * buttons, every row back at its first card; from them back where the page was opened.
  */
 @Composable
 private fun ArtistView(artist: Artist, onOpen: (MusicItem) -> Unit, onPlaying: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    val look = LocalLook.current
     val covered = LocalCovered.current
     val menus = LocalCardMenus.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     val rows = remember { HashMap<Int, RowFocus>() }
     val rowStates = remember { HashMap<Int, LazyListState>() }
     var focusedRow by remember { mutableIntStateOf(-1) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val retry = remember { FocusRequester() }
     val page by produceState<MusicLoad<ArtistPage>>(
-        synchronized(MusicCache) { MusicCache.artists[artist.id] }?.let { MusicLoad.Ready(it) } ?: MusicLoad.Loading, artist.id) {
+        synchronized(MusicCache) { MusicCache.artists[artist.id] }?.let { MusicLoad.Ready(it) } ?: MusicLoad.Loading, artist.id, attempt) {
         if (value is MusicLoad.Ready) return@produceState
+        value = MusicLoad.Loading
         value = musicLoad { MusicParse.artist(artist.id, MusicHub.tube(context).browse(artist.id)) ?: throw MusicException(404) }
         (value as? MusicLoad.Ready)?.value?.let { found -> synchronized(MusicCache) { MusicCache.artists[artist.id] = found } }
     }
     val shown = (page as? MusicLoad.Ready)?.value
-    // The buttons are the column's first row, its rows under them; the focused one lands on the first row's line
-    fun top(index: Int) = if (index < 0) 0 else ARTIST_BUTTONS_H + index * MUSIC_ROW_H
+    val failed = page is MusicLoad.Failed
+    // How far up the page is with the focus on a row: its heading at the window's top; on the buttons, where it opened
+    fun up(index: Int) = if (index < 0) 0 else ARTIST_ROWS + index * MUSIC_ROW_H - ARTIST_LAND
     val landing = rememberLanding()
     fun land(index: Int) {
         if (index == focusedRow) return
-        landing.land((top(index) - top(focusedRow)).toFloat() + landing.shift)
+        landing.land((up(index) - up(focusedRow)).toFloat() + landing.shift)
     }
     val pivot = rememberRowPivot()
-    // The page's shade (the scaffold's, Page): the page draws once it is there
-    val shade = rememberPageShade(look)
 
     /** Back from the rows: every row back at its first card (the one walked along gliding there), the focus on the buttons. */
     fun toButtons(): Boolean {
@@ -1295,90 +1310,90 @@ private fun ArtistView(artist: Artist, onOpen: (MusicItem) -> Unit, onPlaying: (
         }
         return runCatching { first.requestFocus() }.getOrDefault(false)
     }
-    // Whether the page's content has come: Page composes it once its shade is made (a few frames late at a cold start)
-    var there by remember { mutableStateOf(false) }
-    LaunchedEffect(shown != null, covered, there) {
-        if (covered || shown == null || !there) return@LaunchedEffect
+    // The focus on the first button as the page comes, back on its card as what covered it closes; on Reintentar where the
+    // artist did not come
+    LaunchedEffect(shown != null, failed, covered) {
+        if (covered || (shown == null && !failed)) return@LaunchedEffect
         awaitFrame()
-        if (focusedRow < 0 || rows[focusedRow]?.restore() != true) runCatching { first.requestFocus() }
+        if (focusedRow < 0 || rows[focusedRow]?.restore() != true) runCatching { (if (failed) retry else first).requestFocus() }
     }
     fun start(begin: Start?) {
         val videoId = begin?.videoId ?: return
         MusicHub.radioFrom(context, videoId, begin.playlistId, begin.params)
         onPlaying()
     }
-    val banner = shown?.banner
     Page(Modifier
-        .drawWithContent { if (!covered && shade != null) drawContent() }
-        .background(look.ground)
+        .drawWithContent { if (!covered) drawContent() }
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown || event.key != Key.Back) return@onPreviewKeyEvent false
             backOnRows(atStart = focusedRow < 0, toStart = ::toButtons, out = onBack)
             true
         },
-        // Their banner full screen (HeroBackdrop: its frost the glass's), else their photo's light, under the shelves' scrim
-        canvas = {
-            MusicLight(artist.cover, frosted = banner == null)
-            if (banner != null) HeroBackdrop(MusicParse.sizedWide(banner, PageGrid.W, PageGrid.H))
-            ScreenLayer(remember { shelvesScrim() })
-        }) {
-        // The page's content has come (Page composes it once its shade is made): the first focus can land
-        LaunchedEffect(Unit) { there = true }
+        canvas = { BrisaGround() }, shade = false) {
         val name = shown?.name ?: artist.title
         val line = (shown?.subtitle ?: artist.subtitle).takeIf { it.isNotEmpty() }
-        MusicPageHead(stringResource(R.string.music_artist), name, line)
-        if (page is MusicLoad.Failed) PageFailed(stringResource(R.string.music_failed_title), top = MUSIC_PAGE_TOP + ARTIST_BUTTONS_H)
-        PageLoading(page is MusicLoad.Loading, top = MUSIC_PAGE_TOP + ARTIST_BUTTONS_H)
+        Spotlight(SpotWords(Separators.kit(name), artist.id, stringResource(R.string.music_artist), facts = listOfNotNull(line)),
+            picture = { ArtistPicture(artist, shown?.banner, waiting = page is MusicLoad.Loading) }, rise = { with(density) { (up(focusedRow) - landing.shift).dp.toPx() } }, actions = {
+                Faded(shown = focusedRow < 0) {
+                    ActionRow(GroupButton(MusicIcons.shuffle, stringResource(R.string.music_shuffle), Modifier.focusRequester(first)) { start(shown?.shuffle) },
+                        listOfNotNull(
+                            shown?.radio?.let { radio -> GroupButton(MusicIcons.radio, stringResource(R.string.music_radio), key = "radio") { start(radio) } },
+                            // Mi lista keeps them as their card draws them: the page's name and line where the card had none (an
+                            // artist opened from an album's page or Sonando ahora)
+                            myListButton(artist.copy(title = name, subtitle = artist.subtitle.ifEmpty { shown?.subtitle.orEmpty() })),
+                        ), Modifier.onFocusChanged {
+                            if (!it.hasFocus) return@onFocusChanged
+                            land(-1)
+                            focusedRow = -1
+                        })
+                }
+            })
+        if (failed) MusicFailed(stringResource(R.string.music_failed_title), onRetry = {
+            runCatching { first.requestFocus() }
+            attempt++
+        }, Modifier.offset(GUTTER.dp, ARTIST_ROWS.dp), Modifier.focusRequester(retry))
+        PageLoading(page is MusicLoad.Loading)
         Box(Modifier
             .fillMaxWidth()
-            .offset(y = ARTIST_CLIP.dp)
-            .height((PageGrid.H - ARTIST_CLIP).dp)
-            .clipToBounds()) {
-            Box(Modifier
-                .fillMaxWidth()
-                .offset(y = (MUSIC_PAGE_TOP - ARTIST_CLIP).dp)
-                .graphicsLayer {
-                    translationY = -(top(focusedRow) - landing.shift).dp.toPx()
-                    alpha = landing.fade.value
-                }) {
-                Faded(shown = focusedRow < 0) {
-                    Row(Modifier
-                        .padding(start = GUTTER.dp)
-                        .onFocusChanged {
-                            if (it.hasFocus) {
-                                land(-1)
-                                focusedRow = -1
-                            }
-                        },
-                        horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ActionPill(stringResource(R.string.music_shuffle), MusicIcons.shuffle, onClick = { start(shown?.shuffle) },
-                            primary = true, modifier = Modifier.focusRequester(first))
-                        if (shown?.radio != null) {
-                            ActionPill(stringResource(R.string.music_radio), MusicIcons.radio, onClick = { start(shown.radio) })
-                        }
-                        // Mi lista keeps them as their card draws them: the page's name and line where the card had none (an
-                        // artist opened from an album's page or Sonando ahora)
-                        MyListHeart(artist.copy(title = name, subtitle = artist.subtitle.ifEmpty { shown?.subtitle.orEmpty() }))
-                    }
-                }
-                shown?.shelves.orEmpty().forEachIndexed { index, shelf ->
-                    Box(Modifier.offset(y = top(index).dp)) {
-                        Faded(shown = focusedRow <= index) {
-                            MusicRowView(shelf, pivot, rows.getOrPut(index) { RowFocus() }, focused = focusedRow == index,
-                                onFocused = { _, _ ->
-                                    land(index)
-                                    focusedRow = index
-                                }, onClick = { _, item -> onOpen(item) },
-                                rowState = rowStates.getOrPut(index) { LazyListState() },
-                                onLongClick = { _, item ->
-                                    menus.music(context, item, open = { onOpen(item) }, focusBack = {
-                                        if (rows[index]?.restore() != true) runCatching { first.requestFocus() }
-                                    })
+            .offset(y = ARTIST_ROWS.dp)
+            .landsOn(landing) { up(focusedRow) }) {
+            shown?.shelves.orEmpty().forEachIndexed { index, shelf ->
+                Box(Modifier.offset(y = (index * MUSIC_ROW_H).dp)) {
+                    Faded(shown = focusedRow <= index) {
+                        MusicRowView(shelf, pivot, rows.getOrPut(index) { RowFocus() }, focused = focusedRow == index,
+                            onFocused = { _, _ ->
+                                land(index)
+                                focusedRow = index
+                            }, onClick = { _, item -> onOpen(item) },
+                            rowState = rowStates.getOrPut(index) { LazyListState() },
+                            onLongClick = { _, item ->
+                                menus.music(context, item, open = { onOpen(item) }, focusBack = {
+                                    if (rows[index]?.restore() != true) runCatching { first.requestFocus() }
                                 })
-                        }
+                            })
                     }
                 }
             }
         }
     }
+}
+
+/**
+ * An artist's picture in the window: their banner over it whole; without one, their photo whole in its middle on its own
+ * colour, or a person where there is none. Nothing while the page is asked for ([waiting]) and may still have a banner.
+ */
+@Composable
+private fun BoxScope.ArtistPicture(artist: Artist, banner: String?, waiting: Boolean) {
+    if (banner != null) {
+        HeroBackdrop(MusicParse.sizedWide(banner, ArtBlend.W, ArtBlend.H))
+        return
+    }
+    if (waiting) return
+    if (artist.cover == null) {
+        rememberCoverTone(null, seed = artist.key)
+        NightCover(artist.key, Modifier.matchParentSize(), Icons.user)
+        return
+    }
+    rememberCoverTone(artist.cover, seed = artist.key)
+    CoverInWindow(artist.cover, artist.key, Icons.user)
 }

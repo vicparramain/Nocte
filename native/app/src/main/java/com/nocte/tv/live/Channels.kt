@@ -22,6 +22,8 @@ enum class Group(@StringRes val label: Int) {
     SPORT(R.string.live_group_sport),
     MUSIC(R.string.live_group_music),
     ENTERTAINMENT(R.string.live_group_entertainment),
+    /** The channels of the household's IPTV lists whose own group names none of the groups above (live/Iptv.kt). */
+    LISTS(R.string.live_group_lists),
 }
 
 /**
@@ -29,9 +31,10 @@ enum class Group(@StringRes val label: Int) {
  * Pluto TV's anonymous session, Samsung TV Plus's free channels or Rakuten TV's, as its web player asks for them with no
  * account; or in the broadcaster's app, which OK opens. LIBRARY: Nocte's own, made of the household's library and played
  * from Jellyfin (live/Library.kt). YOUTUBE: a broadcaster that airs on YouTube live (La Séptima), played in Nocte from its
- * live's HLS (youtube/YouTube.kt's live), YouTube's app with its live page the fallback where that cannot be had.
+ * live's HLS (youtube/YouTube.kt's live), YouTube's app with its live page the fallback where that cannot be had. IPTV: a
+ * channel of one of the household's own M3U lists (live/Iptv.kt), played in Nocte from the address its list gives.
  */
-enum class Origin { BROADCASTER, PLUTO, SAMSUNG, APP, LIBRARY, YOUTUBE, RAKUTEN }
+enum class Origin { BROADCASTER, PLUTO, SAMSUNG, APP, LIBRARY, YOUTUBE, RAKUTEN, IPTV }
 
 /** A channel En directo offers. */
 data class Channel(
@@ -69,6 +72,14 @@ data class Channel(
      * could not be had: the mark draws the monogram then, never a logo fetched as a screen opens.
      */
     val plate: LogoPlate? = null,
+    /** An IPTV list's channel: the number its list gives it (tvg-chno), a hint for the channels' numbers; else none. */
+    val listNumber: Int? = null,
+    /** An IPTV list's channel: its group as its list names it (group-title), whichever of Directo's groups it went to. */
+    val listGroup: String? = null,
+    /** An IPTV list's channel: the Referer its list asks its stream to be sent with (#EXTVLCOPT, Kodi's pipe); else none. */
+    val referrer: String? = null,
+    /** An IPTV list's channel: its id in its list's guide (tvg-id, else tvg-name); else none. */
+    val guideId: String? = null,
 )
 
 /** Where a channel's programmes come from, and its id there. */

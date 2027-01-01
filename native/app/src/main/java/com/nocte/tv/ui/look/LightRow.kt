@@ -21,6 +21,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * The kit's row (a LazyRow) whose focus light is never cut. A LazyRow clips what it draws to its bounds, give or take 15
@@ -46,12 +48,17 @@ fun LightRow(
     content: LazyListScope.() -> Unit,
 ) {
     val direction = LocalLayoutDirection.current
+    val density = LocalDensity.current
     val outer = LocalBringIntoViewSpec.current
     val follow = rememberLazyFollow(state)
+    val edge = LocalRowEdge.current
     val spec = remember(outer, follow) { (outer as? RowPivot)?.let { FollowedBy(it.endingAt(state.rowEnds()), follow) } ?: outer }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
         LazyRow(
-            modifier = modifier.lightRoom(),
+            // What has scrolled left fades out before what stands at its left, where something does ([fadesBefore])
+            modifier = modifier.lightRoom().fadesBefore(edge, { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 }) { left ->
+                state.atGutter(left - with(density) { ((edge ?: Cinema.EDGE) - Cinema.EDGE).dp.toPx() }, density)
+            },
             state = state,
             contentPadding = PaddingValues(
                 start = contentPadding.calculateStartPadding(direction),
@@ -87,4 +94,33 @@ fun Modifier.lightRoom(): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = maxHeight))
     val height = (placeable.height - extra).coerceIn(constraints.minHeight, constraints.maxHeight)
     layout(placeable.width, height) { placeable.place(0, -over) }
+}
+
+/**
+ * How near a card of this row stands to the gutter now, its row's left at [left] on the screen: 1 with a card's frame at
+ * the gutter ([Cinema.EDGE] less its [Cinema.PAD]), 0 from [GUTTER_NEAR] away; read as the row glides, so the fade before
+ * its edge ([fadesBefore]) eases with it.
+ */
+private fun LazyListState.atGutter(left: Float, density: Density): Float {
+    val info = layoutInfo
+    val gutter = with(density) { (Cinema.EDGE - Cinema.PAD).dp.toPx() }
+    val near = with(density) { GUTTER_NEAR.dp.toPx() }
+    var best = Float.MAX_VALUE
+    for (item in info.visibleItemsInfo) {
+        val x = left + item.offset - info.viewportStartOffset
+        best = minOf(best, kotlin.math.abs(x - gutter))
+    }
+    return (1f - best / near).coerceIn(0f, 1f)
+}
+
+private const val GUTTER_NEAR = 48
+
+/**
+ * A column of rows laid out [px] board pixels past the screen's foot: the row after the focused one is there before Down asks for
+ * it, with its first card to take the focus, and is drawn before it comes into sight.
+ */
+fun Modifier.pastTheFoot(px: Int): Modifier = layout { measurable, constraints ->
+    val extra = px.dp.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
+    layout(placeable.width, placeable.height - extra) { placeable.place(0, 0) }
 }

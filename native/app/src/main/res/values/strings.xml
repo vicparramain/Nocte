@@ -8,12 +8,9 @@
     <string name="keys_label">Nocte: the remote\'s app buttons</string>
     <string name="keys_description">Opens YouTube, Netflix or Nocte from the remote\'s buttons while Google TV\'s launcher is off, and Nocte\'s quick panel when Home is held. Reads no screen content.</string>
 
-    <string name="row_apps">Apps</string>
     <!-- Inicio's row of the household's apps under the hero (Nocte), and its last tile, Todas las apps -->
     <string name="row_your_apps">Apps</string>
-    <string name="apps_all_tile">All</string>
     <string name="row_continue">Continue watching</string>
-    <string name="row_next_up">Next up</string>
 
     <string name="row_new_movies">New movies</string>
     <string name="row_new_episodes">Series with new episodes</string>
@@ -49,8 +46,6 @@
     </plurals>
     <string name="tile_both">%1$s · %2$s</string>
     <string name="tile_latest">Latest: %1$s.</string>
-    <string name="tile_hint">OK See them all, with order and filters</string>
-    <string name="live_now_caption">On now: %1$s</string>
     <string name="top10_rank">No. %1$d this week</string>
 
     <string name="place_search">Search</string>
@@ -89,20 +84,19 @@
     <string name="settings_playback_note">How what you watch starts: its language, its subtitles and what skips by itself.</string>
     <string name="settings_hint_section">→ Enter · Back Close</string>
     <string name="settings_hint_close">Back Close</string>
-    <string name="settings_hint_row">OK Select · ← Sections</string>
-    <string name="settings_hint_switch">OK Switch · ← Sections</string>
-    <string name="settings_hint_choice">← → Change · Back Sections</string>
-    <string name="settings_hint_theme">OK Apply · ← Sections</string>
-    <string name="settings_hint_info">← Sections</string>
+    <string name="settings_hint_row">OK Select · ← Categories · Back Return</string>
+    <string name="settings_hint_switch">OK Switch · ← Categories · Back Return</string>
+    <string name="settings_hint_choice">← → Change · Back Categories</string>
+    <string name="settings_hint_theme">OK Apply · ← Categories · Back Return</string>
+    <string name="settings_hint_info">← Categories · Back Return</string>
     <string name="settings_hint_move">↑ ↓ Move · OK Drop · Back Undo</string>
     <string name="settings_hint_move_grid">Arrows Move · OK Drop · Back Undo</string>
     <string name="settings_hint_page">OK Select · Back Return</string>
-    <string name="settings_hint_fix">OK Fix now · ← Sections</string>
-    <string name="settings_hint_pair">OK Pair · ← Sections</string>
-    <string name="settings_hint_mover">OK Move · ← Sections</string>
+    <string name="settings_hint_fix">OK Fix now · ← Categories · Back Return</string>
+    <string name="settings_hint_pair">OK Pair · ← Categories · Back Return</string>
+    <string name="settings_hint_mover">OK Move · ← Categories · Back Return</string>
     <string name="settings_row_place">%1$s · %2$d of %3$d</string>
     <string name="settings_rows_shown">%1$d of %2$d</string>
-    <string name="settings_said_theme">%1$s, all over Nocte</string>
     <string name="settings_said_forgot">Phones forgotten</string>
     <string name="settings_said_scan">Looking for your games…</string>
     <string name="settings_apps_heading">On Home</string>
@@ -116,9 +110,38 @@
     <string name="settings_games_library">Your games</string>
     <string name="settings_games_cores">Emulators</string>
     <string name="settings_android_pages">Android\'s pages</string>
+    <string name="settings_this_tv">This TV</string>
+    <string name="tv_android" translatable="false">Android %1$s</string>
+    <string name="tv_room">Free space</string>
+    <string name="tv_room_of">%1$s of %2$s</string>
+    <string name="tv_restart">Restart the TV</string>
+    <string name="tv_restart_note">It goes off and comes back by itself in a couple of minutes</string>
+    <string name="tv_restart_ask">Whatever plays stops</string>
+    <string name="tv_restart_now">Restart</string>
+    <string name="tv_restart_not">Not now</string>
+    <string name="settings_mic">Remote</string>
+    <string name="mic_own">The microphone opens Nocte</string>
+    <string name="mic_own_note">Press it wherever you are and say what you feel like watching. Off, it goes back to the TV\'s assistant</string>
+    <string name="home_button">The Home button opens Nocte</string>
+    <string name="home_button_how">Switch «Nocte: the Home button» on in the TV\'s Accessibility, which opens now</string>
+    <string name="home_button_held">Hold it to go to the TV\'s own home</string>
+    <string name="settings_keyboard">Keyboard</string>
+    <string name="keyboard_own">Nocte\'s keyboard</string>
+    <string name="keyboard_own_note">Writes in any app that asks the TV for its keyboard. Netflix and YouTube use their own</string>
+    <string name="write_title">Write</string>
+    <string name="write_in">In %s</string>
+    <string name="write_hint">Type here</string>
+    <string name="write_capitals">ABC</string>
+    <string name="write_search">Search</string>
+    <string name="write_next">Next</string>
+    <string name="write_done">Done</string>
+    <string name="write_password">Password</string>
+    <string name="write_password_note">Nothing is kept or suggested while you type it.</string>
+    <string name="write_keys">OK Type · Or type on the phone</string>
+    <string name="write_keys_capital">OK Type · Hold OK Capital</string>
+    <string name="write_keys_erase">OK Delete · Hold OK Clear all</string>
     <string name="settings_phone_heading">Phones</string>
     <string name="settings_setup_heading">Your Jellyfin and your keys</string>
-    <string name="settings_about_credits">Credits</string>
     <string name="place_settings">Settings</string>
     <string name="coming_soon">%1$s is coming to Nocte soon</string>
 
@@ -134,24 +157,15 @@
 
     <string name="view_page">View page</string>
     <!-- Inicio as Vesper Home's (12 December 2026): the spotlight, the dock, the shelves and the moon chip -->
-    <string name="spot_more_info">More info</string>
-    <string name="spot_new">New on your Jellyfin</string>
     <!-- Its quantity is the hour it ends at, for Spanish's "a la 1:10" -->
     <plurals name="left_ends">
         <item quantity="one">%1$s left · ends at %2$s</item>
         <item quantity="other">%1$s left · ends at %2$s</item>
     </plurals>
     <string name="shelf_position">%1$d of %2$d</string>
-    <!-- Its quantity is the hour the timer goes off at -->
-    <plurals name="sleep_until">
-        <item quantity="one">Until %1$s</item>
-        <item quantity="other">Until %1$s</item>
-    </plurals>
-    <string name="sleep_add">+%1$d minutes</string>
-    <string name="sleep_cancel">Cancel the timer</string>
     <string name="all_apps_title">All apps</string>
     <string name="all_apps_hint">OK Open · Hold OK More options</string>
-    <string name="all_apps_dock">Apps on Inicio</string>
+    <string name="all_apps_dock">Apps on Home</string>
     <string name="all_apps_dock_hint">OK Move the app along the row</string>
     <string name="all_apps_dock_moving">← → Move · OK Drop</string>
     <string name="all_apps_watch">Watch</string>
@@ -161,14 +175,21 @@
     <string name="all_apps_other">Everything else</string>
     <string name="all_apps_hidden">Hidden</string>
     <string name="all_apps_menu_sub">App · %1$s</string>
-    <string name="all_apps_pin">Put on Inicio</string>
+    <string name="all_apps_pin">Put on Home</string>
     <string name="all_apps_move_to">Move to %1$s</string>
     <string name="all_apps_hide">Hide</string>
     <string name="all_apps_show">Show again</string>
     <string name="all_apps_info">App info</string>
+    <string name="app_close">Close completely</string>
+    <string name="app_closed">%1$s is closed</string>
+    <string name="app_uninstall">Uninstall</string>
+    <string name="app_uninstall_ask">Uninstall it from the TV?</string>
+    <string name="app_uninstall_note">It goes with its data and its session</string>
+    <string name="app_uninstalled">%1$s is off the TV</string>
+    <string name="app_not_done">%1$s would not</string>
     <string name="all_apps_none">No apps on the TV yet</string>
     <string name="eyebrow_movie">Film</string>
-    <string name="eyebrow_series">Series · %1$s</string>
+    <string name="eyebrow_in_jellyfin">%1$s · in your Jellyfin</string>
     <string name="resume">Resume</string>
     <string name="restart">From the start</string>
     <string name="continue_with">Continue with %1$s</string>
@@ -185,8 +206,6 @@
     <string name="row_episodes">Episodes</string>
     <string name="more_below">↓ %1$s</string>
     <string name="rate_yours">Your rating</string>
-    <string name="directed_by">Directed by</string>
-    <string name="starring">With</string>
     <string name="started_today">You started it today</string>
     <string name="started_yesterday">You started it yesterday</string>
     <string name="started_on">You started it on %1$s</string>
@@ -208,9 +227,6 @@
     <string name="no_jellyfin_line">To connect it: Settings › Setup › Set up again.</string>
     <string name="loading">Loading…</string>
 
-    <string name="glass_title">Glass: %1$s</string>
-    <string name="glass_panel">Panel %1$d</string>
-    <string name="player_status">%1$s · %2$s</string>
     <string name="player_buttons_play">Play</string>
     <string name="player_buttons_audio">Audio</string>
     <string name="player_buttons_subtitles">Subtitles</string>
@@ -224,14 +240,19 @@
     <string name="player_direct">Direct play</string>
     <string name="player_ends_at">Ends at %1$s</string>
     <string name="player_ends_at_sleep">Ends at %1$s and turns off</string>
+    <string name="player_credits_in">Credits in %1$s</string>
     <string name="player_audio_subtitles">Audio and subtitles</string>
     <string name="player_watching">Now watching</string>
-    <string name="player_progress_of">%1$s of %2$s</string>
     <string name="player_if_now">If you go on now, it ends at %1$s</string>
     <string name="player_paused_film">Paused · any key takes you back to the film</string>
     <string name="player_paused_episode">Paused · any key takes you back to the episode</string>
     <string name="player_paused_video">Paused · any key takes you back to the video</string>
+    <string name="player_paused_both">↑ Who is this? and Find a scene</string>
+    <string name="player_paused_xray">↑ Who is this?</string>
+    <string name="player_paused_scenes">↑ Find a scene</string>
     <string name="player_panel_paused">Paused while you choose · it goes on as you close</string>
+    <string name="player_paused">Paused</string>
+    <string name="player_failed">The episodes could not be loaded</string>
     <string name="player_audio">Audio</string>
     <string name="player_subtitles">Subtitles</string>
     <string name="player_subtitles_off">Off</string>
@@ -286,7 +307,6 @@
     <string name="sync_reset">OK Back to 0</string>
     <string name="sync_none">No delay</string>
     <string name="player_playing">Playing</string>
-    <string name="player_watched">Watched</string>
     <string name="player_playback">Playback</string>
     <string name="player_passthrough">to the soundbar</string>
     <string name="player_ends_label">Ends at</string>
@@ -319,16 +339,13 @@
     <string name="player_version_other">there is another in %1$s</string>
     <string name="player_version_others">%1$d more</string>
     <string name="player_version_note">It goes on from where you are, in the one you pick.</string>
-    <string name="player_open_page">OK See their page</string>
     <string name="player_cast_note_film">Opening someone pauses the film, and it goes on by itself as you come back.</string>
     <string name="player_cast_note_episode">Opening someone pauses the episode, and it goes on by itself as you come back.</string>
-    <string name="title_year">%1$s (%2$d)</string>
     <string name="part_acting">Acting</string>
     <string name="part_directing">Directing</string>
     <string name="part_writing">Writing</string>
     <string name="part_production">Production</string>
     <string name="part_music">Music</string>
-    <string name="known_for">Known for</string>
     <string name="person_born">Born %1$d</string>
     <string name="back_to">Back to %1$s</string>
     <string name="sheet_close">Close</string>
@@ -396,16 +413,13 @@
     <string name="kind_movies_note">films</string>
     <string name="kind_series_note">series</string>
     <string name="shelf_empty">Nothing with these filters</string>
-    <string name="shelf_empty_note">Clear filters, above, shows everything again.</string>
+    <string name="shelf_empty_note">Try others, or clear them to see everything.</string>
     <string name="shelf_none">Nothing here yet</string>
     <string name="shelf_none_note">What you add to your Jellyfin shows up here.</string>
     <string name="shelf_failed">Your Jellyfin did not answer</string>
-    <string name="page_failed_note">Nocte will ask it again the next time you open this page.</string>
-    <string name="person_failed_note">Nocte will ask it again the next time you open their page.</string>
-    <string name="panel_hint">OK Choose and close</string>
     <string name="panel_hint_filtered">Only those left with %1$s · OK Choose and close</string>
     <string name="and_list">%1$s and %2$s</string>
-    <string name="search_hint">Titles, people</string>
+    <string name="search_hint">Search titles, channels, music…</string>
     <string name="search_space">Space</string>
     <string name="search_clear">Clear</string>
     <string name="search_erase">Delete</string>
@@ -417,27 +431,24 @@
     <string name="search_people">People</string>
     <string name="search_none">Nothing for “%1$s” in Nocte</string>
     <string name="search_letters">abc</string>
-    <string name="search_start">Type or say a film, a series or someone\'s name.</string>
-    <string name="search_start_ai">Type or say a title, a name, or what you feel like: “a short comedy for tonight”.</string>
+    <string name="search_start">Type or say a title, a name, a channel, a song, a game, an app or a setting.</string>
+    <string name="search_start_ai">Type or say a title, a channel, a song, an app, a setting… or what you feel like: “a short comedy for tonight”.</string>
     <string name="search_start_title">What are you looking for?</string>
     <string name="search_none_line">Try other words.</string>
     <string name="search_ai_title">For what you ask</string>
     <string name="search_ai_more">More ideas</string>
-    <string name="search_ai_more_note">Another twelve, none repeated</string>
-    <string name="search_ai_more_few">A few more, none repeated</string>
+    <string name="search_ai_more_note">Twelve more, no repeats</string>
+    <string name="search_ai_more_few">A few more, no repeats</string>
     <string name="search_ai_more_asking">Looking for more…</string>
     <string name="search_ai_more_reason">Asks the same again without what you see</string>
-    <string name="search_ai_note">Only the title, year, genres and type of your titles go to Gemini; what you type as a title never leaves the TV.</string>
+    <string name="search_ai_note">Only what you ask for and the title, year, genres and type of your titles go to Gemini; a name you look up does not.</string>
     <string name="ask_pill">What shall we watch?</string>
     <string name="ask_prompt">What do you feel like watching?</string>
     <string name="section_services">My services</string>
     <string name="section_services_note">After your own, the rows suggest what your services have. Each turns on by itself when its app is on the TV; you can change it here.</string>
     <string name="section_apps">Apps</string>
     <string name="section_apps_note">"The ones on Home's row, in this order. OK on one to move it or take it off."</string>
-    <string name="apps_on_home">On Home · %1$d</string>
     <string name="apps_caption">%1$s · %2$d of %3$d</string>
-    <string name="apps_caption_always">%1$s · %2$d of %3$d · always</string>
-    <string name="apps_moving">%1$d of %2$d · ← → Move · OK Drop · Back Undo</string>
     <string name="apps_menu_sub">App · %1$d of %2$d on Home</string>
     <string name="apps_move">Move</string>
     <string name="apps_remove">Take off Home</string>
@@ -458,9 +469,8 @@
     <string name="services_rentals_note">Also what you can rent or buy on your services</string>
     <string name="services_source">Where each title is comes from JustWatch, through TMDb</string>
     <string name="section_look">Display and look</string>
-    <string name="section_look_note">"Nocte's theme: its ground and its colour. Now: %1$s."</string>
     <string name="section_rest">Rest</string>
-    <string name="section_rest_note">Inicio at rest, and how long the TV waits without a key before it dims and before it turns off.</string>
+    <string name="section_rest_note">The screensaver, and how long the TV waits without a key before it dims and before it turns off.</string>
     <string name="section_android">Android settings</string>
     <string name="section_android_note">"The system's network, remotes, display and sound. OK opens them."</string>
     <string name="android_network">Network &amp; Internet</string>
@@ -473,7 +483,6 @@
     <string name="android_all">"All of Android's settings"</string>
     <!-- Ajustes › Ajustes de Android: Chromecast (apps/CastKeeper.kt) -->
     <string name="cast_row">Chromecast</string>
-    <string name="cast_fix">Fix now</string>
     <string name="cast_ready">Ready</string>
     <string name="cast_fixing">Fixing…</string>
     <string name="cast_asking">Needs your OK on the TV</string>
@@ -506,7 +515,6 @@
     <string name="cast_note_link">"Nocte can\'t reach the TV: the line below says why."</string>
 
     <string name="adb_row">Connection with the TV</string>
-    <string name="adb_pair">Pair</string>
     <string name="adb_paired">Paired</string>
     <string name="adb_not_paired">Not paired</string>
     <string name="adb_no_permission">The computer\'s permission is missing</string>
@@ -526,11 +534,10 @@
     <string name="adb_note_no_code">"Nocte saw no code in three minutes. Press Pair and open «Pair device with pairing code»."</string>
     <string name="adb_note_failed">It did not pair. Try again with Pair.</string>
     <string name="pairing_reader_label">Nocte: reads the TV\'s pairing code</string>
-    <string name="pairing_reader_description">On only while you pair Nocte in Ajustes, three minutes at most: it reads the code on Android\'s wireless debugging pairing screen and nothing else.</string>
+    <string name="pairing_reader_description">On only while you pair Nocte in Settings, three minutes at most: it reads the code on Android\'s wireless debugging pairing screen and nothing else.</string>
     <string name="home_launcher_back">Google TV is the home screen again. It is fixed from the computer.</string>
     <string name="home_setup_back">Careful: part of Google TV came back. It is fixed from the computer.</string>
     <string name="section_about">About</string>
-    <string name="section_about_note">Made to watch Jellyfin on the TV. Weather data by Open-Meteo.com (CC BY 4.0), and the cities by GeoNames (CC BY 4.0). Filler and recaps: MyAnimeList, through Jikan. Skips: TheIntroDB, IntroDB and AniSkip. Top 10 and the sagas with data from TMDB: this product uses the TMDB API but is not endorsed or certified by TMDB. Nocte uses Trakt but is not endorsed or certified by Trakt. Look after Vesper Home’s (MIT licence). Icons by Phosphor (MIT licence). Typefaces: Plus Jakarta Sans, and Inter for the subtitles (SIL Open Font License).</string>
     <string name="section_playback">Playback</string>
     <string name="play_languages">Languages</string>
     <string name="play_skips">Skips</string>
@@ -596,16 +603,10 @@
     <string name="end_question_series">"You've finished the series. What did you think?"</string>
     <string name="end_question_current">"You're all caught up. What do you think so far?"</string>
     <string name="end_note">"It's saved in Jellyfin; Love this! adds it to your favourites"</string>
-    <string name="end_yours">Your rating · OK Remove it</string>
+    <string name="end_yours">Your rating · press OK to remove it</string>
     <string name="end_hint">Back See the credits</string>
     <string name="end_last_episode">Last episode</string>
     <string name="end_last_available">Latest available</string>
-    <string name="theme_label">Theme</string>
-    <string name="settings_look_options">Options</string>
-    <string name="settings_follow_art">Colour follows the picture</string>
-    <string name="settings_follow_art_note">The glass takes a little of the colour of the picture under it.</string>
-    <string name="theme_in_use">In use</string>
-    <string name="accent_preview">How %1$s looks · its colour only marks progress, what is new and what is on</string>
     <!-- Settings › Display and look: Vesper Home's atmosphere over Inicio's artwork (ui/look/Atmosphere.kt) -->
     <string name="atmosphere_label">Atmosphere</string>
     <string name="atmosphere_off">Off</string>
@@ -616,10 +617,10 @@
     <string name="atmosphere_cosy">Fireside</string>
     <string name="atmosphere_cinema">Cinema night</string>
     <string name="atmosphere_autumn">Autumn</string>
-    <string name="atmosphere_off_note">Nothing over Inicio\'s artwork.</string>
+    <string name="atmosphere_off_note">Nothing over Home\'s artwork.</string>
     <string name="atmosphere_weather_note">Rain, snow or a storm when the weather beside the clock has them, and specks of light at night or in fog. Now: %1$s.</string>
     <string name="atmosphere_special_note">Snow in December and on to Twelfth Night, sparkles at New Year, leaves in autumn and cherry blossom in spring. Now: %1$s.</string>
-    <string name="atmosphere_christmas_note">Snow over Inicio all year round.</string>
+    <string name="atmosphere_christmas_note">Snow over Home all year round.</string>
     <string name="atmosphere_storm_note">Heavy rain, and now and then a far-off flash.</string>
     <string name="atmosphere_cosy_note">Warm embers rising slowly, as by a fire.</string>
     <string name="atmosphere_cinema_note">Specks of light drifting, as in a cinema.</string>
@@ -637,9 +638,8 @@
     <string name="atmosphere_less_motion_note">It stays off while Less motion is on (Settings › Home).</string>
     <string name="atmosphere_system_note">It stays off while Android\'s animations are off (Accessibility).</string>
     <string name="chip_new_episode">New episode</string>
-    <string name="mylist_in_list">In your list</string>
-    <string name="mylist_empty">Your list is empty</string>
-    <string name="mylist_empty_note">Titles marked as favourites in Jellyfin show here, and the stations, albums, playlists, artists and podcasts you add from Music.</string>
+    <string name="mylist_empty">You have not saved anything yet</string>
+    <string name="mylist_empty_note">Press My list on any title and it will show here.</string>
     <string name="chip_new_season">New season</string>
     <string name="catch_up">Catch me up</string>
     <string name="catch_up_hint">Catch me up tells you up to minute %1$d, no spoilers</string>
@@ -647,6 +647,9 @@
     <string name="marathon_title">Marathon plan</string>
     <string name="marathon_running">Your marathon</string>
     <string name="marathon_premiere">Season %1$d premiere, %2$s</string>
+    <!-- Under a channel's card: when what is on ends ("hasta la" before one o'clock) -->
+    <string name="live_until">until %1$s</string>
+    <string name="live_until_one">until %1$s</string>
     <string name="marathon_until">until %1$s</string>
     <string name="marathon_weekday">%1$s %2$d</string>
     <string name="marathon_date">%2$s %1$d</string>
@@ -672,6 +675,7 @@
     <string name="marathon_finished">You finished «%1$s» on time</string>
     <string name="marathon_other_date">Another date</string>
     <string name="marathon_when">By when?</string>
+    <string name="marathon_last_day">Last day</string>
     <string name="marathon_step_note">← → Change the day · OK Start the plan</string>
     <string name="marathon_change_date">Change the date</string>
     <string name="marathon_cancel">Cancel the plan</string>
@@ -712,14 +716,17 @@
     <string name="recap_key">Google doesn\'t accept the Gemini key.</string>
     <string name="recap_no_key">There\'s no Gemini key.</string>
     <string name="recap_failed">It didn\'t work out. Try again in a moment.</string>
+    <string name="panel_failed">It didn\'t work out</string>
     <string name="recap_note_series">Made with Gemini from the subtitles up to where you left it and the summaries of what you\'d already watched. Nothing of what comes after.</string>
     <string name="recap_note_film">Made with Gemini from the subtitles up to where you left it. Nothing of what comes after.</string>
     <string name="missed_note">Made with Gemini from the subtitles of the last minutes. Nothing of what comes after.</string>
     <string name="recap_close">Close</string>
     <!-- Leer más: a title page's plot cut to its lines, and its whole text over the page -->
+    <string name="person_life">Biography</string>
     <string name="plot_more">Read more</string>
+    <!-- A title page's line under its plot: «Directed by NAME ›» -->
+    <string name="directed_by_lead">Directed by</string>
     <string name="full_text_back">Back</string>
-    <string name="plot_eyebrow">Synopsis</string>
     <string name="plot_scroll_note">↑ ↓ Read it all</string>
     <!-- ¿Quién es este? (QuienEsEste) -->
     <string name="xray_title">Who is this?</string>
@@ -749,14 +756,6 @@
     <string name="upcoming_year">in %1$d</string>
     <string name="upcoming_chip_season">S%1$d</string>
     <string name="upcoming_chip_date">%2$s %1$d</string>
-    <string name="upcoming_today_episode">Today: a new episode of «%1$s»</string>
-    <string name="upcoming_today_season">Today: a new season of «%1$s»</string>
-    <string name="upcoming_today_premiere">«%1$s» premieres today</string>
-    <string name="upcoming_today_two">Today: new from «%1$s» and «%2$s»</string>
-    <plurals name="upcoming_today_many">
-        <item quantity="one">Today: new from «%1$s» and %2$d more</item>
-        <item quantity="other">Today: new from «%1$s» and %2$d more</item>
-    </plurals>
     <string-array name="months">
         <item>January</item>
         <item>February</item>
@@ -809,7 +808,8 @@
     <string name="sleep_left">%d min left</string>
     <string name="sleep_osd_end">at the end</string>
     <string name="sleep_osd_left">%d min</string>
-    <string name="sleep_warning">Turning off in 1 minute · OK Keep watching</string>
+    <string name="sleep_warning">Turning off in 1 minute</string>
+    <string name="sleep_warning_key">OK Keep watching</string>
     <!-- Buscar una escena -->
     <string name="scenes_title">Find a scene</string>
     <string name="scenes_prompt">Which scene are you looking for?</string>
@@ -834,32 +834,33 @@
     <!-- Ajustes › Inicio -->
     <string name="section_home">Home</string>
     <string name="section_jellyfin">Your Jellyfin</string>
-    <string name="settings_sub_jellyfin">Which libraries you see, and in which place of the menu</string>
-    <string name="section_jellyfin_note">Your Jellyfin\'s libraries: one switched off is nowhere, and each place of the menu gathers those left on for it.</string>
+    <string name="settings_sub_jellyfin">Which libraries you see, and in which place of the dock</string>
+    <string name="section_jellyfin_note">Your Jellyfin\'s libraries: one switched off is nowhere, and each place of the dock gathers those left on for it.</string>
     <string name="grid_libraries">Libraries</string>
-    <string name="section_home_note">"Inicio's rows, in this order. OK shows or hides one; Move changes its place."</string>
+    <string name="section_home_note">"Home's rows, in this order. OK shows or hides one; Move changes its place."</string>
     <string name="home_rows">Rows</string>
-    <string name="home_carousel">Carousel</string>
-    <string name="home_carousel_advance">Moves on by itself</string>
-    <string name="home_carousel_advance_note">Every 12 seconds, and every 20 in the evening.</string>
-    <string name="home_motion">Motion</string>
+    <string name="home_motion">Motion and sound</string>
+    <string name="home_sounds">Sounds as you move</string>
+    <string name="home_sounds_note">A light touch with each step, OK and Back. Never over what plays</string>
+    <string name="home_opening">Opening animation</string>
+    <string name="home_opening_note">Nocte\'s light and name, each time it starts</string>
+    <string name="home_opening_sound">Opening sound</string>
+    <string name="home_opening_sound_note">It goes with the animation. Never over what plays</string>
     <string name="home_less_motion">Less motion</string>
-    <string name="home_less_motion_note">No decorative zooms or slides: the focus with its outline, and fades. Inicio\'s rows change at once, and its atmosphere goes off.</string>
-    <string name="home_by_hour">Inicio by the time of day</string>
+    <string name="home_less_motion_note">No decorative zooms or slides: the focus with its outline, and fades. Home\'s rows change at once, and its atmosphere goes off.</string>
+    <string name="home_by_hour">Home by the time of day</string>
     <string name="home_services_continue">Your services in Keep watching</string>
     <string name="home_services_continue_note">What you leave half-watched on Netflix and your other services, among Jellyfin\'s by date. OK opens it in its app, where you left it.</string>
     <string name="home_listings_refused">Android didn\'t allow it: turn it on in Android\'s Settings › Apps › %1$s › Permissions.</string>
-    <string name="home_apps_row_note">Apps under the picture on Inicio. Off, Apps in the menu at the left opens every app.</string>
     <string name="home_by_hour_note">In the evening the film suggestions rise; on weekend mornings, anime and family; late at night, Keep watching. A row you moved stays where you put it.</string>
     <string name="home_libraries">Jellyfin libraries</string>
-    <string name="home_libraries_note">A library switched off is nowhere in Nocte: not in Inicio, the grids, Search or the suggestions.</string>
+    <string name="home_libraries_note">A library switched off is nowhere in Nocte: not in Home, the grids, Search or the suggestions.</string>
     <string name="home_place_libraries">Libraries in %1$s</string>
-    <string name="home_place_libraries_note">Each place of the menu gathers the libraries switched on for it here. One you take out still opens from Libraries, on Home.</string>
+    <string name="home_place_libraries_note">Each place of the dock gathers the libraries switched on for it here. One you take out still opens from Libraries, on Home.</string>
     <string name="home_row_always">Always</string>
     <string name="home_move">Move</string>
-    <string name="home_move_caption">%1$s · %2$d of %3$d · OK Move it</string>
-    <string name="home_moving">%1$d of %2$d · ↑ ↓ Move · OK Drop · Back Undo</string>
     <!-- The page's marks (ui/PageMarks.kt): Mi lista, Valorar, Marcar como vista -->
+    <string name="mark_in_my_list">In my list</string>
     <string name="mark_my_list">My list</string>
     <string name="mark_rate">Rate</string>
     <string name="mark_watched">Mark as watched</string>
@@ -873,6 +874,7 @@
     <string name="mark_specials_watched">Mark the specials as watched</string>
     <string name="mark_specials_unwatched">Mark the specials as unwatched</string>
     <string name="mark_not_saved">Couldn\'t save it to Jellyfin</string>
+    <string name="rating_not_read">Couldn\'t read its rating</string>
 
     <!-- En directo (ui/Directo.kt, ui/Guia.kt, player/LiveOverlay.kt): its groups, the guides' genres and its words -->
     <string name="live_group_favourites">Favourites</string>
@@ -887,6 +889,8 @@
     <string name="live_group_sport">Sport</string>
     <string name="live_group_music">Music</string>
     <string name="live_group_entertainment">Entertainment</string>
+    <!-- The channels of the household's own IPTV lists whose group is none of the above -->
+    <string name="live_group_lists">Your lists</string>
     <string name="genre_film">Film</string>
     <string name="genre_series">Series</string>
     <string name="genre_news">News</string>
@@ -919,30 +923,30 @@
     <string name="genre_adventure">Adventure</string>
     <string name="genre_romance">Romance</string>
     <string name="genre_soap">Soap opera</string>
-    <string name="live_now">Now</string>
     <string name="live_favourites_note">The ones you marked, first</string>
     <string name="live_watch">Watch now</string>
     <string name="live_guide">Guide</string>
     <string name="live_favourite">Favourite channel</string>
-    <string name="live_after">then %1$s</string>
-    <string name="live_now_line">Now · %1$s</string>
-    <string name="live_next">Next</string>
-    <string name="live_now_antenna">Now, on the aerial only · %1$s</string>
     <string name="live_back_online">Online again</string>
     <string name="live_antenna_only">Aerial only</string>
     <string name="live_online_at">online again at %1$s</string>
     <string name="live_today">Today · %1$s</string>
     <string name="live_tomorrow">Tomorrow · %1$s</string>
-    <string name="live_guide_hint">↑ ↓ Channel · ← → Time</string>
+    <string name="live_guide_hint">OK Watch · ← Groups · Back Return</string>
+    <string name="live_guide_hint_actions">↓ Channels · Back Return</string>
+    <string name="live_guide_hint_groups">OK See its channels · Back Return</string>
     <string name="live_channels">Channels</string>
     <string name="live_all">All</string>
-    <string name="live_watching">Watching · %1$s</string>
-    <string name="live_ok_changes">OK Change</string>
-    <string name="live_list_help">↑ ↓ Go through the list · ← Groups · OK Put the channel on · Back Close</string>
+    <string name="live_watching_mark">Watching</string>
+    <string name="live_list_help">← Groups · OK Put on · Back Close</string>
+    <string name="live_keys">OK Guide · ↑ ↓ Channels · ← Last channel</string>
+    <string name="live_keys_tracks">OK Guide · ↑ ↓ Channels · ← Last channel · → Audio and subtitles</string>
     <!-- The channel list's groups, which Left from any row lists in its place -->
     <string name="live_groups">Groups</string>
-    <string name="live_groups_help">↑ ↓ Go through the groups · OK List its channels · Back Back to the channel</string>
-    <string name="live_cannot_play">This channel can\'t be watched right now</string>
+    <string name="live_groups_help">OK List its channels · Back Return</string>
+    <string name="live_cannot_play">Can\'t be watched right now</string>
+    <!-- A channel of the household's lists whose stream comes by plain http from outside the home: never opened. One line
+         of the strip over the video (about 45 characters) -->
     <string name="live_in_app">Opens in %1$s</string>
     <string name="live_install_app">Install %1$s to watch it</string>
     <string name="live_app_missing">%1$s didn\'t open</string>
@@ -966,8 +970,8 @@
     <string name="live_reminder_set">We\'ll remind you at %1$s</string>
     <string name="live_reminder_off">Reminder removed</string>
     <string name="live_reminded">We\'ll remind you</string>
-    <string name="live_guide_hint_remind">OK Remind me as it starts · ↑ ↓ Channel · ← → Time</string>
-    <string name="live_guide_hint_unremind">OK Remove the reminder · ↑ ↓ Channel · ← → Time</string>
+    <string name="live_guide_hint_remind">OK Remind me as it starts · Back Return</string>
+    <string name="live_guide_hint_unremind">OK Remove the reminder · Back Return</string>
     <string name="reminders_channel">Reminders</string>
     <string name="reminders_channel_about">When a programme you asked for starts, or an episode you follow reaches Nocte</string>
     <string name="reminder_starts">“%1$s” starts now</string>
@@ -975,11 +979,10 @@
     <string name="reminder_on">On %1$s · %2$s</string>
     <string name="reminder_now">Starting now</string>
     <string name="reminder_in_nocte">Now on Nocte</string>
-    <string name="reminder_later">Not now</string>
+    <string name="reminder_keys">OK Watch now · Back Not now</string>
     <string name="reminder_episode_set">We\'ll tell you when it reaches Nocte</string>
     <string name="reminder_episode_hint">when it arrives</string>
     <string name="reminder_episode_line">we\'ll remind you</string>
-    <string name="tonight_line">For tonight</string>
     <!-- A card's menu, OK held on it (ui/CardMenu.kt) -->
     <string name="menu_series">Go to the series</string>
     <string name="menu_watch_on">Watch on %1$s</string>
@@ -987,21 +990,74 @@
     <string name="menu_mark_unwatched">Mark as unwatched</string>
     <string name="menu_mark_episode_watched">Mark as watched</string>
     <string name="menu_mark_episode_unwatched">Mark as unwatched</string>
-    <string name="menu_hide_continue">Remove from Continue watching</string>
+    <string name="menu_hide_continue">Take off Continue watching</string>
     <string name="menu_hide_service">Hide from Continue watching</string>
+    <string name="menu_hide_resume">Take off Pick up where you left off</string>
+    <string name="menu_hide_resume_hint">back the next time you play</string>
     <string name="menu_comes_back">back if you go on</string>
     <string name="menu_not_interested">Not interested</string>
+    <!-- The note at the screen's foot (ui/look/Notes.kt): what a press did, and the key that takes it back -->
+    <string name="note_undo">OK Undo</string>
+    <string name="list_added">Added to My list</string>
+    <string name="list_taken">Removed from My list</string>
+    <string name="list_music_added">It\'s in My list now</string>
+    <string name="list_music_taken">It\'s no longer in My list</string>
     <string name="apps_open">Open</string>
     <string name="apps_sort">Arrange in All apps</string>
-    <string name="apps_move_hint">← → along the row</string>
     <string name="apps_remove_hint">stays installed</string>
+    <!-- Tu perfil (ui/TuPerfil.kt, resumen/Perfil.kt) -->
+    <string name="perfil_group">What you watch</string>
+    <string name="perfil_title">Your profile</string>
+    <string name="perfil_eyebrow">What you watch</string>
+    <string name="perfil_row_value">Hours, tastes, milestones</string>
+    <string name="perfil_row_sub">How much you watch, which genres, decades and languages, and who you watch most. The data never leaves the TV.</string>
+    <string name="perfil_wait">Going over what you have watched</string>
+    <string name="perfil_failed">What you have watched could not be read</string>
+    <string name="perfil_week">7 days</string>
+    <string name="perfil_month">30 days</string>
+    <string name="perfil_always">Always</string>
+    <string name="perfil_empty">Nothing watched these days</string>
+    <string name="perfil_empty_line">As soon as you watch something, it will show here. Always has all the rest.</string>
+    <string name="perfil_liked">liked</string>
+    <string name="perfil_disliked">not liked</string>
+    <string name="perfil_kinds">Your hours</string>
+    <string name="perfil_genres">Genres</string>
+    <string name="perfil_decades">Decades</string>
+    <string name="perfil_decade">%1$ss</string>
+    <string name="perfil_languages">Original languages</string>
+    <string name="perfil_people">Who you watch most</string>
+    <string name="perfil_milestones">Milestones</string>
+    <string name="perfil_milestones_note">of all time</string>
+    <string name="perfil_next">Next: %1$s</string>
+    <string name="perfil_last">All reached</string>
+    <string name="perfil_like">One like “%1$s”</string>
+    <string name="perfil_like_note">not watched</string>
+    <plurals name="perfil_series">
+        <item quantity="one">series</item>
+        <item quantity="other">series</item>
+    </plurals>
+    <plurals name="perfil_person_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="perfil_streak">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
+    <plurals name="perfil_genres_seen">
+        <item quantity="one">genre</item>
+        <item quantity="other">genres</item>
+    </plurals>
+    <plurals name="perfil_languages_heard">
+        <item quantity="one">language</item>
+        <item quantity="other">languages</item>
+    </plurals>
+
     <!-- Tu resumen (ui/TuResumen.kt, resumen/) -->
-    <string name="resumen_group">Your recap</string>
     <string name="resumen_month_title">Your %1$s recap</string>
     <string name="resumen_year_title">Your %1$d recap</string>
     <string name="resumen_notice_month">Your %1$s recap is ready · Settings › Home</string>
     <string name="resumen_notice_year">Your %1$d recap is ready · Settings › Home</string>
-    <string name="resumen_time">Your time</string>
     <string name="resumen_hours">%1$d h</string>
     <string name="resumen_hours_minutes">%1$d h %2$d min</string>
     <plurals name="resumen_hours_unit">
@@ -1030,24 +1086,17 @@
         <item quantity="other">%d episodes</item>
     </plurals>
     <string name="resumen_row_value">%1$d h · %2$s · %3$s</string>
-    <string name="resumen_series_month">Your series of the month</string>
-    <string name="resumen_series_year">Your series of the year</string>
-    <string name="resumen_film_month">Your film of the month</string>
-    <string name="resumen_film_year">Your film of the year</string>
     <string name="resumen_paused">Paused</string>
-    <string name="resumen_keys">OK Pause · ← → Another card · Back Leave</string>
-    <string name="resumen_keys_paused">OK Go on · ← → Another card · Back Leave</string>
+    <string name="resumen_keys">OK Pause · ← → Step · Back Leave</string>
+    <string name="resumen_keys_paused">OK Go on · ← → Step · Back Leave</string>
     <string name="resumen_keys_end">OK Watch again · Back Leave</string>
     <string name="resumen_top_n">Your top %1$d</string>
     <string name="resumen_top_sub">What took the most hours</string>
-    <string name="resumen_film_again">You watched it %1$d times</string>
     <string name="resumen_film_loved">You loved it</string>
     <string name="resumen_film_liked">You liked it</string>
     <string name="resumen_genres">Your genres</string>
     <string name="resumen_share">%1$d %%</string>
     <string name="resumen_days">Your days</string>
-    <string name="resumen_day_is">is your TV day</string>
-    <string name="resumen_share_hours">%1$d %% of your hours</string>
     <plurals name="resumen_streak_line">
         <item quantity="one">%1$d day in a row, your longest streak</item>
         <item quantity="other">%1$d days in a row, your longest streak</item>
@@ -1058,6 +1107,19 @@
     <string name="resumen_closing_line">That was your %1$s</string>
     <string name="resumen_see_you">See you in %1$s</string>
     <string name="resumen_minutes">%1$d min</string>
+    <string name="resumen_your_month">Your month in Nocte</string>
+    <string name="resumen_your_year">Your year in Nocte</string>
+    <plurals name="resumen_hours_watching">
+        <item quantity="one">hour of watching</item>
+        <item quantity="other">hours of watching</item>
+    </plurals>
+    <string name="resumen_most">What you watched most</string>
+    <string name="resumen_series">Your series</string>
+    <string name="resumen_film">Your film</string>
+    <string name="resumen_film_times">times you watched it</string>
+    <string name="resumen_in_all">%1$s in all</string>
+    <string name="resumen_share_genre">of your hours were %1$s</string>
+    <string name="resumen_share_day">of your hours were on %1$s</string>
     <!-- Juegos (ui/Juegos.kt) and a game playing (ui/Jugar.kt) -->
     <string name="section_games">Games</string>
     <string name="section_games_note">Whether Nocte can read your games, how many there are and which emulators it has.</string>
@@ -1082,7 +1144,7 @@
     <string name="games_opening">Opening…</string>
     <string name="games_saved_when">Saved %1$s</string>
     <string name="games_not_started">Not started</string>
-    <string name="games_pause_hint">the PS button pauses</string>
+    <string name="games_pause_hint">The PS button pauses</string>
     <string name="games_today_at">today at %1$s</string>
     <string name="games_yesterday_at">yesterday at %1$s</string>
     <string name="games_weekday_at">on %1$s at %2$s</string>
@@ -1094,9 +1156,11 @@
     <string name="games_pad_battery">%1$s · %2$d %%</string>
     <string name="games_no_access_title">Nocte needs permission to see your games</string>
     <string name="games_no_access_note">Give it access to all files in Nocte\'s Android settings. Your games are in Internal storage › Juegos, a folder per console.</string>
+    <string name="games_no_access_note_asked">Let Nocte see the TV\'s files when Android asks. Your games are in Internal storage › Juegos, a folder per console.</string>
     <string name="games_open_permission">Give permission</string>
     <string name="games_empty_title">No games yet</string>
     <string name="games_empty_note">Put them in Internal storage › Juegos, in a folder per console: Game Boy Advance, NES, Super Nintendo…</string>
+    <string name="games_look_again">Look again</string>
     <string name="games_saves_eyebrow">Saves</string>
     <string name="games_saves_note">OK Go on from that moment · Back Return</string>
     <string name="games_delete">Delete</string>
@@ -1114,7 +1178,7 @@
     <string name="game_failed_game">«%1$s» could not be opened: its file may be damaged or another console\'s.</string>
     <string name="game_failed_gl">This TV cannot draw %1$s games.</string>
     <string name="game_failed_other">«%1$s» stopped.</string>
-    <string name="game_failed_back">OK Back to Games</string>
+    <string name="game_failed_back">Back to Games</string>
     <string name="game_paused_note">Paused · your game waits</string>
     <string name="game_pause_title">Pause</string>
     <string name="game_continue">Resume</string>
@@ -1131,7 +1195,7 @@
     <string name="game_restart_note">From the start; this moment stays in Saves</string>
     <string name="game_quit">Quit</string>
     <string name="game_quit_note">Where you leave it is kept</string>
-    <string name="game_pause_hint">Back or PS Keep playing</string>
+    <string name="game_pause_hint">Back PS Keep playing</string>
     <string name="game_load_head">Your saves, the latest first</string>
     <string name="game_slot_auto">Automatic</string>
     <string name="game_slot_auto_before">Earlier automatic</string>
@@ -1143,8 +1207,10 @@
     <string name="trailer_in_nocte">In Nocte</string>
     <string name="trailer_loading">Getting the trailer ready…</string>
     <string name="trailer_none">There is no trailer of «%1$s»</string>
+    <string name="trailer_going_back">Back to where you were in a moment.</string>
     <string name="trailer_failed">The trailer could not be opened</string>
     <string name="trailer_paused">Paused</string>
+    <string name="trailer_hint_paused">OK Go on · ← → 10 s · Back Return</string>
     <string name="trailer_hint">OK Pause · ← → 10 s · Back Return</string>
     <!-- Música (music/, ui/Musica.kt) -->
     <string name="place_music">Music</string>
@@ -1168,6 +1234,12 @@
     <string name="music_signed_out_line">Sign in again to see yours.</string>
     <string name="music_failed_title">YouTube Music did not answer</string>
     <string name="try_again">Try again in a moment.</string>
+    <!-- What a page with nothing in it, or one that failed, offers to do (ui/look/States.kt) -->
+    <string name="state_retry">Try again</string>
+    <string name="state_settings">Open Settings</string>
+    <string name="state_home">Go to Home</string>
+    <string name="state_movies">Explore movies</string>
+    <string name="state_libraries">Choose libraries</string>
     <string name="music_empty">Nothing here yet</string>
     <string name="music_song">Song</string>
     <string name="music_artist">Artist</string>
@@ -1193,6 +1265,7 @@
     <string name="music_no_lyrics">This song has no lyrics on YouTube Music or LRCLIB.</string>
     <string name="music_no_lyrics_title">No lyrics</string>
     <string name="music_nothing_playing">Nothing is playing</string>
+    <string name="music_failed">It can\'t be heard right now</string>
     <string name="music_previous">Previous</string>
     <string name="music_next">Next</string>
     <string name="music_pause">Pause</string>
@@ -1200,7 +1273,7 @@
     <string name="music_stop">Stop</string>
     <!-- Sonando ahora's Me gusta (music/MusicLikes.kt): the song in YouTube Music's liked songs, or out of them -->
     <string name="music_like_add">Like</string>
-    <string name="music_like_remove">Remove from Likes</string>
+    <string name="music_like_given">Liked</string>
     <string name="music_like_failed">Could not save it to YouTube Music</string>
 
     <!-- Trakt (trakt/, ui/AjustesTrakt.kt): Ajustes' section, Conectar Trakt's dialog, a card's Ya la he visto -->
@@ -1228,67 +1301,96 @@
     <!-- Panel rápido (quick/QuickPanel.kt; docs/redesign: PanelRapido) -->
     <string name="quick_pair" translatable="false">%1$s · %2$s</string>
     <string name="quick_network">Network</string>
+    <string name="quick_title">Quick panel</string>
+    <string name="quick_tv">Your TV</string>
     <string name="quick_bluetooth" translatable="false">Bluetooth</string>
     <string name="quick_picture">Picture</string>
-    <string name="quick_settings_line">All of Nocte\'s</string>
-    <string name="quick_foot">Hold Home Open from anywhere · Back Close</string>
-    <string name="quick_foot_film">Hold Home Open this panel · Back Go on with the film</string>
-    <string name="quick_foot_episode">Hold Home Open this panel · Back Go on with the episode</string>
-    <string name="quick_foot_channel">Hold Home Open this panel · Back Go on with the channel</string>
     <string name="quick_sound">Sound</string>
     <string name="quick_sound_named">Sound · %1$s</string>
     <string name="quick_sound_muted">Muted</string>
-    <string name="quick_sound_hint">← → Volume · OK Mute</string>
-    <string name="quick_sound_tv">← → The TV\'s volume</string>
-    <string name="quick_sound_tv_note">OK Mute · The TV shows the level</string>
+    <string name="quick_sound_tv">The TV\'s volume</string>
+    <string name="quick_sound_tv_note">The TV shows the level</string>
     <string name="quick_sound_fixed">The volume is fixed on this device</string>
     <string name="quick_sound_fixed_note">Change it with the TV\'s remote</string>
     <string name="quick_wifi" translatable="false">Wi-Fi</string>
-    <string name="quick_no_internet">no internet</string>
-    <string name="quick_signal_excellent">excellent</string>
-    <string name="quick_signal_good">good</string>
-    <string name="quick_signal_fair">fair</string>
-    <string name="quick_signal_weak">weak</string>
-    <string name="quick_cable">Cable · connected</string>
-    <string name="quick_cable_no_internet">Cable · no internet</string>
+    <string name="quick_no_internet">No internet</string>
+    <string name="quick_net_page_note">This TV\'s networks, and those near</string>
+    <string name="quick_net_now">Now</string>
+    <string name="quick_net_kept">Saved</string>
+    <string name="quick_net_far">Out of reach</string>
+    <string name="quick_net_forget">Forget %1$s</string>
+    <string name="quick_net_forget_ask">OK again forgets it, with its password</string>
+    <string name="quick_net_looking">Looking for networks…</string>
+    <string name="quick_net_android">Join another network</string>
+    <string name="quick_net_open">%1$s · open</string>
+    <string name="quick_signal_weak">Weak signal</string>
+    <string name="quick_signal_fair">Fair signal</string>
+    <string name="quick_signal_good">Good signal</string>
+    <string name="quick_signal_excellent">Excellent signal</string>
+    <string name="quick_cable">Cable</string>
     <string name="quick_net_other">Connected</string>
-    <string name="quick_net_other_no_internet">Connected · no internet</string>
     <string name="quick_net_none">Not connected</string>
-    <string name="quick_bt_absent">This TV has none</string>
-    <string name="quick_bt_off">Off · OK Turn on</string>
-    <string name="quick_bt_ask">OK See your devices</string>
+    <string name="quick_bt_off">Off</string>
+    <string name="quick_bt_ask">Press to see them</string>
     <string name="quick_bt_none">Nothing paired</string>
-    <plurals name="quick_bt_none_connected">
-        <item quantity="one">%d paired · not connected</item>
-        <item quantity="other">%d paired · none connected</item>
-    </plurals>
-    <string name="quick_bt_battery">%1$s · %2$d%%</string>
-    <string name="quick_bt_more">and %d more</string>
-    <string name="quick_bt_note">What is paired with the TV. OK opens each one\'s options: connect, disconnect or forget.</string>
-    <string name="quick_bt_none_note">Nothing paired yet: pair a controller, headphones or a speaker.</string>
     <string name="quick_bt_connected">Connected</string>
-    <string name="quick_bt_paired">Paired</string>
     <string name="quick_bt_row_connected">Connected</string>
-    <string name="quick_bt_row_battery">Connected · %d%%</string>
     <string name="quick_bt_row_paired">Not connected</string>
-    <string name="quick_picture_matches">Follows the video</string>
-    <!-- Ajustes › Reposo: the screensaver, Inicio en reposo, and when the TV dims and turns off (dream/Rest.kt) -->
+    <string name="quick_bt_page_note">Pair a controller or headphones here</string>
+    <string name="quick_bt_yours">Yours</string>
+    <string name="quick_bt_near">Nearby</string>
+    <string name="quick_bt_pair">OK pairs it</string>
+    <string name="quick_bt_pairing">Pairing…</string>
+    <string name="quick_bt_failed">It could not be paired. OK tries again</string>
+    <string name="quick_bt_looking">Looking for more…</string>
+    <string name="quick_bt_again">Look again</string>
+    <string name="quick_bt_looking_note">Put it in pairing mode</string>
+    <string name="quick_bt_android">Pair from Android\'s settings</string>
+    <string name="quick_battery">%d%%</string>
+    <string name="quick_speech">Clear dialogue</string>
+    <string name="quick_sonos_on">Sonos · on</string>
+    <string name="quick_sonos_off">Sonos · off</string>
+    <string name="quick_sonos_refused">No answer</string>
+    <string name="quick_rest">Rest</string>
+    <string name="quick_off">Turn off</string>
+    <string name="quick_page_hint">OK Choose · Back Quick panel</string>
+    <string name="quick_sleep_note">The TV turns itself off, whatever is on</string>
+    <string name="quick_hours_hint">OK Choose · Back Sleep timer</string>
+    <string name="quick_sleep_in">Turn off in</string>
+    <string name="quick_sleep_or">Or</string>
+    <string name="quick_sleep_at">At %s</string>
+    <string name="quick_sleep_hour">At an hour</string>
+    <string name="quick_sleep_hour_note">Choose the hour</string>
+    <string name="quick_sleep_hours">At what time?</string>
+    <string name="quick_sleep_clear">Take the timer off</string>
+    <string name="quick_sleep_set">It turns off at %s</string>
+    <string name="quick_sleep_off">Off</string>
+    <string name="quick_minutes" translatable="false">%d min</string>
+    <string name="quick_hours_minutes" translatable="false">%1$d h %2$d min</string>
+    <string name="quick_bt_none_connected">None connected</string>
+    <plurals name="quick_bt_count">
+        <item quantity="one">%d connected</item>
+        <item quantity="other">%d connected</item>
+    </plurals>
+    <plurals name="quick_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <string name="quick_sonos" translatable="false">Sonos</string>
+    <!-- Ajustes › Reposo: the screensaver, Galería, and when the TV dims and turns off (dream/Rest.kt) -->
     <string name="home_screensaver">Screensaver</string>
-    <string name="home_screensaver_row">Inicio at rest</string>
     <string name="home_screensaver_now">Show now</string>
-    <string name="home_screensaver_note">After a while without a key the screen dims: your Inicio at rest, with the time and the weather. Any key closes it.</string>
-    <!-- Settings › Rest › Scene: Inicio at rest (Covers, the default) or Eclipse (dream/Eclipse.kt) -->
+    <string name="home_screensaver_note">After a while without a key: the picture of a title for you, full screen, with the time and the weather. Any key closes it.</string>
+    <!-- Settings › Rest › Scene: the desktop at rest (the default) or Gallery (dream/DreamScene.kt) -->
     <string name="rest_scene">Scene</string>
-    <string name="rest_scene_covers">Covers</string>
-    <string name="rest_scene_eclipse">Eclipse</string>
-    <string name="rest_scene_note">What the screensaver shows. Covers: the picks of your Inicio, dimmed. Eclipse: an eclipse over hills and a lake that follows the hour, the season and the weather.</string>
+    <string name="rest_scene_covers">Gallery</string>
+    <string name="rest_scene_desk">Desktop</string>
+    <string name="rest_scene_note">Desktop: its landscape alone. Gallery: your titles, full screen.</string>
     <string name="rest_said_scene">Screensaver: %1$s</string>
-    <string name="rest_eclipse_note">After a while without a key the screen dims: an eclipse over the hills, at this hour and in this weather, with the time. Any key closes it.</string>
-    <string name="rest_effects">Weather effects</string>
-    <string name="rest_effects_note">Snow, rain, petals, leaves, fireflies and motes of light, as the weather and the season bring them. No: the same scene without them.</string>
+    <string name="rest_desk_note">After a while without a key: the desktop\'s landscape alone, with the time. Any key brings everything back.</string>
     <string name="rest_dim">Dim after</string>
     <string name="rest_off">Turn the TV off after</string>
-    <string name="rest_dim_note">How long without a key before the screen dims into Inicio at rest. Never: it does not dim.</string>
+    <string name="rest_dim_note">How long without a key before the screen dims into the screensaver. Never: it does not dim.</string>
     <string name="rest_off_note">How long without a key before the TV turns off, dimmed or not. While music plays it stays on.</string>
     <string name="rest_minutes">%1$d min</string>
     <string name="rest_hours">%1$d h</string>
@@ -1307,7 +1409,7 @@
     <string name="rest_card_first">With these times the TV turns off before it dims.</string>
     <string name="rest_card_music">While music plays the TV stays on; once it stops, your time is back.</string>
     <string name="rest_card_asks">After %1$s without a key, Android asks whether you are still there and turns the TV off if nobody answers, even during a video.</string>
-    <!-- Inicio en reposo: what the sky is like, and the date under the time -->
+    <!-- Galería: what the sky is like, and the date under the time -->
     <string name="sky_clear">Clear</string>
     <string name="sky_partly_cloudy">Partly cloudy</string>
     <string name="sky_cloudy">Cloudy</string>
@@ -1318,4 +1420,177 @@
     <string name="sky_snow">Snow</string>
     <string name="sky_storm">Thunderstorm</string>
     <string name="reposo_date">EEEE, d MMMM</string>
+    <!-- Directo: the guide's sizes, the channels' numbers and Editar canales (live/Arrangement.kt, ui/EditarCanales.kt) -->
+    <string name="live_guide_rows">%1$d channels</string>
+    <string name="live_no_number">No channel %1$s</string>
+    <string name="live_own_note">Your group</string>
+    <string name="live_edit">Edit channels</string>
+    <string name="live_edit_line">The numbers follow this order</string>
+    <string name="live_edit_all">All channels</string>
+    <string name="live_edit_new_group">New group</string>
+    <string name="live_edit_new_group_with">New group with this channel</string>
+    <string name="live_edit_move">Move</string>
+    <string name="live_edit_hide">Hide the channel</string>
+    <string name="live_edit_show">Show the channel</string>
+    <string name="live_edit_hidden">Hidden</string>
+    <string name="live_edit_number">Channel %1$d</string>
+    <string name="live_edit_rename">Rename</string>
+    <string name="live_edit_delete">Delete the group</string>
+    <string name="live_edit_delete_title">Delete “%1$s”?</string>
+    <string name="live_edit_delete_sub">Its channels stay in Live TV.</string>
+    <string name="live_edit_cancel">Cancel</string>
+    <string name="live_edit_name_title">Group name</string>
+    <string name="live_edit_name_sub">It shows in Live TV after Favourites, and in the list over the channel.</string>
+    <string name="live_edit_name_hint">For example, Dinner</string>
+    <string name="live_edit_save">Save</string>
+    <string name="live_edit_hint">↑ ↓ Go through · OK Channel options · Back Return</string>
+    <string name="live_edit_hint_move">↑ ↓ Move · OK Leave it here · Back Undo</string>
+    <string name="live_edit_hint_group">↑ ↓ Go through · OK Put in or take out of the group · Back Return</string>
+    <string name="section_live">Live TV</string>
+    <string name="settings_sub_live">The guide, your channels and your lists</string>
+    <string name="section_live_note">How many channels the guide shows, your channels\' order, groups and hidden ones, and your IPTV lists. Nocte brings no list and suggests none.</string>
+    <string name="settings_live_guide_group">The guide</string>
+    <string name="settings_live_guide">Channels in the guide</string>
+    <string name="settings_live_guide_note">How many you see at once. The guide\'s own button changes it too.</string>
+    <string name="settings_live_channels_group">Your channels</string>
+    <string name="settings_live_hidden">Hidden: %1$d</string>
+    <string name="settings_live_edit_note">Order them, hide them and make your groups. The numbers follow your order.</string>
+    <string name="dialog_cancel">Cancel</string>
+
+    <!-- Inicio's desktop (ui/Escritorio.kt) -->
+    <string name="desk_resume">Pick up where you left off</string>
+    <string name="desk_below">For you</string>
+    <string name="desk_until">until %1$s</string>
+    <string name="desk_game">Game</string>
+    <string name="desk_saved_today">Saved today</string>
+    <string name="desk_saved_yesterday">Saved yesterday</string>
+    <string name="desk_saved_weekday">Saved on %1$s</string>
+    <string name="home_desktop">Desktop</string>
+    <string name="home_dock_apps_note">Your apps in Home\'s dock, and All apps at its end. Off, Search still finds them.</string>
+    <string name="home_dock_apps">How many apps</string>
+    <string name="home_dock_apps_many_note">Those in Home\'s dock. If it would grow too wide, it shrinks by itself.</string>
+    <string name="home_plates_note">The last one, among what you left half way, on Home\'s desktop.</string>
+
+    <!-- The widgets (ui/WidgetFaces.kt) -->
+    <string name="widget_weather">Weather</string>
+    <string name="widget_coming">Coming soon</string>
+    <string name="widget_coming_none">Nothing with a date yet</string>
+    <string name="widget_coming_none_line">Nocte looks every day</string>
+    <string name="premiere_cinema">In cinemas</string>
+    <string name="mini_coming_note">With their dates, the next three months</string>
+    <string name="mini_coming_mine">For you</string>
+    <string name="mini_coming_services">On your services</string>
+    <string name="mini_coming_none_line">Each day Nocte looks for what comes of your series, to your services and to the cinemas</string>
+    <string name="mini_coming_film">OK to see its trailer and save it</string>
+    <string name="widget_tonight">Tonight</string>
+    <string name="widget_game">Continue playing</string>
+    <string name="widget_new">New episode</string>
+    <string name="widget_added">Added today</string>
+    <string name="widget_sunrise">sunrise at %1$s</string>
+    <string name="widget_sunset">sunset at %1$s</string>
+    <string name="sky_today">Today</string>
+    <string name="sky_range">%1$s to %2$s</string>
+    <string name="widget_ask_title">Tell me what you fancy</string>
+    <string name="widget_ask_line">Press OK and speak</string>
+    <string name="widget_list_none">Your list is empty</string>
+    <string name="widget_list_none_line">Hold OK on a title</string>
+    <string name="widget_music_none_line">Choose something in Music</string>
+    <string name="widget_tonight_none">A quiet night</string>
+    <string name="widget_tonight_none_line">Today\'s news shows here</string>
+    <string name="widget_game_none">No game in progress</string>
+    <string name="widget_game_none_line">Choose a game in Games</string>
+    <string name="widget_live_none">No channels yet</string>
+    <string name="widget_live_none_line">Open it to prepare them</string>
+    <string name="widget_weather_none">No forecast yet</string>
+    <string name="widget_weather_none_line">Choose your city in Settings</string>
+    <string name="widget">Widget</string>
+    <string name="widget_added_title">Recently added</string>
+    <string name="widget_added_none">Nothing new yet</string>
+    <string name="widget_added_none_line">The latest shows here</string>
+    <string name="widget_change">Change</string>
+    <string name="widget_size">Size</string>
+    <string name="widget_size_cells">%1$d × %2$d</string>
+    <string name="widget_add">Add widget</string>
+    <string name="widget_remove">Remove from the desktop</string>
+    <string name="desk_move_hint">Arrows Move · OK Drop · Back Undo</string>
+    <string name="desk_stretch_hint">Arrows Resize · OK Drop · Back Undo</string>
+    <string name="home_widgets_note">Hold OK on a widget to change it, move it or take it off.</string>
+    <string name="home_widgets_back">Bring back</string>
+    <string name="home_widgets_back_note">The last widget you took off, where it was if its place is free.</string>
+    <string name="home_widgets_reset">The first widgets again</string>
+    <string name="home_widgets_reset_note">The desktop as it came, each widget in its place.</string>
+    <string name="home_widgets_reset_done">The desktop is as it came</string>
+    <string name="home_widgets">Widgets</string>
+    <string name="home_widgets_switch_note">Next to the clock on Home\'s desktop. Off, they come back as you left them.</string>
+
+    <!-- The widgets' mini apps (ui/MiniApp.kt, ui/MiniContents.kt, ui/MiniTiempo.kt) -->
+    <string name="mini_all">All</string>
+    <string name="mini_on_tv">On TV</string>
+    <string name="mini_tomorrow">Tomorrow</string>
+    <string name="mini_tonight_none_line">Your series\' episodes, what you mark in the guide and what comes to your Jellyfin show here</string>
+    <string name="mini_marked">Reminders</string>
+    <string name="mini_marked_note">OK finds it in the guide</string>
+    <string name="mini_remind">OK tells you when it starts</string>
+    <string name="mini_unremind">OK takes the reminder off</string>
+    <string name="mini_channels_mine">Your channels</string>
+    <string name="mini_channels_last">Latest</string>
+    <plurals name="mini_channels">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <string name="mini_then">then %1$s</string>
+    <string name="mini_open_live">Open Live</string>
+    <string name="mini_short">Short</string>
+    <plurals name="mini_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <string name="mini_pick">Pick for me</string>
+    <string name="mini_whole_list">Whole list</string>
+    <string name="mini_list_none_line">Hold OK on any title to keep it here</string>
+    <string name="mini_added_note">The latest to come to your Jellyfin</string>
+    <string name="mini_added_none_line">The next thing to come to your Jellyfin shows here</string>
+    <string name="mini_added_yesterday">Added yesterday</string>
+    <string name="mini_added_on">Added %1$s</string>
+    <string name="mini_the_day">on %1$s</string>
+    <string name="mini_games_note">Your latest games</string>
+    <string name="mini_games_ok">OK goes on where you left it</string>
+    <string name="mini_all_games">All games</string>
+    <string name="mini_games_none_line">What you start in Games waits for you here</string>
+    <string name="mini_music_ok">OK plays it</string>
+    <string name="mini_music_whole">Lyrics and queue</string>
+    <string name="mini_open_music">Open Music</string>
+    <string name="mini_music_none_line">What you listen to in Music waits for you here</string>
+    <string name="mini_ask_note">Say it or pick an idea</string>
+    <string name="mini_voice">Say it</string>
+    <string name="mini_voice_plot">A story, an actor, how you feel or how long you have. It is looked for in your Jellyfin and your services.</string>
+    <string name="mini_write">Type it</string>
+    <string name="mini_idea">An idea</string>
+    <string name="mini_idea_plot">OK looks for it in your Jellyfin and your services.</string>
+    <string name="idea_laugh">A comedy to laugh with</string>
+    <string name="idea_hook">A thriller that grips</string>
+    <string name="idea_family">Something for the family</string>
+    <string name="idea_fear">A truly scary one</string>
+    <string name="idea_space">Science fiction with twists</string>
+    <string name="idea_love">A lovely love story</string>
+    <string name="idea_real">A real-life crime</string>
+    <string name="idea_learn">A curious documentary</string>
+    <string name="idea_action">Action, no thinking needed</string>
+    <string name="idea_anime">An anime to start</string>
+    <string name="idea_cry">A moving drama</string>
+    <string name="idea_past">A period film</string>
+    <string name="mini_sky_now">Now</string>
+    <string name="mini_sky_feels">feels like %1$s</string>
+    <string name="mini_sky_rain">Rain</string>
+    <string name="mini_sky_wind">Wind</string>
+    <string name="mini_sky_kmh">km/h</string>
+    <string name="mini_sky_humidity">Humidity</string>
+    <string name="mini_sky_uv">Sun (UV)</string>
+    <string name="mini_sky_hours">%1$s, hour by hour</string>
+    <string name="mini_sky_keys">Arrows Hour by hour</string>
+    <string name="mini_sky_city">Choose city</string>
+    <string name="mini_sky_no_city">Choose your city and its sky shows here, hour by hour</string>
+    <string name="mini_sky_wait">It comes as soon as there is a network</string>
+    <string name="mini_sky_sun">Sunrise at %1$s · Sunset at %2$s</string>
+    <string name="mini_sky_credit">Forecast by Open-Meteo</string>
 </resources>

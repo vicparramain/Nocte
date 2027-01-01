@@ -16,6 +16,7 @@ import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
+import com.nocte.tv.Older
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -26,7 +27,7 @@ object DeviceReport {
         "audio/true-hd", "audio/ac4")
 
     fun json(activity: Activity): JSONObject {
-        val display = activity.display
+        val display = Older.display(activity)
         val manager = activity.getSystemService(DisplayManager::class.java)
         val out = JSONObject()
             .put("model", Build.MODEL).put("device", Build.DEVICE).put("android", Build.VERSION.RELEASE)
@@ -42,12 +43,14 @@ object DeviceReport {
             @Suppress("DEPRECATION")
             out.put("is_hdr", display.isHdr)
         }
-        out.put("match_content_frame_rate", when (manager.matchContentFrameRateUserPreference) {
-            DisplayManager.MATCH_CONTENT_FRAMERATE_NEVER -> "never"
-            DisplayManager.MATCH_CONTENT_FRAMERATE_SEAMLESSS_ONLY -> "seamless only"
-            DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS -> "always"
-            else -> "unknown"
-        })
+        if (Build.VERSION.SDK_INT >= 31) {
+            out.put("match_content_frame_rate", when (manager.matchContentFrameRateUserPreference) {
+                DisplayManager.MATCH_CONTENT_FRAMERATE_NEVER -> "never"
+                DisplayManager.MATCH_CONTENT_FRAMERATE_SEAMLESSS_ONLY -> "seamless only"
+                DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS -> "always"
+                else -> "unknown"
+            })
+        }
         if (Build.VERSION.SDK_INT >= 34) {
             runCatching { out.put("hdr_conversion", manager.hdrConversionMode.conversionMode) }
         }
@@ -72,7 +75,7 @@ object DeviceReport {
 
     /** Whether the display takes Dolby Vision (the household's Frame does not: HDR10, HLG, HDR10+). */
     fun dolbyVision(activity: Activity): Boolean {
-        val display = activity.display ?: return false
+        val display = Older.display(activity) ?: return false
         val types = if (Build.VERSION.SDK_INT >= 34) display.mode.supportedHdrTypes.toList()
         else @Suppress("DEPRECATION") display.hdrCapabilities?.supportedHdrTypes?.toList().orEmpty()
         return Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION in types
@@ -123,9 +126,11 @@ object AudioReport {
                 }
             })
         }
-        out.put("surround_enabled", JSONObject().apply {
-            for ((name, encoding) in ENCODINGS) runCatching { put(name, manager.isSurroundFormatEnabled(encoding)) }
-        })
+        if (Build.VERSION.SDK_INT >= 31) {
+            out.put("surround_enabled", JSONObject().apply {
+                for ((name, encoding) in ENCODINGS) runCatching { put(name, manager.isSurroundFormatEnabled(encoding)) }
+            })
+        }
         return out
     }
 

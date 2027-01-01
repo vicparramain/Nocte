@@ -1,63 +1,46 @@
 package com.nocte.tv.ui
 
-import com.nocte.tv.music.Separators
-import com.nocte.tv.ui.look.IconAction
-import com.nocte.tv.ui.look.Monogram
-import com.nocte.tv.live.LiveCatalog
 import android.graphics.Bitmap
-import android.graphics.Paint
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
+import android.graphics.Rect
+import android.graphics.RectF
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.ContentScale
@@ -66,18 +49,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.scale
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
+import coil3.request.allowHardware
 import coil3.request.crossfade
+import coil3.request.transformations
 import coil3.size.Scale
 import coil3.toBitmap
-import com.nocte.tv.R
 import com.nocte.tv.NocteApp
+import com.nocte.tv.R
+import com.nocte.tv.live.LiveCatalog
+import com.nocte.tv.live.LogoGround
+import com.nocte.tv.live.LogoMeasure
 import com.nocte.tv.music.AccountName
 import com.nocte.tv.music.AccountWords
 import com.nocte.tv.music.Artist
@@ -90,100 +78,71 @@ import com.nocte.tv.music.MusicSaved
 import com.nocte.tv.music.Podcast
 import com.nocte.tv.music.PodcastEpisode
 import com.nocte.tv.music.PodcastStore
+import com.nocte.tv.music.Separators
 import com.nocte.tv.music.Shelf
 import com.nocte.tv.music.Song
 import com.nocte.tv.music.Station
-import com.nocte.tv.ui.look.ActionPill
-import com.nocte.tv.ui.look.CARD_RADIUS
+import com.nocte.tv.ui.look.BrisaGround
+import com.nocte.tv.ui.look.COVER_SMALL
+import com.nocte.tv.ui.look.COVER_SMALL_RADIUS
 import com.nocte.tv.ui.look.CardBar
 import com.nocte.tv.ui.look.CardShape
+import com.nocte.tv.ui.look.CoverFrame
+import com.nocte.tv.ui.look.CoverSpill
+import com.nocte.tv.ui.look.FadingPicture
+import com.nocte.tv.ui.look.FailedState
 import com.nocte.tv.ui.look.Frost
-import com.nocte.tv.ui.look.GLASS_RADIUS
 import com.nocte.tv.ui.look.Gaps
-import com.nocte.tv.ui.look.GlassPill
-import com.nocte.tv.ui.look.Grow
-import com.nocte.tv.ui.look.Icon
+import com.nocte.tv.ui.look.GroupButton
 import com.nocte.tv.ui.look.Icons
 import com.nocte.tv.ui.look.Ink
+import com.nocte.tv.ui.look.Laid
+import com.nocte.tv.ui.look.LaidPicture
 import com.nocte.tv.ui.look.LocalFrost
-import com.nocte.tv.ui.look.LocalLook
-import com.nocte.tv.ui.look.MadeCover
-import com.nocte.tv.ui.look.MadeCoverArt
-import com.nocte.tv.ui.look.PANEL_RADIUS
-import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.Monogram
+import com.nocte.tv.ui.look.MusicGrid
+import com.nocte.tv.ui.look.MusicRow
+import com.nocte.tv.ui.look.NightCover
+import com.nocte.tv.ui.look.NightTone
+import com.nocte.tv.ui.look.NothingState
 import com.nocte.tv.ui.look.PageEyebrow
 import com.nocte.tv.ui.look.PageGrid
-import com.nocte.tv.ui.look.PageHead
-import com.nocte.tv.ui.look.PlayingBars
+import com.nocte.tv.ui.look.ROW_TALL_H
+import com.nocte.tv.ui.look.RowFigures
 import com.nocte.tv.ui.look.RowHeading
 import com.nocte.tv.ui.look.Shelf as PageShelf
 import com.nocte.tv.ui.look.ShelfCard
 import com.nocte.tv.ui.look.SoftLight
+import com.nocte.tv.ui.look.SoundingBadge
+import com.nocte.tv.ui.look.SoundingBars
 import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.StateAction
 import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.bumps
-import com.nocte.tv.ui.look.chosenFrame
-import com.nocte.tv.ui.look.cinemaFocus
-import com.nocte.tv.ui.look.cinemaSurface
-import com.nocte.tv.ui.look.focusRise
+import com.nocte.tv.ui.look.WordLine
 import com.nocte.tv.ui.look.fadingEdges
-import com.nocte.tv.ui.look.glass
 import com.nocte.tv.ui.look.nudge
+import com.nocte.tv.ui.look.reachPast
+import com.nocte.tv.ui.look.rememberListPivot
 import com.nocte.tv.ui.look.rememberRowPivot
 import com.nocte.tv.ui.look.shelfHeight
+import com.nocte.tv.ui.look.wholeLine
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 
-// Música's places, in board pixels: the scaffold's (PageGrid), its rows the kit's shelves (Shelf, ShelfCard)
-/** A square cover on a row (the card set's, CardShape.MUSIC), and the gap between them. */
-internal const val MUSIC_CARD = 240
+// Música's places, in board pixels: the scaffold's (PageGrid) and those of a page with a cover (the kit's MusicGrid), its
+// rows the kit's shelves (Shelf, ShelfCard)
+/** The gap between two cards of a row (CardShape.MUSIC). */
 internal const val MUSIC_GAP = Gaps.CARDS
-/** From a heading of Inicio's height (38) to its covers: Mi lista's music rows'. */
-internal const val MUSIC_TITLE_TO_CARDS = 62
 /** A row from its heading to the next one's: a shelf of covers with their words ([shelfHeight]) and the shelves' gap. */
 internal val MUSIC_ROW_H = shelfHeight(CardShape.MUSIC) + PageGrid.SHELF_GAP
 
 /** How much of a cover's light the canvas shows over the page's ground ([Ambient]). */
 private const val AMBIENT_ALPHA = .6f
 
-/**
- * A list's line (a song's, a station's, an episode's): its height, its padding, its small cover and its column (a song's
- * number's narrower), and the gap between its parts.
- */
-internal const val LIST_LINE_H = 80
-internal const val LIST_LINE_PAD = Space.S20
-internal const val LIST_COVER = 56
-internal const val LIST_COVER_ROOM = LIST_COVER + Space.S16
-internal const val LIST_NUMBER_ROOM = Space.S48
-internal const val LIST_LINE_GAP = Gaps.PIECES
-/** A line's cover is asked at this size, and what plays marked by bars this tall. */
+/** A page's cover (an album's, what plays) is asked at this size, and a list's row's. */
+internal const val PAGE_COVER_ASK = 544
 internal const val LIST_COVER_ASK = 120
-internal const val LIST_BARS = Space.S24
-/**
- * A list's line's words (a song's, a station's, an episode's), the kit's roles: its name a card's, its line a note, and
- * its figures (a track's number, a length) a note's in figures of one width.
- */
-internal val LINE_NAME = Type.cardName
-internal val LINE_WORDS = Type.note
-internal val LINE_FIGURES = Type.note.copy(fontFeatureSettings = "tnum")
-/** A page's large picture's corners (an album's cover, what plays): a large piece's, as a panel's. */
-internal const val MUSIC_COVER_RADIUS = PANEL_RADIUS
-
-/**
- * A list's line's face (a song's, a station's, an episode's), the kit's row: focused ([p]), it grows a row's few pixels
- * in the lit frame, softer as a list's rows stand close; the one that plays ([current]) in the kit's chosen frame at rest,
- * as a list's chosen row. Read as it draws.
- */
-internal fun Modifier.musicLine(p: State<Float>, current: Boolean): Modifier = this
-    .graphicsLayer { focusRise(p.value, Grow.ROW) }
-    .drawBehind {
-        val r = GLASS_RADIUS.dp.toPx()
-        val q = p.value
-        if (current) chosenFrame(r, 1f - q)
-        cinemaSurface(r, q)
-    }
 
 /**
  * Música's own icons, the kit's set (Icons.kt): Phosphor's fill weight, each the glyph closest in meaning (MIT licence:
@@ -221,53 +180,34 @@ internal object MusicIcons {
 }
 
 /**
- * A cover at the size a card draws it (YouTube Music serves any size asked), fading in over its place (the page's surface)
- * as it comes, at once where Coil's memory has it. A radio station's logo is drawn whole ([fit]) on the surface. A podcast's
- * artwork comes through the outside client ([outside]; Guard.OutsideReads). One with no picture, or whose picture does
- * not come, is the kit's own cover with its [fallback] sign ([MadeMusicCover], its tone by [seed], the item's key), or
- * what its caller draws in its place ([missing]: a station's monogram, [StationCover]).
+ * A cover at the size a card draws it (YouTube Music serves any size asked), fading in over its place (its card's surface,
+ * [CoverFrame]'s) as it comes, at once where Coil's memory has it. A radio station's logo stands on its [plate]
+ * ([stationLaid]). A podcast's artwork comes through the outside client ([outside]; Guard.OutsideReads). One with no picture, or
+ * whose picture does not come, is the cover Nocte draws ([NightCover], its tone by [seed], the item's key) with its
+ * [fallback] sign, or what its caller draws in its place ([missing]: a station's monogram, [StationCover]).
  */
 @Composable
-internal fun MusicCover(url: String?, side: Int, modifier: Modifier, fit: Boolean = false, fallback: ImageVector = MusicIcons.note,
+internal fun MusicCover(url: String?, side: Int, modifier: Modifier, plate: Boolean = false, fallback: ImageVector = MusicIcons.note,
                         outside: Boolean = false, seed: String? = null, missing: (@Composable (Modifier) -> Unit)? = null) {
     val context = LocalPlatformContext.current
-    val look = LocalLook.current
     val sized = remember(url, side) { MusicParse.sized(url, side) }
     var failed by remember(sized) { mutableStateOf(false) }
     if (sized == null || failed) {
-        if (missing != null) missing(modifier) else MadeMusicCover(seed ?: url.orEmpty(), fallback, side / 4, modifier)
+        if (missing != null) missing(modifier) else NightCover(seed ?: url.orEmpty(), modifier, fallback)
         return
     }
-    val request = remember(sized, outside) { coverRequest(context, sized, side, outside) }
+    val request = remember(sized, outside, plate) { coverRequest(context, sized, side, outside, plate) }
     // A logo, or a podcast's artwork (a feed's own host), that does not come gives way to its sign
-    FadingPicture(request, if (fit) ContentScale.Fit else ContentScale.Crop, modifier.background(look.surface),
-        onError = { if (fit || outside) failed = true })
-}
-
-/**
- * A picture fading in where its place already stands ([modifier], its placeholder drawn before the fade's layer), one
- * fade ([Motion.fade]): its requests leave out Coil's own crossfade, which ran with it and drew the picture's first half
- * twice as slowly. One Coil's memory already holds shows at once (Inicio's ShelfPicture).
- */
-@Composable
-private fun FadingPicture(request: ImageRequest, scale: ContentScale, modifier: Modifier, onError: () -> Unit) {
-    val shown = remember(request) { mutableFloatStateOf(0f) }
-    var fading by remember(request) { mutableStateOf(false) }
-    AsyncImage(model = request, contentDescription = null, contentScale = scale,
-        modifier = modifier.graphicsLayer { alpha = shown.floatValue },
-        onSuccess = { state -> if (state.result.dataSource == DataSource.MEMORY_CACHE) shown.floatValue = 1f else fading = true },
-        onError = { onError() })
-    if (fading) LaunchedEffect(request) {
-        animate(shown.floatValue, 1f, animationSpec = Motion.fade()) { value, _ -> shown.floatValue = value }
-    }
+    FadingPicture(request, modifier, onError = { if (plate || outside) failed = true })
 }
 
 /**
  * A cover's request at [side] (Coil's memory finds it again by its address and size: the preload's, the card's); a
  * podcast's ([outside]) through the outside client, as everything about the pódcasts goes. Its card fades it in itself.
  */
-internal fun coverRequest(context: PlatformContext, url: String, side: Int, outside: Boolean): ImageRequest =
+internal fun coverRequest(context: PlatformContext, url: String, side: Int, outside: Boolean, plate: Boolean = false): ImageRequest =
     ImageRequest.Builder(context).data(url).size(side, side).scale(Scale.FILL).crossfade(false)
+        .apply { if (plate) allowHardware(false).transformations(LaidPicture(side, side, "station", ::stationLaid)) }
         .apply { if (outside) fetcherFactory(NocteApp.of(context).outsideImages, coil3.Uri::class) }
         .build()
 
@@ -288,51 +228,60 @@ internal val MusicItem.outside: Boolean get() = when (this) {
     else -> false
 }
 
-/** An episode's picture as a row's card asks it (427 wide, at the lift and the zoom), and as Buscar's (533). */
+/** An episode's picture as a row's card asks it (427 wide, at the lift and the zoom). */
 internal const val EPISODE_PICTURE = 464
-internal const val EPISODE_SEARCH_PICTURE = 576
 
 /**
  * A YouTube episode's picture, its video's whole (16:9), cropped to [modifier]'s box at [width] (the request the card, the
- * page and the preload share), fading in as a cover does; one that does not come is the kit's own cover with the pódcasts'
- * sign ([MadeMusicCover], its tone by [seed]).
+ * page and the preload share), fading in as a cover does; one that does not come is the cover Nocte draws with the pódcasts'
+ * sign ([NightCover], its tone by [seed]).
  */
 @Composable
 internal fun EpisodePicture(url: String?, width: Int, modifier: Modifier, seed: String? = null) {
     val context = LocalPlatformContext.current
-    val look = LocalLook.current
     var failed by remember(url) { mutableStateOf(false) }
     if (url == null || failed) {
-        MadeMusicCover(seed ?: url.orEmpty(), Icons.mic, width / 8, modifier)
+        NightCover(seed ?: url.orEmpty(), modifier, Icons.mic)
         return
     }
     val request = remember(url, width) { wideRequest(context, url, width) }
-    FadingPicture(request, ContentScale.Crop, modifier.background(look.surface), onError = { failed = true })
+    FadingPicture(request, modifier, onError = { failed = true })
 }
 
 /**
- * A picture Música has not got (a station without a logo, a pódcast's artwork that did not come), drawn as every picture
- * Nocte invents (look.md): the kit's own cover in one of the night's tones ([MadeCoverArt], picked by [seed], so an item
- * keeps its tone wherever it shows), its name left to the card, and its [sign] over it, white and nothing glowing.
- */
-@Composable
-private fun MadeMusicCover(seed: String, sign: ImageVector, signSize: Int, modifier: Modifier) {
-    Box(modifier, contentAlignment = Alignment.Center) {
-        MadeCoverArt(remember(seed) { MadeCover(null, null, seed) }, Modifier.matchParentSize())
-        Icon(sign, Ink.high, size = signSize.dp)
-    }
-}
-
-/**
- * A radio station's logo, whole on the page's surface ([MusicCover]); one with none, or whose logo does not come, its
+ * A radio station's logo on its plate, whole ([stationLaid]); one with none, or whose logo does not come, its
  * monogram as a TV channel without a logo has it (the kit's [Monogram]: its own few letters, LiveCatalog's, on the
  * night's ground, the kit's rounded square of [corner]), one language for both (the household, 28 December 2026).
  */
 @Composable
 internal fun StationCover(station: Station, side: Int, modifier: Modifier, corner: Dp) {
-    MusicCover(station.cover, side, modifier, fit = true, seed = station.key, missing = { place ->
+    MusicCover(station.cover, side, modifier, plate = true, seed = station.key, missing = { place ->
         Monogram(station.title, place, round = false, corner = corner, letters = remember(station.title) { LiveCatalog.letters(station.title) })
     })
+}
+
+/**
+ * A station's logo on its plate, as a TV channel's (board 19; docs/live-tv.md, 7): measured as the daily pass measures those
+ * ([LogoMeasure]) and placed by the same rule ([FaceFit]), on the night's slate for a white or a bright one, on paper for one
+ * the night would swallow, on its own colour for one that comes as a picture. The same in Noche and Día, where a white logo
+ * was lost on a white cover. Null for a picture with nothing drawn in it.
+ */
+private fun stationLaid(logo: Bitmap, wide: Int, high: Int): Laid? {
+    val small = minOf(1f, LogoMeasure.SIZE.toFloat() / maxOf(logo.width, logo.height))
+    val w = (logo.width * small).roundToInt().coerceAtLeast(1)
+    val h = (logo.height * small).roundToInt().coerceAtLeast(1)
+    val seen = if (small < 1f) logo.scale(w, h) else logo
+    val pixels = IntArray(w * h)
+    seen.getPixels(pixels, 0, w, 0, 0, w, h)
+    val plate = LogoMeasure.plate(pixels, w, h) ?: return null
+    val (x, y, inkW, inkH) = LogoFit.crop(plate, logo.width, logo.height)
+    val at = FaceFit.place(plate, wide.toFloat(), high.toFloat())
+    val (light, dark) = when (plate.ground) {
+        LogoGround.NIGHT -> NightTone.PIZARRA.light to NightTone.PIZARRA.dark
+        LogoGround.PAPER -> Color(LogoMeasure.PAPER) to Color(LogoMeasure.PAPER)
+        LogoGround.FILL -> Color(plate.fill) to Color(plate.fill)
+    }
+    return Laid(light, dark, Rect(x, y, x + inkW, y + inkH), RectF(at.x, at.y, at.x + at.width, at.y + at.height))
 }
 
 /** A 16:9 picture's request at [width] (Coil's memory finds it again by its address and size), faded in by its card. */
@@ -370,6 +319,25 @@ internal fun MusicItem.line(): String = Separators.kit(AccountWords.line(when (t
     is PodcastEpisode -> podcast.title
 }, AccountName.current))
 
+/** What a cover in a page's head is asked for at ([com.nocte.tv.ui.look.StandingCard]'s side). */
+internal const val COVER_IN_HEAD = 363
+
+/** A cover in a page's head: whole and in its own shape, over its own light (Mi lista's and Seguir escuchando's). */
+@Composable
+internal fun CoverInWindow(cover: String?, seed: String, fallback: ImageVector = MusicIcons.note) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Ambient(cover, Modifier.fillMaxSize())
+        CoverPiece(cover, seed, fallback)
+    }
+}
+
+/** A cover as a head's card ([com.nocte.tv.ui.look.ArtPiece]), whole. */
+@Composable
+internal fun CoverPiece(cover: String?, seed: String, fallback: ImageVector = MusicIcons.note) =
+    com.nocte.tv.ui.look.ArtPiece(cover ?: seed, 1f) {
+        MusicCover(cover, COVER_IN_HEAD, Modifier.fillMaxSize(), fallback = fallback, seed = seed)
+    }
+
 /**
  * The light behind Música: the focused cover, asked small, blurred and drawn large ([SoftLight]), each fading over the
  * last; a podcast's ([outside]) through the outside client.
@@ -385,82 +353,45 @@ internal fun Ambient(cover: String?, modifier: Modifier, outside: Boolean = fals
 }
 
 /**
- * Música's canvas (Inicio's page with a cover's light for its artwork): [cover]'s light full screen over the page's ground
- * (as [Ambient] draws it, baked over the ground once a cover), and the glass's frost made from that same light
- * ([LocalFrost]), so the top bar's capsules and a page's panels frost what lies under them. The light and the frost come
- * in one fade, frame for frame: apart, the light came as it loaded and the glass a moment later, as if drawn again (the
- * household, 13 December 2026). With no cover, the bare ground and no frost: the glass is its tint alone. Not [frosted],
- * the light alone: a picture over it gives the glass its frost (an artist's banner, HeroBackdrop's).
+ * The ground of a page about one cover (an album's, a pódcast's, what plays), Brisa's, with the cover's own light on it where
+ * the cover stands (board 25: [CoverSpill]), its colour [rememberCoverTone]'s.
  */
 @Composable
-internal fun MusicLight(cover: String?, outside: Boolean = false, frosted: Boolean = true) {
+internal fun MusicGround(cover: String?, outside: Boolean = false, seed: String? = null) {
+    BrisaGround()
+    CoverSpill(rememberCoverTone(cover, outside, seed))
+}
+
+/**
+ * [cover]'s own colour, for the light round it, coming as it is read; the last one's stays until the next one's is there,
+ * and under Sigue a la imagen the accent takes it ([Frost.show]). One with no picture lends the tone of the cover Nocte
+ * draws in its place, by its [seed]. A podcast's cover comes through the outside client ([outside]).
+ */
+@Composable
+internal fun rememberCoverTone(cover: String?, outside: Boolean = false, seed: String? = null): Color? {
     val context = LocalPlatformContext.current
-    val look = LocalLook.current
     val frost = LocalFrost.current
-    var under by remember { mutableStateOf<ImageBitmap?>(null) }
-    var over by remember { mutableStateOf<ImageBitmap?>(null) }
-    val fade = remember { Animatable(1f) }
-    LaunchedEffect(frost, cover, outside, look.ground, frosted) {
-        // With no light, none comes, and the glass leaves the frost the page opened on (Inicio's) for its tint
-        val making = async { cover?.let { lightFrost(context, it, outside, look.ground) } }
-        // A fade the last change left halfway ends while the next light is made, never cut, the glass's with it
-        if (fade.value < 1f) fade.animateTo(1f, tween(((1f - fade.value) * LIGHT_FADE_MS).toInt()))
-        under = null
-        frost?.settle()
-        val made = making.await()
-        fade.snapTo(0f)
-        if (frosted) frost?.follow(made?.frost, made?.light) { fade.value }
-        under = over
-        over = made?.light
-        fade.animateTo(1f, tween(LIGHT_FADE_MS))
-        under = null
-        frost?.settle()
+    var tone by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(frost, cover, outside, seed) {
+        val read = cover?.let { coverTone(context, it, outside) } ?: seed?.let { NightTone.of(it).light }
+        tone = read
+        frost?.show(read, null)
     }
-    DisposableEffect(frost) { onDispose { frost?.settle() } }
-    Box(Modifier.fillMaxSize()) {
-        // The last light stays whole under the next as it comes; with none next, it fades away itself
-        under?.let { light ->
-            Image(light, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
-                .graphicsLayer {
-                    alpha = if (over == null) 1f - fade.value else 1f
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                })
-        }
-        over?.let { light ->
-            Image(light, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()
-                .graphicsLayer {
-                    alpha = fade.value
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                })
-        }
-    }
+    return tone
 }
 
-/** How long a cover's light takes to come over the last, the glass's frost with it: Inicio's canvas's. */
-private const val LIGHT_FADE_MS = 300
-
-/** A cover's light as the canvas draws it ([light], for the sheets that lie over it: ArtUnder), and its colour ([frost]). */
-private class MadeLight(val frost: Color?, val light: ImageBitmap)
-
-/** [url]'s soft light over [ground] as [Ambient] draws it, and its colour (Frost.toneOf); null where it does not come. */
-private suspend fun lightFrost(context: PlatformContext, url: String, outside: Boolean, ground: Color): MadeLight? {
+/** [url]'s own colour ([Frost.toneOf]), from its picture asked small; null where it does not come. */
+private suspend fun coverTone(context: PlatformContext, url: String, outside: Boolean): Color? {
     val result = SingletonImageLoader.get(context).execute(softLight(context, url, outside)) as? SuccessResult ?: return null
-    val light = result.image.toBitmap()
-    if (light.config == Bitmap.Config.HARDWARE) return null
-    return withContext(Dispatchers.Default) {
-        val mixed = Bitmap.createBitmap(light.width, light.height, Bitmap.Config.ARGB_8888)
-        val canvas = android.graphics.Canvas(mixed)
-        canvas.drawColor(ground.toArgb())
-        canvas.drawBitmap(light, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { alpha = (AMBIENT_ALPHA * 255).roundToInt() })
-        MadeLight(Frost.toneOf(mixed), mixed.asImageBitmap())
-    }
+    val picture = result.image.toBitmap()
+    return withContext(Dispatchers.Default) { Frost.toneOf(picture) }
 }
 
-/** A card's shape: an artist round, an episode's picture wide, else a square cover; Buscar's ([search]) larger. */
-private fun musicShape(item: MusicItem, search: Boolean): CardShape = when (item) {
-    is Artist -> if (search) CardShape.MUSIC_SEARCH_ARTIST else CardShape.MUSIC_ARTIST
-    is PodcastEpisode -> if (search) CardShape.MUSIC_SEARCH_EPISODE else CardShape.MUSIC_EPISODE
-    else -> if (search) CardShape.MUSIC_SEARCH else CardShape.MUSIC
+/** A card's shape: an artist round, an episode's picture wide, else a square cover (board 20). */
+private fun musicShape(item: MusicItem): CardShape = when (item) {
+    is Artist -> CardShape.MUSIC_ARTIST
+    is PodcastEpisode -> CardShape.MUSIC_EPISODE
+    else -> CardShape.MUSIC
 }
 
 /** Whether [item] is what plays: the song, the station, the podcast or its episode. */
@@ -471,43 +402,39 @@ private fun playsNow(item: MusicItem): Boolean =
 /**
  * A card of a row (an album, a playlist, a mix, an artist round, a song, a radio station's logo whole, a pódcast's episode
  * wide with how far it was heard): the kit's card with its words under it ([ShelfCard]: its cover with the focus's lift and
- * light, its name and its line); the light's bars on what plays. Buscar's ([search]) larger. OK held ([onLongClick]) opens
- * its menu, where it has one.
+ * light, its name and its line); the bars of what plays on its own cover ([SoundingBadge]). Buscar's ([search]) larger. OK
+ * held ([onLongClick]) opens its menu, where it has one.
  */
 @Composable
 internal fun MusicCard(item: MusicItem, focus: Modifier, modifier: Modifier, onFocused: () -> Unit, onClick: () -> Unit,
-                       onLongClick: (() -> Unit)? = null, search: Boolean = false) {
-    val shape = musicShape(item, search)
-    ShelfCard(shape, item.title, item.shownLine(), onClick = onClick, modifier = modifier, card = focus, onLongClick = onLongClick,
+                       onLongClick: (() -> Unit)? = null) {
+    val shape = musicShape(item)
+    ShelfCard(shape, item.title, item.shownLine()?.let { wholeLine(it, shape.w) }, onClick = onClick, modifier = modifier, card = focus, onLongClick = onLongClick,
         onFocused = { if (it) onFocused() }) {
-        MusicCardArt(item, shape, search)
+        MusicCardArt(item, shape)
     }
 }
 
 /** A card's picture: its cover (a station's logo whole, an episode's picture wide, a person where an artist has none). */
 @Composable
-private fun BoxScope.MusicCardArt(item: MusicItem, shape: CardShape, search: Boolean) {
-    val side = if (search) shape.h + COVER_ASK_MORE else COVER_ASK
+private fun BoxScope.MusicCardArt(item: MusicItem, shape: CardShape) {
+    val side = COVER_ASK
     val fill = Modifier.matchParentSize()
     when (item) {
         is Station -> StationCover(item, side, fill, shape.radius.dp)
         is Podcast -> MusicCover(item.cover, side, fill, fallback = Icons.mic, outside = item.outside, seed = item.key)
-        is PodcastEpisode -> EpisodePicture(item.cover, if (search) EPISODE_SEARCH_PICTURE else EPISODE_PICTURE, fill, seed = item.key)
+        is PodcastEpisode -> EpisodePicture(item.cover, EPISODE_PICTURE, fill, seed = item.key)
         // An artist with no photo (one opened from a song's name) shows a person, not a note
         else -> MusicCover(item.cover, side, fill, fallback = if (item is Artist) Icons.user else MusicIcons.note, seed = item.key)
     }
     // How far it was heard or watched: Nocte's place, else YouTube's (Seguir viendo's bar)
-    if (item is PodcastEpisode) item.progress()?.let { CardBar(it) }
-    if (playsNow(item)) {
-        GlassPill(Modifier.align(Alignment.BottomStart).padding(Gaps.KEYS.dp)) {
-            PlayingBars(LIST_BARS.dp, Ink.full, moving = MusicHub.playing)
-        }
-    }
+    val begun = (item as? PodcastEpisode)?.progress()
+    if (begun != null) CardBar(begun)
+    if (playsNow(item)) SoundingBadge(moving = MusicHub.playing, raised = begun != null)
 }
 
 /** A row's cover is asked at this size (the preload's too); Buscar's at its side and this much more. */
 internal const val COVER_ASK = 260
-private const val COVER_ASK_MORE = 20
 
 /**
  * A row's heading from [start] (every screen's, [RowHeading]): its name, then its note (YouTube Music's strapline, never
@@ -555,81 +482,53 @@ internal fun MusicRowView(shelf: Shelf, pivot: BringIntoViewSpec, focus: RowFocu
 internal fun rememberRowPivot(): BringIntoViewSpec = rememberRowPivot(GUTTER.dp)
 
 /**
- * A song of a list (an album's, a playlist's, what comes next): its number or cover, its name at 24 and its artists and
- * album at 20, its length; focused, a list's line's lift and light ([musicLine]); the one that plays with the light's
- * line down its left and the light's moving bars.
+ * A song of a list (an album's, a playlist's, what comes next), the kit's row ([MusicRow]): its [number], or its cover
+ * where it has none, its name, its artists and album, its length; the one that plays is the list's current row, its bars
+ * in its number's place or before its length.
  */
 @Composable
-internal fun SongLine(song: Song, number: Int?, modifier: Modifier, showCover: Boolean = false, onFocused: () -> Unit = {},
-                      onClick: () -> Unit) {
-    val look = LocalLook.current
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
+internal fun SongRow(song: Song, number: Int?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val playing = MusicHub.current?.id == song.id
-    Row(modifier
-        .fillMaxWidth()
-        .height(LIST_LINE_H.dp)
-        .bumps()
-        .onFocusChanged {
-            focused = it.isFocused
-            if (it.isFocused) onFocused()
+    val line = AccountWords.line(listOfNotNull(song.byline.takeIf { it.isNotEmpty() }, song.album?.name).joinToString(" · "),
+        AccountName.current)
+    MusicRow(song.title, onClick, modifier, line.takeIf { it.isNotEmpty() }, current = playing, leading = {
+        if (number == null) RowCover { MusicCover(song.cover, LIST_COVER_ASK, Modifier.matchParentSize(), seed = song.key) }
+        else Box(Modifier.width(NUMBER_W.dp)) {
+            if (playing) SoundingBars(MusicHub.playing) else RowFigures(number.toString(), { 0f })
         }
-        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-        .musicLine(p, playing)
-        .padding(horizontal = LIST_LINE_PAD.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width((if (showCover) LIST_COVER_ROOM else LIST_NUMBER_ROOM).dp), contentAlignment = Alignment.CenterStart) {
-            when {
-                showCover -> MusicCover(song.cover, LIST_COVER_ASK, Modifier.size(LIST_COVER.dp).clip(RoundedCornerShape(CARD_RADIUS.dp)),
-                    seed = song.key)
-                playing -> PlayingBars(LIST_BARS.dp, Ink.full, moving = MusicHub.playing)
-                number != null -> BasicText(number.toString(), style = LINE_FIGURES, maxLines = 1)
-            }
+    }, trailing = { p ->
+        RowEnd {
+            if (playing && number == null) SoundingBars(MusicHub.playing)
+            song.seconds?.let { seconds -> RowFigures("%d:%02d".format(seconds / 60, seconds % 60), p) }
         }
-        Spacer(Modifier.width(Gaps.KEYS.dp))
-        Column(Modifier.weight(1f)) {
-            BasicText(song.title, style = LINE_NAME, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val line = AccountWords.line(listOfNotNull(song.byline.takeIf { it.isNotEmpty() }, song.album?.name).joinToString(" · "),
-                AccountName.current)
-            if (line.isNotEmpty()) {
-                BasicText(line, style = LINE_WORDS, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (playing && showCover) {
-            Spacer(Modifier.width(LIST_LINE_GAP.dp))
-            PlayingBars(LIST_BARS.dp, Ink.full, moving = MusicHub.playing)
-        }
-        song.seconds?.let { seconds ->
-            Spacer(Modifier.width(LIST_LINE_GAP.dp))
-            BasicText("%d:%02d".format(seconds / 60, seconds % 60), style = LINE_FIGURES, maxLines = 1)
-        }
+    })
+}
+
+/** The small cover before a row's words (a song's, a station's), in the cards' finish. */
+@Composable
+internal fun RowCover(content: @Composable BoxScope.() -> Unit) = CoverFrame(COVER_SMALL, radius = COVER_SMALL_RADIUS, content = content)
+
+/** What a row ends in (the bars of what plays, a length), clear of its words. */
+@Composable
+internal fun RowEnd(content: @Composable () -> Unit) = Row(Modifier.padding(start = Space.S24.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.S20.dp)) { content() }
+
+/** A track's number's column: two figures, or the bars of what plays. */
+private const val NUMBER_W = Space.S32
+
+/**
+ * Mi lista's button for [item] among a page's or a player's (an album's, an artist's, a pódcast's, a station's), as the ficha's:
+ * its bookmark, «En mi lista» while it is kept; OK adds it or takes it out at once, on the device alone (music/MusicSaved.kt).
+ * Last in its strip, so nothing before it moves.
+ */
+@Composable
+internal fun myListButton(item: MusicItem): GroupButton {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { MusicSaved.load(context) }
+    val saved = MusicSaved.has(item)
+    return GroupButton(Icons.bookmark, stringResource(if (saved) R.string.mark_in_my_list else R.string.mark_my_list), on = saved, key = "list") {
+        MusicSaved.save(context, item, !saved)
     }
-}
-
-/**
- * Mi lista's button on a page of Música (an album's, a playlist's, an artist's, a podcast's, a station's), as the ficha's:
- * its word and its heart, filled while [item] is in Mi lista (so its width never changes); OK adds it or takes it out at
- * once, on the device alone (music/MusicSaved.kt). Last in its row of buttons, so nothing before it moves.
- */
-@Composable
-internal fun MyListHeart(item: MusicItem, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { MusicSaved.load(context) }
-    val saved = MusicSaved.has(item)
-    ActionPill(stringResource(R.string.mark_my_list), if (saved) Icons.heartFull else Icons.heart, onClick = { MusicSaved.save(context, item, !saved) }, modifier = modifier,
-        on = saved)
-}
-
-/**
- * Mi lista's heart among Sonando ahora's buttons (a station's, a pódcast's): [MyListHeart] as a music control, the kit's
- * icon button, its word under it as it is focused, filled while [item] is in Mi lista.
- */
-@Composable
-internal fun MyListIcon(item: MusicItem, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    LaunchedEffect(Unit) { MusicSaved.load(context) }
-    val saved = MusicSaved.has(item)
-    IconAction(stringResource(R.string.mark_my_list), if (saved) Icons.heartFull else Icons.heart,
-        onClick = { MusicSaved.save(context, item, !saved) }, modifier = modifier, on = saved)
 }
 
 /** A collection's kind in a word, for a page's eyebrow ("ÁLBUM", "LISTA", "MIX"). */
@@ -664,84 +563,87 @@ internal fun musicSpotText(item: MusicItem): SpotText {
     return SpotText(item.key, item.title, eyebrow = musicKind(item), line = item.shownLine(), note = ok)
 }
 
-// A page of Música (an album's, a podcast's, Sonando ahora's, an artist's): the scaffold's head at the grid's places (its
-// kind, its name, its line: MusicPageHead), then its column at the gutter and its list on a panel of glass at the right,
-// from under the head down to the page's foot
-/** Under the head, where the column and the panel start: the grid's content under a head of a first line and a line. */
-internal const val MUSIC_PAGE_TOP = PageGrid.TOP + PageGrid.EYEBROW_H + PageGrid.FIRST_GAP + PageGrid.TITLE_H +
-    PageGrid.LINE_GAP + PageGrid.LINE_H + PageGrid.HEAD_GAP
-// The column, its cover and the grid of its actions under it (PillGrid) one width, so the grid's edges stand where the
-// cover's do (the household, 28 December 2026); the panel where it always was
-internal const val MUSIC_PAGE_COLUMN = 460
-internal const val MUSIC_PAGE_COVER = MUSIC_PAGE_COLUMN
-/** A page's large picture (an album's cover, what plays) is asked at this size. */
-internal const val PAGE_COVER_ASK = 544
-internal const val MUSIC_PANEL_GAP = Space.S64
-internal const val MUSIC_PANEL_X = GUTTER + MUSIC_PAGE_COLUMN + MUSIC_PANEL_GAP
-internal const val MUSIC_PANEL_H = PageGrid.H - PageGrid.BOTTOM - MUSIC_PAGE_TOP
-internal const val MUSIC_PANEL_RADIUS = PANEL_RADIUS
-/** A panel's list's lines from its edges: room for the focused line's 2.5 %. */
-internal const val MUSIC_LIST_PAD = Space.S16
-/** A panel's heading from its edges and its top; its content from its sides and the heading, and its foot. */
-private const val PANEL_HEAD_X = Space.S40
-private const val PANEL_HEAD_TOP = Space.S24
-private const val PANEL_BODY_X = Space.S24
-private const val PANEL_BODY_TOP = Space.S12
-private const val PANEL_FOOT = Space.S16
-private const val PANEL_HUG_FOOT = Space.S28
+// A page of Música about one cover (an album's, a pódcast's, what plays; board 25): the cover and its words at the left
+// (CoverColumn, Sonando's own), and beside it its list or its words straight on the ground (Beside, BesideList)
 
 /**
- * A page's panel of glass at the right (from [x], [MUSIC_PANEL_X] unless the column is wider, to the page's right margin): its
- * [heading] at the top, then [content] to its foot, where a list scrolls inside it alone. [hug]: as tall as its words
- * (an episode's notes), up to the page's foot, never a tall empty pane round a line or two.
+ * The column of an album's, a playlist's or a pódcast's page: its [cover] whole at the gutter, under it what it is ([kind],
+ * the page's first line), its [title] in two lines at most and its [line], and [foot] (its buttons, the feed's own words).
  */
 @Composable
-internal fun PagePanel(heading: @Composable () -> Unit, modifier: Modifier = Modifier, x: Int = MUSIC_PANEL_X, hug: Boolean = false,
-                       content: @Composable BoxScope.() -> Unit) {
-    val width = (PageGrid.W - GUTTER - x).dp
-    Column(modifier
-        .offset(x.dp, MUSIC_PAGE_TOP.dp)
-        .then(if (hug) Modifier.width(width).heightIn(max = MUSIC_PANEL_H.dp) else Modifier.size(width, MUSIC_PANEL_H.dp))
-        .glass(MUSIC_PANEL_RADIUS.dp)) {
-        Box(Modifier.padding(start = PANEL_HEAD_X.dp, top = PANEL_HEAD_TOP.dp, end = PANEL_HEAD_X.dp)) { heading() }
-        Box((if (hug) Modifier else Modifier.weight(1f)).fillMaxWidth()
-            .padding(start = PANEL_BODY_X.dp, top = PANEL_BODY_TOP.dp, end = PANEL_BODY_X.dp,
-                bottom = (if (hug) PANEL_HUG_FOOT else PANEL_FOOT).dp), content = content)
-    }
-}
-
-/**
- * A page of Música's head (an album's, a podcast's, an artist's, what plays): the scaffold's ([PageHead]) at the grid's
- * places, [kind] its first line ([PageEyebrow], after the live dot where [live]), its [title], and its [line]; [links] in
- * the line's place where its names open pages (Sonando ahora's artists and album, an episode's podcast). Its column and
- * its panel start under it, at [MUSIC_PAGE_TOP], whatever it holds.
- */
-@Composable
-internal fun MusicPageHead(kind: String, title: String, line: String?, live: Boolean = false, links: (@Composable () -> Unit)? = null) {
-    Column {
-        PageHead(Separators.kit(title), first = {
-            if (live) {
-                LiveDot()
-                Spacer(Modifier.width(LIVE_DOT_GAP.dp))
-            }
+internal fun CoverColumn(kind: String, title: String, line: String?, cover: @Composable BoxScope.() -> Unit,
+                         foot: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.offset(GUTTER.dp, MusicGrid.TOP.dp).width(MusicGrid.COVER.dp)) {
+        CoverFrame(MusicGrid.COVER, content = cover)
+        Column {
+            Spacer(Modifier.height(MusicGrid.NAME_GAP.dp))
             PageEyebrow(kind)
-        }, line = line?.let(Separators::kit)?.takeIf { links == null && it.isNotEmpty() })
-        if (links != null) {
             Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-            Box(Modifier.padding(start = PageGrid.GUTTER.dp).widthIn(max = PageGrid.HEAD_W.dp).height(PageGrid.LINE_H.dp),
-                contentAlignment = Alignment.CenterStart) { links() }
+            BasicText(Separators.kit(title), style = Type.sheetTitle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (!line.isNullOrEmpty()) {
+                Spacer(Modifier.height(Space.S4.dp))
+                WordLine(Separators.kit(line), Type.cardLine, Modifier.fillMaxWidth()) { Ink.mid }
+            }
+            Spacer(Modifier.height(Space.S24.dp))
+            foot()
         }
     }
 }
 
 /**
- * A panel's list fading into the panel's glass at an end where more of it lies past (the player's cards the same): a
- * line the panel's edge cuts reads as more to come, never as the list's end. The list keeps
- * its lines [MUSIC_LIST_PAD] from its sides, so the focused one's growth stays inside the layer; it is drawn again only as
- * the list moves or a line takes the focus, and its fades are thin bands.
+ * What stands beside a page's cover, from [x] to the page's right margin: its [heading] level with the cover's top (a list's
+ * name, Sonando's chips), then [content] down to the screen's foot, straight on the ground.
  */
-internal fun Modifier.panelFade(state: ScrollableState): Modifier = fadingEdges(state, PANEL_FADE.dp)
+@Composable
+internal fun Beside(heading: @Composable () -> Unit, x: Int = MusicGrid.BESIDE_X, content: @Composable BoxScope.() -> Unit) {
+    Column(Modifier
+        .offset(x.dp, MusicGrid.TOP.dp)
+        .size((PageGrid.W - PageGrid.RIGHT - x).dp, (PageGrid.H - MusicGrid.TOP).dp)) {
+        heading()
+        Box(Modifier.weight(1f).fillMaxWidth(), content = content)
+    }
+}
 
-/** How far a panel's list fades into its edge. */
-private const val PANEL_FADE = Space.S40
+/** A list's name over it ([RowHeading]), level with its rows' words, and how many it has where that is known. */
+@Composable
+internal fun ListHeading(title: String, count: Int?) =
+    RowHeading(title, Modifier.padding(horizontal = MusicGrid.ROW_IN.dp), note = count?.takeIf { it > 0 }?.toString())
 
+/**
+ * A page's list beside its cover (its songs, its episodes, the stations, what comes next): rows close together on the
+ * ground ([MusicRow]), the list gliding after the focus and fading at an end where more of it lies past. Down at its last
+ * row stays there (it went to the buttons, below at the left).
+ */
+@Composable
+internal fun BesideList(list: LazyListState, modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberListPivot((ROW_TALL_H + LIST_FADE).dp, list = list)) {
+        LazyColumn(state = list, modifier = modifier
+            .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Down) cancelFocusChange() } }
+            .reachPast(LIST_ROOM.dp, LIST_ROOM.dp, 0.dp)
+            .fillMaxSize()
+            .fadingEdges(list, LIST_FADE.dp),
+            contentPadding = PaddingValues(start = LIST_ROOM.dp, top = LIST_ROOM.dp, end = LIST_ROOM.dp, bottom = PageGrid.BOTTOM.dp),
+            content = content)
+    }
+}
+
+/** The room round a list's rows for the focused one's growth, and how far the list fades into its ends. */
+private const val LIST_ROOM = Space.S16
+private const val LIST_FADE = Space.S40
+/** From a heading to its list, over the room the list keeps for itself. */
+internal const val MUSIC_LIST_TOP = Space.S12
+
+/**
+ * A part of Música that has nothing to show, and the way out of it (board 28: a failure or an empty place always has a
+ * button): the kit's state ([NothingState]) and its [action] under it.
+ */
+@Composable
+internal fun WayOut(title: String, line: String, icon: ImageVector, action: String, actionIcon: ImageVector, onAction: () -> Unit,
+                    modifier: Modifier = Modifier, button: Modifier = Modifier) {
+    NothingState(icon, title, modifier, line, StateAction(action, actionIcon, onAction), button)
+}
+
+/** A part of Música that did not come: what did not answer, and Reintentar ([FailedState]). */
+@Composable
+internal fun MusicFailed(title: String, onRetry: () -> Unit, modifier: Modifier = Modifier, button: Modifier = Modifier) =
+    FailedState(title, onRetry, modifier, button)

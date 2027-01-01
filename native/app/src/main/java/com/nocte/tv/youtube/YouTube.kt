@@ -1,6 +1,8 @@
 package com.nocte.tv.youtube
 
+import android.media.MediaCodecInfo
 import android.media.MediaCodecList
+import android.os.Build
 import com.nocte.tv.Out
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,7 @@ import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
 import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamExtractor
 import org.schabi.newpipe.extractor.stream.StreamType
 import org.schabi.newpipe.extractor.stream.VideoStream
 import java.io.IOException
@@ -64,6 +67,10 @@ object YouTube {
     /**
      * A video's streams: with [picture] a picture and its sound (a trailer), else the sound alone (a song). Throws
      * [YouTubeException] with why when there are none to play.
+     *
+     * Some of the addresses YouTube gives, about one in three as it chooses (measured 31 December 2026), serve a video's first minute
+     * alone and refuse whatever comes after, a song asked whole included: songs were passed by unheard. Each is asked for its end as it
+     * comes ([whole]), and another one asked for in its place, [TRIES] in all.
      */
     suspend fun streams(http: OkHttpClient, videoId: String, picture: Boolean, language: String? = "es"): Chosen =
         withContext(Dispatchers.IO) {
@@ -71,17 +78,22 @@ object YouTube {
             turn.withLock {
                 val started = System.nanoTime()
                 try {
-                    val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$videoId")
-                    extractor.fetchPage()
-                    val audios = extractor.audioStreams.mapNotNull(::audioOf)
-                    val audio = StreamPick.audio(audios, language) ?: throw YouTubeException(Unplayable.FAILED)
+                    var tries = 1
+                    var (extractor, audio) = sound(videoId, language)
+                    while (!whole(http, audio.url) && tries < TRIES) {
+                        tries++
+                        val again = sound(videoId, language)
+                        extractor = again.first
+                        audio = again.second
+                    }
                     val video = if (!picture) null else {
                         StreamPick.video(extractor.videoOnlyStreams.mapNotNull(::videoOf), vp9 = Decoders.vp9)
                             ?: throw YouTubeException(Unplayable.FAILED)
                     }
                     val seconds = runCatching { extractor.length }.getOrDefault(0L)
                     Out.i("youtube: streams in ${(System.nanoTime() - started) / 1_000_000} ms" +
-                        (video?.let { " (${it.height}p ${it.codec.substringBefore('.')})" } ?: "") + ", sound ${audio.codec.substringBefore('.')}")
+                        (video?.let { " (${it.height}p ${it.codec.substringBefore('.')})" } ?: "") + ", sound ${audio.codec.substringBefore('.')}" +
+                        if (tries > 1) ", $tries asks" else "")
                     Chosen(video, audio, runCatching { extractor.name }.getOrDefault(""), seconds)
                 } catch (e: CancellationException) {
                     throw e
@@ -92,6 +104,29 @@ object YouTube {
                 }
             }
         }
+
+    /** A video as YouTube tells it now, and its best sound. */
+    private fun sound(videoId: String, language: String?): Pair<StreamExtractor, StreamFmt> {
+        val extractor = ServiceList.YouTube.getStreamExtractor("https://www.youtube.com/watch?v=$videoId")
+        extractor.fetchPage()
+        return extractor to (StreamPick.audio(extractor.audioStreams.mapNotNull(::audioOf), language) ?: throw YouTubeException(Unplayable.FAILED))
+    }
+
+    /**
+     * Whether googlevideo serves [url] to its end: its last bytes asked as a stream's are. Only a refusal says it does not; with no
+     * answer, or no length to know the end by, the player finds out. The picture's address goes as its sound's does.
+     */
+    private fun whole(http: OkHttpClient, url: String): Boolean {
+        val end = GoogleVideoUrl.end(url) ?: return true
+        return try {
+            http.newCall(googleVideoRequest(end)).execute().use { it.code != 403 }
+        } catch (e: IOException) {
+            true
+        }
+    }
+
+    /** How many addresses are asked for before one that may stop short is taken: all of them do once in a hundred songs. */
+    private const val TRIES = 5
 
     /** A live stream now: its HLS address (YouTube's Apple app's, picture and sound apart), the agent its requests take, its frame rate where known. */
     data class Live(val hls: String, val agent: String, val fps: Float)
@@ -241,8 +276,17 @@ object Decoders {
     val vp9: Boolean by lazy {
         runCatching {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-                !info.isEncoder && info.isHardwareAccelerated && info.supportedTypes.any { it.equals("video/x-vnd.on2.vp9", ignoreCase = true) }
+                !info.isEncoder && hardware(info) && info.supportedTypes.any { it.equals("video/x-vnd.on2.vp9", ignoreCase = true) }
             }
         }.getOrDefault(false)
+    }
+
+    /** Android says it itself from Android 10 on; before, a decoder's name does. */
+    private fun hardware(info: MediaCodecInfo): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) info.isHardwareAccelerated else !software(info.name)
+
+    /** Whether a decoder of this name is Android's own, in software: Google's (OMX and Codec 2) and FFmpeg's. Pure. */
+    fun software(name: String): Boolean = name.lowercase().let {
+        it.startsWith("omx.google.") || it.startsWith("c2.android.") || it.startsWith("c2.google.") || "ffmpeg" in it || "sw." in it
     }
 }

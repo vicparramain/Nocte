@@ -57,8 +57,8 @@ object Lan {
 
 /**
  * The name a speaker's requests carry instead of its address: "10-0-0-5.soundbar.invalid" for 10.0.0.5. Android lets an
- * app speak plain HTTP only to the names its network security config lists (res/xml/network_security_config.xml), never
- * to a range of addresses, and Sonos answers on port 1400 in plain HTTP alone: the config lists this one domain, which
+ * app speak plain HTTP only to the names its network security config lists, or everywhere (since 29 December 2026:
+ * res/xml/network_security_config.xml), and Sonos answers on port 1400 in plain HTTP alone: the config listed this domain,
  * RFC 6761 keeps from ever resolving anywhere, and the speaker's client (SonosLink.kt) turns the name back into its
  * private address itself, with no lookup. The Guard knows a speaker by it too (jellyfin/Guard.kt).
  */

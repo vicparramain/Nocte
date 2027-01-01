@@ -3,18 +3,13 @@ package com.nocte.tv.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -22,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -36,28 +29,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nocte.tv.R
 import com.nocte.tv.apps.AllApp
@@ -67,93 +50,56 @@ import com.nocte.tv.apps.AppGroup
 import com.nocte.tv.apps.AppRow
 import com.nocte.tv.apps.AppRowState
 import com.nocte.tv.apps.AppRowStore
-import com.nocte.tv.ui.look.Caps
-import com.nocte.tv.ui.look.Cinema
-import com.nocte.tv.ui.look.EYEBROW_INK
-import com.nocte.tv.ui.look.EmptyState
-import com.nocte.tv.ui.look.GLASS_RADIUS
-import com.nocte.tv.ui.look.Gaps
-import com.nocte.tv.ui.look.Grow
-import com.nocte.tv.ui.look.HintWords
-import com.nocte.tv.ui.look.Home
-import com.nocte.tv.ui.look.Icon
+import com.nocte.tv.ui.look.AppCard
+import com.nocte.tv.ui.look.AppCards
+import com.nocte.tv.ui.look.AppCell
+import com.nocte.tv.ui.look.BrisaGround
+import com.nocte.tv.ui.look.Carries
+import com.nocte.tv.ui.look.KeyCaps
 import com.nocte.tv.ui.look.Icons
+import com.nocte.tv.system.AppCare
 import com.nocte.tv.ui.look.LightRow
-import com.nocte.tv.ui.look.LoadingMark
 import com.nocte.tv.ui.look.LocalCovered
-import com.nocte.tv.ui.look.LocalLook
-import com.nocte.tv.ui.look.Look
-import com.nocte.tv.ui.look.PANEL_RADIUS
+import com.nocte.tv.ui.look.NothingState
 import com.nocte.tv.ui.look.Page
 import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.PageHead
+import com.nocte.tv.ui.look.PageLoading
+import com.nocte.tv.ui.look.ROW_HEADING_H
 import com.nocte.tv.ui.look.RowHeading
-import com.nocte.tv.ui.look.ScreenLayer
-import com.nocte.tv.ui.look.WallpaperGround
+import com.nocte.tv.ui.look.SELECT_H
+import com.nocte.tv.ui.look.STATES_TOP
 import com.nocte.tv.ui.look.Space
-import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.allAppsVeil
-import com.nocte.tv.ui.look.appGround
-import com.nocte.tv.ui.look.cinemaFocus
-import com.nocte.tv.ui.look.cinemaGlass
-import com.nocte.tv.ui.look.cinemaRing
-import com.nocte.tv.ui.look.focusRise
-import com.nocte.tv.ui.look.glass
+import com.nocte.tv.ui.look.StateAction
 import com.nocte.tv.ui.look.nudge
-import com.nocte.tv.ui.look.pressed
-import com.nocte.tv.ui.look.reachPast
 import com.nocte.tv.ui.look.rememberKeepRoom
 import com.nocte.tv.ui.look.rememberListPivot
-import com.nocte.tv.ui.look.rimmed
-import com.nocte.tv.ui.look.tileFinish
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A dock chip's icon, and the chevrons either side of its name while it is carried along. */
-private const val CHIP_ICON = 44
-private const val CHIP_CHEVRON = 20
-
-/** Todas las apps' grid (AllAppsActivity: five a row between Vesper Home's margins, 16:9, its 3 dp frame round each). */
-private object AllAppsGrid {
-    const val PER_ROW = 5
-    const val GAP = 20
-    const val PAD = 6
-    const val CELL_W = (Cinema.SHELF - (PER_ROW - 1) * GAP) / PER_ROW
-    const val CARD_W = CELL_W - 2 * PAD
-    const val CARD_H = CARD_W * 9 / 16
-    const val CELL_H = CARD_H + 2 * PAD
-    const val RADIUS = 24
-    const val ICON = 96
-    /** An app's mark of being on Inicio, at its card's corner. */
-    const val DOT = 14
-    /** The pictures are drawn at the focused card's size (its 6 % zoom), as the dock's are. */
-    const val BANNER_W = CARD_W * 106 / 100
-    const val BANNER_H = CARD_H * 106 / 100
-}
-
-/** The sections in Vesper Home's order, each with its name. */
+/** The sections in their order, each with its name. */
 private val GROUPS = listOf(
     AppGroup.WATCH to R.string.all_apps_watch, AppGroup.PLAY to R.string.all_apps_play, AppGroup.LISTEN to R.string.all_apps_listen,
     AppGroup.TOOLS to R.string.all_apps_tools, AppGroup.OTHER to R.string.all_apps_other,
 )
 
 /**
- * Todas las apps (Vesper Home's All apps, AllAppsActivity), opened by Inicio's Apps tile: every app on the TV in its section,
- * over the frosted home. Its own changes are kept here: the apps on Inicio and their order ([AppRowStore], what Ajustes ›
- * Aplicaciones arranges too), an app's section and the hidden ones ([AllAppsPrefs]). Back goes back to Inicio.
+ * Todas las apps, opened by Inicio's Apps tile: every app on the TV in its section. Its own changes are kept here: the apps on
+ * Inicio and their order ([AppRowStore], what Ajustes › Aplicaciones arranges too), an app's section and the hidden ones
+ * ([AllAppsPrefs]). Back goes back to Inicio.
  */
 @Composable
 fun TodasLasAppsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val apps by produceState<List<AllApp>?>(null) {
         value = withContext(Dispatchers.IO) {
-            AppCatalog.all(context, AllAppsGrid.BANNER_W, AllAppsGrid.BANNER_H, AllAppsGrid.ICON)
+            AppCatalog.all(context, AppCards.BANNER_W, AppCards.BANNER_H, AppCards.ICON)
         }
     }
     val dock = remember(AppRowStore.version) { AppRowStore.current(context).order }
     TodasLasApps(apps, dock,
-        onOpen = { app -> AppCatalog.launch(context, app.packageName) },
+        onOpen = { app -> AppCatalog.openOut(context, app.packageName) },
         onPin = { app, pinned ->
             AppRowStore.change(context) { state ->
                 if (pinned) AppRow.add(state, app.packageName, setOf(app.packageName)) else AppRow.remove(state, app.packageName)
@@ -168,24 +114,29 @@ fun TodasLasAppsScreen(onBack: () -> Unit) {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
         },
+        care = if (AppCare.may(context)) AppsCare(removable = { AppCare.removable(context, it.packageName) },
+            close = { AppCare.close(context, it.packageName) }, uninstall = { AppCare.uninstall(context, it.packageName) }) else null,
         onBack = onBack)
 }
 
+/** What NocteOS does for an app without Android's page of it (system/AppCare.kt), each true once done. */
+internal class AppsCare(val removable: (AllApp) -> Boolean, val close: suspend (AllApp) -> Boolean, val uninstall: suspend (AllApp) -> Boolean)
+
 /**
- * Todas las apps as drawn from [apps] (null while they are read) and the apps on Inicio ([dock], in their order): the
- * title and its hint; Tus apps en Inicio, a glass card of chips in the dock's order, OK on one carrying it along with
- * Left and Right and OK leaving it ([onMoved] then); then each section's cards, five a row, the apps on Inicio marked with
- * the accent's dot, the hidden ones last and quieter. OK opens an app ([onOpen]); OK held offers Poner en Inicio or Quitar de
- * Inicio ([onPin]), Mover a another section ([onGroup]), Ocultar or Mostrar de nuevo ([onHidden]) and Información de la app
- * ([onInfo]). Every change shows at once; the focus stays on its app.
+ * Todas las apps as drawn from [apps] (null while they are read) and the apps on Inicio ([dock], in their order), on the
+ * plain ground: its name with what the keys do beside it; then, passing under them, Aplicaciones en Inicio, a row of the
+ * kit's cells in the dock's order, OK on one carrying it along with Left and Right and OK leaving it ([onMoved] then); and
+ * each section's cards (board 19), five a row, the apps on Inicio marked with the kit's house, the hidden ones last, at 40 %.
+ * OK opens an app ([onOpen]); OK held offers Poner en Inicio or Quitar de Inicio ([onPin]), Mover a another section
+ * ([onGroup]), Ocultar or Mostrar de nuevo ([onHidden]) and Información de la app ([onInfo]); in NocteOS Cerrar del todo and,
+ * for one the household put there, Desinstalar, asked once more ([care]). Every change shows at once; the focus stays on its app.
  */
 @Composable
 internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllApp) -> Unit, onPin: (AllApp, Boolean) -> Unit,
                           onMoved: (AllApp, Int) -> Unit, onGroup: (AllApp, AppGroup) -> Unit, onHidden: (AllApp, Boolean) -> Unit,
-                          onInfo: (AllApp) -> Unit, onBack: () -> Unit) {
+                          onInfo: (AllApp) -> Unit, onBack: () -> Unit, care: AppsCare? = null) {
     val context = LocalContext.current
-    val look = LocalLook.current
-    val accent = Cinema.text
+    val density = LocalDensity.current
     val covered = LocalCovered.current
     val menus = LocalCardMenus.current
     // What the screen shows: the apps and the dock as they were read, with the household's changes over them at once
@@ -196,11 +147,11 @@ internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllA
     val root = remember { FocusRequester() }
     val requesters = remember { HashMap<String, FocusRequester>() }
     fun requester(key: String) = requesters.getOrPut(key) { FocusRequester() }
-    /** Where the focus goes back to after a change or a menu: an app's card, or its chip in the dock's card. */
+    /** Where the focus goes back to after a change or a menu: an app's card, or its cell in Inicio's row. */
     var refocus by remember { mutableStateOf<String?>(null) }
     /** Where a menu's pick sends the focus instead of its own card (Ocultar: the card beside it). */
     var next by remember { mutableStateOf<String?>(null) }
-    /** The app whose card has the focus (none on the dock's chips), for Back. */
+    /** The app whose card has the focus (none on Inicio's cells), for Back. */
     var focusedApp by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -211,16 +162,16 @@ internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllA
         all.filter { !it.hidden && it.group == group }.takeIf { it.isNotEmpty() }?.let { Triple(group, name, it) }
     }
     val hidden = all.filter { it.hidden }
-    // Each app's row among the column's items (the title, the dock's card, then each section's heading and rows)
+    // Each app's row among the list's items (Inicio's row, then each section's heading and rows)
     val itemOf = HashMap<String, Int>().apply {
-        var index = if (docked.isNotEmpty()) 2 else 1
+        var index = if (docked.isNotEmpty()) 1 else 0
         sections.forEach { (_, _, inGroup) ->
             index++
-            inGroup.chunked(AllAppsGrid.PER_ROW).forEach { row -> row.forEach { put(it.packageName, index) }; index++ }
+            inGroup.chunked(AppCards.ACROSS).forEach { row -> row.forEach { put(it.packageName, index) }; index++ }
         }
         if (hidden.isNotEmpty()) {
             index++
-            hidden.chunked(AllAppsGrid.PER_ROW).forEach { row -> row.forEach { put(it.packageName, index) }; index++ }
+            hidden.chunked(AppCards.ACROSS).forEach { row -> row.forEach { put(it.packageName, index) }; index++ }
         }
     }
 
@@ -228,6 +179,30 @@ internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllA
         val name = moving ?: return
         moving = null
         byName[name]?.let { app -> onMoved(app, order.indexOf(name)) }
+    }
+
+    /** The focus on the next app of its section, else the one before, as [item] leaves its place. */
+    fun beside(item: AllApp): String? {
+        val near = (if (item.hidden) hidden else sections.firstOrNull { it.first == item.group }?.third.orEmpty())
+        val at = near.indexOfFirst { it.packageName == item.packageName }
+        return (near.getOrNull(at + 1) ?: near.getOrNull(at - 1))?.packageName
+    }
+
+    /** Desinstalar, asked once more: Back goes back to the app's menu ([from]). */
+    fun askUninstall(item: AllApp, care: AppsCare, from: () -> Unit) {
+        next = null
+        menus.show(CardMenu(item.label.uppercase(), context.getString(R.string.app_uninstall_ask), listOf(
+            MenuItem(Choice.REMOVE_APP, context.getString(R.string.app_uninstall)) {
+                scope.launch {
+                    val to = beside(item)
+                    if (care.uninstall(item)) {
+                        order = order - item.packageName
+                        shown = shown?.filter { it.packageName != item.packageName }
+                        refocus = to
+                        menus.say(context.getString(R.string.app_uninstalled, item.label), Icons.trash)
+                    } else menus.say(context.getString(R.string.app_not_done, item.label))
+                }
+            }), focusBack = { refocus = item.packageName }, back = from, note = context.getString(R.string.app_uninstall_note)))
     }
 
     fun menu(item: AllApp) {
@@ -239,7 +214,7 @@ internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllA
                     order = AppRow.add(AppRowState(order = order), item.packageName, setOf(item.packageName)).order
                     onPin(item, true)
                 })
-                else if (AppRow.removable(item.packageName)) add(MenuItem(Choice.REMOVE_APP, context.getString(R.string.apps_remove), icon = Icons.close) {
+                else add(MenuItem(Choice.REMOVE_APP, context.getString(R.string.apps_remove), icon = Icons.close) {
                     order = order - item.packageName
                     onPin(item, false)
                 })
@@ -251,16 +226,25 @@ internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllA
                 }
             }
             add(MenuItem(Choice.SORT_APPS, context.getString(if (item.hidden) R.string.all_apps_show else R.string.all_apps_hide),
-                icon = Icons.eye) {
-                // Hidden, the focus stays where it was: on the next app of its section, else the one before
-                val near = (if (item.hidden) hidden else sections.firstOrNull { it.first == item.group }?.third.orEmpty())
-                val at = near.indexOfFirst { it.packageName == item.packageName }
-                next = (near.getOrNull(at + 1) ?: near.getOrNull(at - 1))?.packageName
+                icon = if (item.hidden) Icons.eye else Icons.hidden) {
+                // Hidden, the focus stays where it was
+                next = beside(item)
                 if (!item.hidden) order = order - item.packageName
                 shown = shown?.map { if (it.packageName == item.packageName) it.copy(hidden = !item.hidden) else it }
                 onHidden(item, !item.hidden)
             })
             add(MenuItem(Choice.OPEN_APP, context.getString(R.string.all_apps_info), icon = Icons.info) { onInfo(item) })
+            if (care != null) {
+                add(MenuItem(Choice.OPEN_APP, context.getString(R.string.app_close), icon = Icons.power) {
+                    scope.launch {
+                        val done = care.close(item)
+                        menus.say(context.getString(if (done) R.string.app_closed else R.string.app_not_done, item.label), Icons.power)
+                    }
+                })
+                if (care.removable(item)) add(MenuItem(Choice.REMOVE_APP, context.getString(R.string.app_uninstall)) {
+                    menus.follow { askUninstall(item, care) { menu(item) } }
+                })
+            }
         }
         val eyebrow = context.getString(R.string.all_apps_menu_sub, context.getString(if (item.hidden) R.string.all_apps_hidden else groupName))
         next = null
@@ -270,16 +254,16 @@ internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllA
     }
 
     // The focus on the page as it opens, on the first card once the apps come (its row may take a frame or two to be
-    // laid out); after a change or a menu, back on its app wherever it went
-    LaunchedEffect(all.isNotEmpty()) {
+    // laid out); after a change or a menu, back on its app wherever it went. With no app at all, on the state's button
+    LaunchedEffect(all.isNotEmpty(), shown != null) {
         if (all.isEmpty()) {
             runCatching { root.requestFocus() }
-            return@LaunchedEffect
+            if (shown == null) return@LaunchedEffect
         }
         if (refocus != null) return@LaunchedEffect
-        val first = (sections.firstOrNull()?.third?.firstOrNull() ?: hidden.firstOrNull()) ?: return@LaunchedEffect
+        val first = (sections.firstOrNull()?.third?.firstOrNull() ?: hidden.firstOrNull())?.packageName ?: NONE
         repeat(10) {
-            if (runCatching { requester(first.packageName).requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            if (runCatching { requester(first).requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             withFrameNanos { }
         }
     }
@@ -314,151 +298,149 @@ internal fun TodasLasApps(apps: List<AllApp>?, dock: List<String>, onOpen: (AllA
         return true
     }
 
+    // The kit's scaffold on the plain ground (Brisa: a grid, a list, a search or a guide shows no artwork behind it)
     Page(Modifier
         .drawWithContent { if (!covered) drawContent() }
-        .background(look.ground)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown || event.key != Key.Back) return@onPreviewKeyEvent false
-            // A chip carried along is left where it is; else Back as on every page of rows: to the first app, the page
+            // A cell carried along is left where it is; else Back as on every page of rows: to the first app, the page
             // back at its top, and from there out
             if (moving != null) stopMoving()
             else backOnRows(atStart = firstApp == null || focusedApp == firstApp, toStart = { toFirst() }, out = onBack)
             true
         }
         .focusRequester(root)
-        .focusable(),
-        // The theme's wallpaper, a system screen's canvas (look.md's glass law), and a dark veil (AllAppsActivity's; its
-        // accent's glow left out: nothing static glows), still as the page's words come in
-        canvas = {
-            WallpaperGround()
-            ScreenLayer(remember { allAppsVeil() })
-        }, shade = false) {
-        // While the apps are read: the loading mark where they come
-        LoadingMark(shown == null, Modifier.offset(Cinema.EDGE.dp, CONTENT_TOP.dp)
-            .size(Cinema.SHELF.dp, (2 * AllAppsGrid.CELL_H + AllAppsGrid.GAP).dp))
-
-        // A focused row settles at the list's pivot (ListPivot), whole with room over it for its section's heading and under
-        // it for the next row's start, the page resting at its top where the first rows are
-        CompositionLocalProvider(LocalBringIntoViewSpec provides rememberListPivot(ROOM_OVER.dp, ROOM_UNDER.dp, list = listState)) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Cinema.EDGE.dp, end = Cinema.EDGE.dp, top = TOP.dp, bottom = 84.dp)) {
-            item(key = "head") {
-                PageHead(stringResource(R.string.all_apps_title), placed = false) {
-                    BasicText(stringResource(R.string.all_apps_hint), Modifier.alignByBaseline().padding(start = Space.S28.dp),
-                        style = Type.hint, maxLines = 1)
-                }
-            }
-            if (docked.isNotEmpty()) item(key = "dock") {
-                DockOrder(docked, moving, accent, requester = ::requester,
-                    // The dock's card sits under the title: a chip that takes the focus shows them both whole
-                    onFocused = {
-                        focusedApp = null
-                        scope.launch {
-                            if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) listState.glideTo(0)
-                        }
-                    },
-                    onClick = { app ->
-                        if (moving == app.packageName) stopMoving() else moving = app.packageName
-                    },
-                    onStep = { app, by ->
-                        val at = order.indexOf(app.packageName)
-                        val to = at + by
-                        // Along the apps on Inicio, never past the Play Store's place while it closes the row
-                        if (at >= 0 && to in order.indices && order[to] in byName) {
-                            order = order.toMutableList().apply { removeAt(at); add(to, app.packageName) }
-                        }
-                    })
-            }
-            // Each section under its heading, every row's (RowHeading)
-            sections.forEach { (group, name, inGroup) ->
-                item(key = "head-${group.name}") {
-                    RowHeading(stringResource(name), Modifier.padding(top = HEADING_OVER.dp, bottom = HEADING_UNDER.dp))
-                }
-                inGroup.chunked(AllAppsGrid.PER_ROW).forEachIndexed { rowIndex, row ->
-                    item(key = "row-${group.name}-$rowIndex") {
-                        CardRow(row, order, accent, quiet = false, requester = ::requester, onOpen = onOpen,
-                            onMenu = { menu(it) }, onFocused = { focusedApp = it.packageName })
-                    }
-                }
-            }
-            if (hidden.isNotEmpty()) {
-                item(key = "head-hidden") {
-                    RowHeading(stringResource(R.string.all_apps_hidden), Modifier.padding(top = HEADING_OVER.dp, bottom = HEADING_UNDER.dp))
-                }
-                hidden.chunked(AllAppsGrid.PER_ROW).forEachIndexed { rowIndex, row ->
-                    item(key = "row-hidden-$rowIndex") {
-                        CardRow(row, order, accent, quiet = true, requester = ::requester, onOpen = onOpen,
-                            onMenu = { menu(it) }, onFocused = { focusedApp = it.packageName })
-                    }
-                }
-            }
-            // No app on the TV to show: the sentence on glass, every screen's, where the apps come
-            if (shown != null && all.isEmpty()) item(key = "none") {
-                EmptyState(stringResource(R.string.all_apps_none), Modifier.padding(top = (CONTENT_TOP - HEAD_BOTTOM).dp), icon = Icons.grid)
-            }
+        .focusable(), canvas = { BrisaGround() }, shade = false) {
+        PageHead(stringResource(R.string.all_apps_title)) {
+            // What OK does on a card, while the focus is on one: Inicio's row says its own
+            if (focusedApp != null) KeyCaps(stringResource(R.string.all_apps_hint), Modifier.align(Alignment.CenterVertically).padding(start = Space.S28.dp))
         }
+        // While the apps are read: the page's wait. No app on the TV to show: the kit's state
+        PageLoading(shown == null)
+        if (shown != null && all.isEmpty()) {
+            NothingState(Icons.grid, stringResource(R.string.all_apps_none), Modifier.offset(GUTTER.dp, STATES_TOP.dp),
+                action = StateAction(stringResource(R.string.full_text_back), Icons.arrowLeft, onBack),
+                button = Modifier.focusRequester(requester(NONE)).nudge(first = true, last = true))
+        }
+
+        // The list under the page's head: a row or a heading going up fades and ends right under the head's words
+        val heading = remember(density) { with(density) { Passing(HEAD_ROOM.dp.toPx(), 0f, HEADING_FADE.dp.toPx()) } }
+        val cards = remember(density) { with(density) { Passing(HEAD_ROOM.dp.toPx(), 0f, ROW_FADE.dp.toPx()) } }
+        // A focused row settles with the row before it whole over it, and that one's heading, the page resting at its top where
+        // the first rows are and at its foot where the last are
+        CompositionLocalProvider(LocalBringIntoViewSpec provides rememberListPivot(ROOM_OVER.dp, ROOM_UNDER.dp, list = listState)) {
+            LazyColumn(state = listState, modifier = Modifier.offset(y = LIST_TOP.dp).size(PageGrid.W.dp, (PageGrid.H - LIST_TOP).dp),
+                contentPadding = PaddingValues(top = HEAD_ROOM.dp, bottom = FOOT.dp)) {
+                if (docked.isNotEmpty()) item(key = "dock") {
+                    DockOrder(docked, moving, hint = focusedApp == null, Modifier.passing(cards), requester = ::requester,
+                        // Inicio's row is the page's first: a cell that takes the focus shows the page from its top
+                        onFocused = {
+                            focusedApp = null
+                            scope.launch {
+                                if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) listState.glideTo(0)
+                            }
+                        },
+                        onClick = { app ->
+                            if (moving == app.packageName) stopMoving() else moving = app.packageName
+                        },
+                        onStep = { app, by ->
+                            val at = order.indexOf(app.packageName)
+                            val to = at + by
+                            // Along the apps on Inicio, never past the Play Store's place while it closes the row
+                            if (at >= 0 && to in order.indices && order[to] in byName) {
+                                order = order.toMutableList().apply { removeAt(at); add(to, app.packageName) }
+                            }
+                        })
+                }
+                // Each section under its heading, every row's (RowHeading); the hidden ones' last
+                val groups = sections.map { (group, name, inGroup) -> Triple(group.name, name, inGroup) } +
+                    listOfNotNull(hidden.takeIf { it.isNotEmpty() }?.let { Triple("hidden", R.string.all_apps_hidden, it) })
+                groups.forEachIndexed { index, (key, name, inGroup) ->
+                    item(key = "head-$key") {
+                        RowHeading(stringResource(name), Modifier
+                            .passing(heading)
+                            .padding(start = GUTTER.dp, end = GUTTER.dp, top = if (index > 0 || docked.isNotEmpty()) SECTION_GAP.dp else 0.dp,
+                                bottom = HEADING_GAP.dp))
+                    }
+                    val rows = inGroup.chunked(AppCards.ACROSS)
+                    rows.forEachIndexed { rowIndex, row ->
+                        item(key = "row-$key-$rowIndex") {
+                            CardRow(row, order, Modifier.passing(cards).padding(bottom = if (rowIndex < rows.lastIndex) AppCards.GAP.dp else 0.dp),
+                                requester = ::requester, onOpen = onOpen, onMenu = { menu(it) }, onFocused = {
+                                    focusedApp = it.packageName
+                                    AppCatalog.near(context, it.packageName)
+                                })
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
-/** The page's head's top: every page's ([PageGrid.TOP]), the rail at the left and the clock at the right. */
-private const val TOP = PageGrid.TOP
-/** Where the apps start under the title and its hint, for the loading mark and the sentence of a TV with none... */
-private const val CONTENT_TOP = TOP + 154
-/** ...and where the title's line ends: the list's top padding and the title's line ([PageGrid.TITLE_H]). */
-private const val HEAD_BOTTOM = TOP + PageGrid.TITLE_H
-/** A section's heading: room over it, from the row before, and under it, to its cards' frames. */
-private const val HEADING_OVER = 28
-private const val HEADING_UNDER = 4
-/** A focused row's room in view: over it for its section's heading, under it for the next row's start. */
-private const val ROOM_OVER = 96
-private const val ROOM_UNDER = 84
+/** The state's button's key among the page's requesters, where the TV has no app to show. */
+private const val NONE = "none"
 
 /**
- * Tus apps en Inicio (AllAppsActivity's Cinema Dock Order strip): a glass card with its name in the accent and its hint, and
- * a chip for each app in the dock's order (its icon and name); the one carried along wears the accent and its arrows.
+ * Where the list's window starts, right under the head's words, and its first line in it: the page's content's
+ * ([PageGrid.CONTENT_TOP]); under its last row, what every page keeps clear and a focused card's light.
+ */
+private const val LIST_TOP = PageGrid.TOP + PageGrid.TITLE_H + Space.S8
+private const val HEAD_ROOM = PageGrid.CONTENT_TOP + Space.S24 - LIST_TOP
+private const val FOOT = PageGrid.BOTTOM + Space.S16
+/** Between a heading and what it names, the dock's on Inicio; between a section's cards and the next one's heading. */
+private const val HEADING_GAP = Space.S12
+private const val SECTION_GAP = PageGrid.SHELF_GAP
+/** Over a focused row in the list: the last section's row whole with its heading; under it, the next row's start. */
+private const val ROOM_OVER = HEAD_ROOM + ROW_HEADING_H + HEADING_GAP + AppCards.H + SECTION_GAP + ROW_HEADING_H + HEADING_GAP
+private const val ROOM_UNDER = 84
+/** How far a row, or a heading (its words cut sooner), goes past the first line while it fades away. */
+/** The dock's keys level with its heading's capitals. */
+private const val DOCK_HINT_UP = 9
+private const val ROW_FADE = 90
+private const val HEADING_FADE = 32
+
+/**
+ * Aplicaciones en Inicio: its heading, what the keys do at its end, and under it a cell for each app in the dock's order
+ * ([AppCell]: its icon and its name), from edge to edge as every row; the one carried along ([moving]) lifted, with its arrows.
  */
 @Composable
-private fun DockOrder(apps: List<AllApp>, moving: String?, accent: Color, requester: (String) -> FocusRequester,
+private fun DockOrder(apps: List<AllApp>, moving: String?, hint: Boolean, modifier: Modifier, requester: (String) -> FocusRequester,
                       onFocused: () -> Unit, onClick: (AllApp) -> Unit, onStep: (AllApp, Int) -> Unit) {
     val rowState = rememberLazyListState()
-    Column(Modifier
-        .padding(top = Space.S28.dp)
-        .fillMaxWidth()
-        .glass(PANEL_RADIUS.dp)
-        .padding(horizontal = Space.S28.dp, vertical = Space.S20.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Caps(stringResource(R.string.all_apps_dock), 21, EYEBROW_INK)
-            HintWords(stringResource(if (moving != null) R.string.all_apps_dock_moving else R.string.all_apps_dock_hint),
-                Modifier.padding(start = Space.S24.dp), style = if (moving != null) Type.hint.copy(color = accent) else Type.hint)
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.padding(horizontal = GUTTER.dp)) {
+            RowHeading(stringResource(R.string.all_apps_dock))
+            if (hint) KeyCaps(stringResource(if (moving != null) R.string.all_apps_dock_moving else R.string.all_apps_dock_hint),
+                Modifier.align(Alignment.TopEnd).offset(y = -DOCK_HINT_UP.dp))
         }
-        // The chips keep a little room round the focused one as they slide along (the list's KeepRoom, its own). The row
-        // reaches past its edges into the card's margin, as far as its padding grows, so the chips stay where they were and
-        // the first one, grown with the focus and bumping at Left, is never cut by the row (the household, 14 December
-        // 2026: «el primer elemento seleccionado tiene un recorte y también en el efecto rebote»)
-        CompositionLocalProvider(LocalBringIntoViewSpec provides rememberKeepRoom((CHIP_ROOM + CHIP_REACH).dp, list = rowState)) {
-        LightRow(state = rowState, modifier = Modifier.reachPast(CHIP_REACH.dp, 0.dp),
-            contentPadding = PaddingValues(start = (4 + CHIP_REACH).dp, top = 16.dp, end = (32 + CHIP_REACH).dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-            itemsIndexed(apps, key = { _, app -> "chip-" + app.packageName }) { index, app ->
-                DockChip(app, lifted = moving == app.packageName, accent, onFocused = onFocused,
-                    modifier = Modifier
-                        .focusRequester(requester("chip-" + app.packageName))
-                        .nudge(first = index == 0, last = index == apps.lastIndex)
-                        .onPreviewKeyEvent { event ->
-                            if (moving != app.packageName || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when (event.key) {
-                                Key.DirectionLeft -> { onStep(app, -1); true }
-                                Key.DirectionRight -> { onStep(app, 1); true }
-                                Key.DirectionUp, Key.DirectionDown -> true
-                                else -> false
-                            }
-                        },
-                    onClick = { onClick(app) })
+        // The cells keep a little room round the focused one as they slide along (the list's KeepRoom, its own)
+        CompositionLocalProvider(LocalBringIntoViewSpec provides
+            rememberKeepRoom((GUTTER + Space.S24).dp, (GUTTER + SELECT_H).dp, list = rowState)) {
+            LightRow(state = rowState, modifier = Modifier.padding(top = HEADING_GAP.dp),
+                contentPadding = PaddingValues(start = GUTTER.dp, end = GUTTER.dp),
+                horizontalArrangement = Arrangement.spacedBy(Space.S12.dp)) {
+                itemsIndexed(apps, key = { _, app -> "chip-" + app.packageName }) { index, app ->
+                    AppCell(app.label, app.icon ?: app.banner, Color(app.colour), lifted = moving == app.packageName,
+                        onClick = { onClick(app) },
+                        modifier = Modifier
+                            .animateItem(fadeInSpec = null, placementSpec = Carries.place(), fadeOutSpec = null)
+                            .focusRequester(requester("chip-" + app.packageName))
+                            .nudge(first = index == 0, last = index == apps.lastIndex)
+                            .onPreviewKeyEvent { event ->
+                                if (moving != app.packageName || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionLeft -> { onStep(app, -1); true }
+                                    Key.DirectionRight -> { onStep(app, 1); true }
+                                    Key.DirectionUp, Key.DirectionDown -> true
+                                    else -> false
+                                }
+                            },
+                        onFocused = { if (it) onFocused() })
+                }
             }
         }
-        }
-        // The chip carried along keeps the focus as the chips change places, the row gliding with it
+        // The cell carried along keeps the focus as the cells change places, the row gliding with it
         LaunchedEffect(moving, apps) {
             val name = moving ?: return@LaunchedEffect
             val at = apps.indexOfFirst { it.packageName == name }
@@ -470,142 +452,18 @@ private fun DockOrder(apps: List<AllApp>, moving: String?, accent: Color, reques
     }
 }
 
-/** Room left round the dock's focused chip as its row slides. */
-private const val CHIP_ROOM = 40
-
-/**
- * How far the dock's row reaches past its edges into the card's margin (28): a chip up to 300 wide grows 9 at each side
- * with the focus ([Motion.ZOOM_CARD]) and bumps 6 more at the row's ends, where the row's own padding left 4.
- */
-private const val CHIP_REACH = 14
-
-/**
- * A chip of the dock's card (AllAppsActivity.rebuildDockStrip): the app's icon and name, at rest a faint fill in a light
- * rim, focused the app's one focus (the focus glass and its ring, a tile's zoom); the one carried along keeps the accent's
- * fill under it and its arrows.
- */
-@Composable
-private fun DockChip(app: AllApp, lifted: Boolean, accent: Color, onFocused: () -> Unit, modifier: Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p by cinemaFocus(focused)
-    Row(modifier
-        .pressed(onClick, null) {
-            focused = it
-            if (it) onFocused()
-        }
-        .graphicsLayer { focusRise(p, Grow.PIECE) }
-        .drawBehind {
-            val r = 22.dp.toPx()
-            if (lifted) drawRoundRect(accent.copy(alpha = .12f), cornerRadius = CornerRadius(r))
-            else rimmed(Home.serviceFill, r, Look.Dark.chipEdge, 1.6.dp.toPx(), 1f - p)
-            cinemaGlass(r, p)
-        }
-        .padding(start = Space.S16.dp, top = Space.S12.dp, end = Space.S24.dp, bottom = Space.S12.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        val colour = Color(app.colour)
-        Box(Modifier.size(CHIP_ICON.dp).clip(RoundedCornerShape(GLASS_RADIUS.dp)).background(colour)) {
-            AppPicture(app.icon ?: app.banner, Modifier.fillMaxSize())
-        }
-        // Its words and chevrons lit with the focus as they draw: the glide composes none of them
-        val ink = { if (lifted) Look.Dark.text else lerp(Look.Dark.body, Look.Dark.text, p) }
-        // Carried along, the kit's chevrons either side of its name: where Left and Right take it
-        if (lifted) Icon(Icons.chevronLeft, ink, CHIP_CHEVRON.dp, Modifier.padding(start = Space.S16.dp))
-        BasicText(app.label, Modifier.padding(start = if (lifted) Space.S8.dp else Space.S16.dp),
-            style = Type.chip, maxLines = 1, color = { ink() })
-        if (lifted) Icon(Icons.chevron, ink, CHIP_CHEVRON.dp, Modifier.padding(start = Space.S8.dp))
-    }
-}
-
 /** A row of a section's cards: Left and Right keep to it (a nudge at its ends), never jumping to another section. */
 @Composable
-private fun CardRow(row: List<AllApp>, dock: List<String>, accent: Color, quiet: Boolean, requester: (String) -> FocusRequester,
+private fun CardRow(row: List<AllApp>, dock: List<String>, modifier: Modifier, requester: (String) -> FocusRequester,
                     onOpen: (AllApp) -> Unit, onMenu: (AllApp) -> Unit, onFocused: (AllApp) -> Unit) {
-    Row(Modifier.padding(bottom = (AllAppsGrid.GAP - 2 * AllAppsGrid.PAD).coerceAtLeast(0).dp),
-        horizontalArrangement = Arrangement.spacedBy((AllAppsGrid.GAP).dp)) {
+    Row(modifier.padding(horizontal = GUTTER.dp), horizontalArrangement = Arrangement.spacedBy(AppCards.GAP.dp)) {
         row.forEachIndexed { index, app ->
-            AppCard(app, docked = app.packageName in dock, accent, quiet,
+            AppCard(app.label, app.banner, app.icon, Color(app.colour), onClick = { onOpen(app) },
                 modifier = Modifier
                     .focusRequester(requester(app.packageName))
                     .nudge(first = index == 0, last = index == row.lastIndex),
-                onClick = { onOpen(app) }, onLongClick = { onMenu(app) }, onFocused = { onFocused(app) })
+                app = app.packageName, onHome = app.packageName in dock && !app.hidden, quiet = app.hidden,
+                onLongClick = { onMenu(app) }, onFocused = { if (it) onFocused(app) })
         }
     }
-}
-
-/**
- * An app's card (AllAppsActivity.tile): its TV banner filling it, else its icon over its own colour with its name under;
- * a sheen and a fine rim over it, the accent's dot at its corner while it is on Inicio. With the focus, every card's: 6 %
- * larger and the ring round its frame; whole at rest, never dimmed beside the focused one, but for a hidden app's
- * ([quiet]), dim until the focus comes.
- */
-@Composable
-private fun AppCard(app: AllApp, docked: Boolean, accent: Color, quiet: Boolean, modifier: Modifier, onClick: () -> Unit,
-                    onLongClick: () -> Unit, onFocused: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p by cinemaFocus(focused)
-    val pad = AllAppsGrid.PAD
-    Box(modifier
-        .size(AllAppsGrid.CELL_W.dp, AllAppsGrid.CELL_H.dp)
-        .semantics { contentDescription = app.label }
-        .pressed(onClick, onLongClick) {
-            focused = it
-            if (it) onFocused()
-        }
-        .graphicsLayer { focusRise(p, Grow.CARD) }
-        .drawWithContent {
-            drawContent()
-            cinemaRing((AllAppsGrid.RADIUS + pad).dp.toPx(), p)
-        }) {
-        Box(Modifier
-            .padding(pad.dp)
-            .fillMaxSize()
-            .graphicsLayer { if (quiet) alpha = .45f + .55f * p }
-            .clip(RoundedCornerShape(AllAppsGrid.RADIUS.dp))) {
-            CardFace(app)
-        }
-        // The kit's finish over the card, an app tile's on Inicio: a fine line of light along its top, and the grain
-        Spacer(Modifier
-            .padding(pad.dp)
-            .fillMaxSize()
-            .drawBehind { tileFinish(AllAppsGrid.RADIUS.dp.toPx()) })
-        if (docked && !quiet) {
-            Spacer(Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = (-(pad + 12)).dp, y = (pad + 12).dp)
-                .size(AllAppsGrid.DOT.dp)
-                .drawBehind {
-                    drawCircle(Look.Dark.shade)
-                    drawCircle(accent, radius = size.minDimension / 2 - 2.dp.toPx())
-                })
-        }
-    }
-}
-
-/** A card's face: the banner whole over its frame's glass, else the icon and the name over the app's own colour. */
-@Composable
-private fun BoxScope.CardFace(app: AllApp) {
-    val banner = app.banner
-    if (banner != null) {
-        Spacer(Modifier.matchParentSize().background(LocalLook.current.glassTint))
-        AppPicture(banner, Modifier.matchParentSize(), ContentScale.Crop)
-        return
-    }
-    val colour = Color(app.colour)
-    Spacer(Modifier.matchParentSize().background(appGround(colour)))
-    val iconSide = (AllAppsGrid.CARD_H * .42f).toInt()
-    app.icon?.let { icon ->
-        Box(Modifier.align(Alignment.TopCenter).padding(top = (AllAppsGrid.CARD_H * .14f).dp).size(iconSide.dp)
-            .clip(RoundedCornerShape(GLASS_RADIUS.dp))) {
-            AppPicture(icon, Modifier.fillMaxSize())
-        }
-    }
-    BasicText(app.label, Modifier.align(if (app.icon != null) Alignment.BottomCenter else Alignment.Center)
-        .padding(start = Space.S16.dp, end = Space.S16.dp, bottom = if (app.icon != null) Space.S16.dp else 0.dp),
-        style = Type.cardName.copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis)
-}
-
-@Composable
-private fun AppPicture(picture: ImageBitmap?, modifier: Modifier, scale: ContentScale = ContentScale.Fit) {
-    picture ?: return
-    Image(picture, contentDescription = null, contentScale = scale, modifier = modifier)
 }

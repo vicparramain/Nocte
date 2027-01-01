@@ -15,89 +15,128 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 
 /**
- * Nocte's seven themes (the household's sketches, 28 December 2026), each a light: the colour of the focus's frame of
- * light, the selection's edge line, the primary button and the carousel's fill. The
- * premium sketch (that afternoon): the themes swap only the light, over one ground ([ground]). Penumbra, a warm candle
- * light, is the default. [title] is a name, the same in both languages; [accent] is the light (its old name, kept by
- * every screen that reads it).
+ * Brisa's two variants (the household's choice, 29 December 2026): Noche, for watching in the dark, and Día, for a room
+ * in daylight. Both are solid grounds and surfaces; only the window, the screensaver and the player show artwork whole.
  */
-enum class Theme(val title: String, val accent: Long) {
-    PENUMBRA("Penumbra", 0xFFF1DFBF),
-    LUNA("Luna", 0xFFCDDCF5),
-    MEDIANOCHE("Medianoche", 0xFF86A9FF),
-    FAROLA("Farola", 0xFFFFB45E),
-    NEON("Neón", 0xFFFF6AD5),
-    BOSQUE("Bosque", 0xFF86E0AD),
-    TERCIOPELO("Terciopelo", 0xFFFF7080);
+enum class Variant { NOCHE, DIA }
 
-    /** The ground under every theme: the premium sketch's base, #0b0c10. */
-    val ground: Long get() = 0xFF0B0C10
+/** What the household chose in Ajustes › Pantalla y aspecto: one variant, or Según la hora ([Looks.variantAt]). */
+enum class VariantChoice { NOCHE, DIA, HORA }
+
+/**
+ * Brisa's accents: the colour of the focus's ring, a chosen tick, a bar's progress and the one eyebrow over a title. Each
+ * has its tone over Noche ([night]), a deeper one over Día ([day]) and the ink that reads on it over Noche ([inkNight]).
+ * [title] is a name, the same in both languages. [IMAGEN] is «Sigue a la imagen»: the artwork's colour ([Brisa.accent]),
+ * Cielo's until a picture tells one. Cielo is the household's default (29 December 2026).
+ */
+enum class Accent(val title: String, val night: Long, val day: Long, val inkNight: Long) {
+    CIELO("Cielo", 0xFF45B5F2, 0xFF1570C2, 0xFF04121C),
+    AURORA("Aurora", 0xFF36D4B7, 0xFF0A8270, 0xFF03140F),
+    AMBAR("Ámbar", 0xFFF6B140, 0xFFA65E00, 0xFF1A0F00),
+    CORAL("Coral", 0xFFFF6F80, 0xFFC43049, 0xFF22050A),
+    LAVANDA("Lavanda", 0xFFAC97FF, 0xFF6445D4, 0xFF100826),
+    GRAFITO("Grafito", 0xFFC8CFD7, 0xFF38414B, 0xFF0B0D10),
+    IMAGEN("", 0xFF45B5F2, 0xFF1570C2, 0xFF04121C);
+
+    companion object {
+        /** The six that are colours of their own, for a chooser: every one but [IMAGEN]. */
+        val fixed: List<Accent> get() = entries.filter { it != IMAGEN }
+
+        /** The fixed accent nearest [colour], measured in OkLab (an old theme's light, as the household's setting moves). */
+        fun nearest(colour: Color): Accent = fixed.minBy { okDistance(Color(it.night), colour) }
+    }
 }
 
 /**
- * One theme: every colour a screen draws comes from here, never a literal (Kodyfin's rule, kept). The page's
- * surfaces are the theme's ground lifted towards white as Oscuro's were from its own (a card 4.5 %, a panel 2 %,
- * a line 14.7 %); the text is Oscuro's. Every theme is dark, so [light] is always false: Claro's branches wait
- * for their screens' phase to go.
+ * One look: every colour a screen draws comes from here, never a literal (Kodyfin's rule, kept). Brisa's tokens
+ * (native/docs/look.md): the ground ([ground]), the floating surfaces (a sheet, a panel, a menu: [panel]), the pieces on
+ * them (a button, a chip, a card's ground: [surface]) and a focused piece's ([raised]); the words' four tones ([text],
+ * [body], [meta], [quiet]); the primary button's fill and its ink ([fill], [onFill]); the accent and the ink on it.
+ * [choice] is what the household chose, [variant] what it is now.
  */
-class Look(val theme: Theme) {
-    val ground = Color(theme.ground)
-    val surface = lift(theme.ground, .045f)
-    val panel = lift(theme.ground, .02f)
-    val text = Color(0xFFF3F0EA)
-    val body = Color(0xFFD7D4CE)
-    val meta = Color(0xFFA8A59F)
-    val quiet = Color(0xFF8E8B86)
-    val line = lift(theme.ground, .147f)
-    /** What reads on a light fill or on the accent: the theme's own ground. */
-    val ink = Color(theme.ground)
-    val fill = Color(0xFFF4F5F7)
-    val hair = Color(0x1AFFFFFF)
-    val on = Color(0x24FFFFFF)
-    /** The lift under a focused card: its two shadows' colours (docs/redesign: --lift). */
-    val liftFar = Color(0xC7000000)
-    val liftNear = Color(0x80000000)
-    val light = false
-    val accent = Color(theme.accent)
-    /**
-     * What marks a state on artwork and video at rest: bars of progress, eyebrows, checks, the chosen rating, the volume,
-     * the mark's star. White: the theme's light is the focus's and the primary action's alone (the household, 28 December
-     * 2026: «no uses luz de manera excesiva porque le quita sensación premium, hazlo solo de forma estratégica»).
-     */
-    val accentOnArt = Color.White
-    /** A streak's flame (Tu resumen's Racha): amber whatever the theme. */
+class Look(val variant: Variant = Variant.NOCHE, val accentChoice: Accent = Accent.CIELO,
+           val choice: VariantChoice = if (variant == Variant.DIA) VariantChoice.DIA else VariantChoice.NOCHE) {
+    private val day = variant == Variant.DIA
+
+    /** Whether it is Día: what was drawn white for the night is drawn in [text] here (a logo on the ground). */
+    val light = day
+    /** A name for what is baked once a look (a page's shades, the ground). */
+    val key: String = "${variant.name}-${accentChoice.name}"
+
+    val ground = Color(if (day) 0xFFE9EDF2 else 0xFF05070A)
+    /** A floating surface: a sheet, a panel, a menu, a dialog, the dock. */
+    val panel = Color(if (day) 0xFFF7F9FB else 0xFF11151A)
+    /** A piece: a button, a chip, a field, a key, a card's ground. */
+    val surface = Color(if (day) 0xFFFFFFFF else 0xFF191E25)
+    /** A focused piece's fill. */
+    val raised = Color(if (day) 0xFFFFFFFF else 0xFF262D36)
+    /** A row's ground set into a panel (Ajustes' cards). */
+    val inset = Color(if (day) 0xFFF1F4F7 else 0xFF1B2128)
+    /** A switch's or a slider's track, its line, and a switch's knob when off. */
+    val track = Color(if (day) 0xFFE4E9EE else 0xFF2A313A)
+    val trackLine = Color(if (day) 0xFF8E98A3 else 0xFF4A535E)
+    val knob = Color(if (day) 0xFF66707B else 0xFFA7B0BA)
+    val text = if (day) Color(0xFF0E1318) else Night.text
+    val body = if (day) Color(0xFF36404B) else Night.body
+    val meta = Color(if (day) 0xFF56606B else 0xFF99A2AD)
+    val quiet = Color(if (day) 0xFF717B86 else 0xFF78818C)
+    /** The primary button's fill (white over Noche, ink over Día: the accent belongs to the focus), and its words. */
+    val fill = Color(if (day) 0xFF0E1318 else 0xFFF4F6F8)
+    val onFill = Color(if (day) 0xFFFFFFFF else 0xFF0A0D11)
+    val danger = Color(if (day) 0xFFCF3339 else 0xFFFF6B6B)
+    val live = Color(if (day) 0xFFE0263C else 0xFFF0384D)
+    /** A surface's rim, all round, and its light along the top. */
+    val edge = Color(if (day) 0x16101828 else 0x0FFFFFFF)
+    val hi = Color(if (day) 0xFFFFFFFF else 0x16FFFFFF)
+    /** The chosen one's quiet frame (1.5 px) and its fill: never the accent, which is the focus's. */
+    val chosenLine = Color(if (day) 0x66101828 else 0x5CFFFFFF)
+    val chosenFill = text.copy(alpha = .07f)
+    /** A card's rim over its picture (Brisa's .card::after: white .085 over Noche, .1 over Día). */
+    val rim = Color(if (day) 0x1AFFFFFF else 0x16FFFFFF)
+    /** A divider between parts of a surface. */
+    val line = Color(if (day) 0x24101828 else 0x1AFFFFFF)
+    val hair = edge
+    val on = chosenFill
+    /** The shadows' colour: black over Noche, a cool slate over Día. */
+    val shade = Color(if (day) 0xFF101828 else 0xFF000000)
+    /** How strong the accent's halo round a focused thing is. */
+    val glow = if (day) .34f else .5f
+
+    /** The accent now, without the artwork's ([Brisa.accent] reads that), and the ink that reads on it. */
+    val accent = accentOn(null)
+    val onAccent = if (day) Color.White else Color(accentChoice.inkNight)
+
+    /** The accent over [art] (Sigue a la imagen: the artwork's colour, lit for Noche, deepened 42 % for Día). */
+    fun accentOn(art: Color?): Color {
+        val night = if (accentChoice == Accent.IMAGEN && art != null) artAccent(art) else Color(accentChoice.night)
+        return when {
+            !day -> night
+            accentChoice == Accent.IMAGEN && art != null -> lerp(night, Color.Black, .42f)
+            else -> Color(accentChoice.day)
+        }
+    }
+
+    /** What reads on the primary button and on a light fill. */
+    val ink = onFill
+    /** The old glass's names: the floating surface, a row's ground and the rim. */
+    val glass = panel
+
+    /** A streak's flame (Tu resumen's Racha): amber whatever the look. */
     val flame = Color(0xFFFFC15C)
 
     /**
-     * Nocte's one glass ([Modifier.glass], cristal honesto: the household, 29 December 2026), the same in every theme: Panel
-     * rápido's translucent tint, a touch denser so its words read over a white page with nothing dimmed behind it
-     * (GlassTest: the text at 4.5:1 at least, the quieter lines at 3:1).
+     * The accent's own two values, whatever the variant: its Noche light and its Día value (Nocte's mark: its light, and
+     * where the light ends in Día). Sigue a la imagen's are Cielo's, the mark's colour of its own.
      */
-    val glass = Color(0xC4111216)
-    /** A row's tint inside a panel of glass (Ajustes' rows, a card's frame under its banner): the premium sketch's .46. */
-    val glassTint = Color(0x75121318)
-    /** What reads on the light (the primary button, a chosen theme's word): a warm near-black. */
-    val onLight = Color(0xFF15120E)
-    /** A faint rim, for the few pieces that still draw their own (the wizard's, Ajustes › El tiempo's field). */
-    val glassEdge = Color(0x24FFFFFF)
+    val accentNight: Color get() = Color(accentChoice.night)
+    val accentDay: Color get() = Color(accentChoice.day)
 
-    /**
-     * Nocte's brand (native/docs/brand/marca.html, A · Eclipse), the same in every theme: the crescent's warm light,
-     * from [lightHigh] at its brightest to [light]; the disc, [disc] where the light falls on it to [discDeep]; the
-     * night it lies on in the icon (from [iconTop]) and the banner (from [nightGlow]), into [night]; the wordmark
-     * [word]. The warm light appears once, in the mark (res/drawable/brand_mark.xml and the pictures
-     * native/tools/brand.py draws): nothing else in the app takes it.
-     */
-    object Brand {
-        val lightHigh = Color(0xFFFFF7EA)
-        val light = Color(0xFFF1DFBF)
-        val disc = Color(0xFF262F40)
-        val discDeep = Color(0xFF0C1017)
-        val iconTop = Color(0xFF1A2130)
-        val nightGlow = Color(0xFF1A2232)
-        val night = Color(0xFF0C0F15)
-        val word = Color(0xFFFFFFFF)
-    }
+    override fun equals(other: Any?): Boolean =
+        other is Look && other.variant == variant && other.accentChoice == accentChoice && other.choice == choice
+
+    override fun hashCode(): Int = (variant.ordinal * 31 + accentChoice.ordinal) * 31 + choice.ordinal
+
+    override fun toString(): String = "Look($key, $choice)"
 
     /**
      * Nocte's night, the canvas where nothing has a picture yet (the first-run wizard, Inicio with the apps alone, the
@@ -109,6 +148,16 @@ class Look(val theme: Theme) {
         val glow = Color(0xFF1A2232)
         val middle = Color(0xFF0C0F15)
         val deep = Color(0xFF07080B)
+        /** The ground under the splash and Nocte's cover at its start (res/values/colors.xml's brand_night). */
+        val cover = middle
+        /** Nocte's mark's night, the disc that covers its light (native/docs/brand/marca.html), and its fine rim. */
+        val mark = Color(0xFF090C11)
+        val markRim = Color(0x1AFFFFFF)
+        /** The ground of Buenas noches (docs/brisa: buenas-noches), the darkest there is: the TV is about to go off. */
+        val last = Color(0xFF020305)
+        /** Noche's words, on the night whatever the variant (the cover at the start, as Android's splash is the night). */
+        val text = Color(0xFFF4F6F8)
+        val body = Color(0xFFC2C9D2)
     }
 
     /**
@@ -124,74 +173,34 @@ class Look(val theme: Theme) {
         val rim = Color(0x1FFFFFFF)
         val shadow = Color(0x66000000)
         val letter = Color(0xFFFFFFFF)
-        /** A watched title's disc (.seen: rgba(10,11,14,.66) inside a rim of .18) and its white tick. */
-        val seen = Color(0xA80A0B0E)
-        val seenRim = Color(0x2EFFFFFF)
-        val seenTick = Color(0xFFFFFFFF)
+        /** A watched title's mark (Brisa's .seen): a white disc, its tick in ink, its shadow (black .4). */
+        val seen = Color(0xFFFFFFFF)
+        val seenTick = Color(0xFF0A0D11)
+        val seenShade = Color(0x66000000)
     }
 
-    /** Text and marks over artwork with its dark scrim, the same in every theme: Nocte's warm whites. */
+    /**
+     * What lies on a picture whatever the variant: the shade under a caption, and the waiting moon's disc over artwork and video.
+     */
     object Dark {
-        val text = Color(0xFFF3F0EA)
-        val body = Color(0xFFD7D4CE)
-        val meta = Color(0xFFA8A59F)
         val shade = Color(0xC706070A)
-        val chip = Color(0x9E0A0B0E)
-        val chipEdge = Color(0x24FFFFFF)
         val track = Color(0x47FFFFFF)
-        val quiet = Color(0xFF8E8B86)
-        /** A focused control's ink on its light fill (.ppill.f, .rowx.f) and its small line (.rowx.f small). */
-        val ink = Color(0xFF0A0B0E)
-        val inkNote = Color(0xFF4A4F59)
-        /** Ponme al día's paragraphs (PonmeAlDia: #E6E8EC). */
-        val recap = Color(0xFFE6E8EC)
     }
 
     /**
      * The player's layers over the video, the same in every mode (docs/redesign: Reproductor's .osdt and .osdb, .seek;
-     * ReproductorPausa's dim). Its glass is Vesper Home's (player/VideoGlass.kt).
+     * ReproductorPausa's dim).
      */
     object Player {
-        val topShade = Color(0x9E000000)
-        val bottomShade = Color(0xCC000000)
-        val bottomMid = Color(0x8C000000)
-        val track = Color(0x3DFFFFFF)
-        val tick = Color(0x99FFFFFF)
-        val segment = Color(0x8CFFFFFF)
         val knobShadow = Color(0x80000000)
-        /** The pause screen's dim, from the left: .86, .74, .40, .30. */
-        val pause = listOf(Color(0xDB050608), Color(0xBD050608), Color(0x66050608), Color(0x4D050608))
-        /** The age rating's rim over the video (ReproductorInfo's .badge). */
-        val badgeRing = Color(0xFF5A5F69)
         /** The Temporizador's end: the picture fades to this black before playback stops. */
         val night = Color(0xFF000000)
-        /** Ponme al día's dim over the paused frame or the title's backdrop, from the left: .94, .90, .72. */
-        val recapDim = listOf(Color(0xF0050608), Color(0xE6050608), Color(0xB8050608))
-        /** The end panel's scrim over the credits (ReproductorFinal), from its top: clear, .92 at 38 %, .96 at the foot. */
-        val endScrim = listOf(Color(0x000E0F14), Color(0xEB0E0F14), Color(0xF50E0F14))
     }
 
     /**
-     * En directo's marks, the same in every mode as they lie on art or on the video (docs/redesign: Directo, Guia,
-     * DirectoReproductor): the live chip and its red dot, a card's small line and big letters, the player's list.
+     * En directo's tones, the same in every mode, as they lie on art.
      */
     object Live {
-        /** The chip (.live): dark glass (.62) inside a light rim (.14), the dot (#FF5A5F) glowing. */
-        val chip = Color(0x9E0A0B0E)
-        val chipEdge = Color(0x24FFFFFF)
-        val dot = Color(0xFFFF5A5F)
-        /** Over a card's name (.chn small, white .78), and the big letters of a channel with no picture (.neutral b, .10). */
-        val cardNote = Color(0xC7FFFFFF)
-        val letters = Color(0x1AFFFFFF)
-        /** The dark under a channel's logo where it has one (ServiceMark's ground). */
-        val logoGround = Color(0xFF16181D)
-        /** The light tile under a logo the dark would swallow (a black or navy disc): the one the measure weighs it on. */
-        val logoPaper = Color(0xFFE9EBEF)
-        /** The rim of a card's corner mark (.slogo: white .22). */
-        val markRing = Color(0x38FFFFFF)
-        /** The strip's divider (border-top .10) and its progress track (.24). */
-        val divider = Color(0x1AFFFFFF)
-        val track = Color(0x3DFFFFFF)
         /**
          * The tones of what has no picture (a channel's card and mark, a title's made cover): the light, the middle and
          * the dark stop. Nocte's night (the household's sketches, 28 December 2026: their invented posters' slate, sage,
@@ -210,16 +219,6 @@ class Look(val theme: Theme) {
         )
 
         fun tone(index: Int): List<Color> = tones[Math.floorMod(index, tones.size)]
-    }
-
-    /**
-     * A title's own cover where it has no picture (MadeCoverArt), on a channel's tone in every mode: the shade at its foot
-     * (black .60), its kind and year (white .78) and its name.
-     */
-    object Cover {
-        val shade = Color(0x99000000)
-        val line = Color(0xC7FFFFFF)
-        val name = Color(0xFFFFFFFF)
     }
 
     /**
@@ -249,36 +248,121 @@ class Look(val theme: Theme) {
     }
 }
 
-private fun lift(ground: Long, white: Float): Color = lerp(Color(ground), Color.White, white)
+/**
+ * The artwork's colour as an accent over Noche (Sigue a la imagen): its hue at a ring's strength and light, so a muddy
+ * picture still gives a clear ring; a picture with hardly any colour gives Grafito's.
+ */
+internal fun artAccent(art: Color): Color {
+    val max = maxOf(art.red, art.green, art.blue)
+    val min = minOf(art.red, art.green, art.blue)
+    if (max - min < .05f) return Color(Accent.GRAFITO.night)
+    val d = max - min
+    val hue = when (max) {
+        art.red -> ((art.green - art.blue) / d).mod(6f)
+        art.green -> (art.blue - art.red) / d + 2f
+        else -> (art.red - art.green) / d + 4f
+    } * 60f
+    return Color.hsl(hue, ART_SATURATION, ART_LIGHT)
+}
 
-val LocalLook = staticCompositionLocalOf { Look(Theme.PENUMBRA) }
+private const val ART_SATURATION = .78f
+private const val ART_LIGHT = .64f
+
+/** Two colours' distance in OkLab, a perceptual one. */
+internal fun okDistance(a: Color, b: Color): Float {
+    val x = okLab(a)
+    val y = okLab(b)
+    return kotlin.math.sqrt((x[0] - y[0]).let { it * it } + (x[1] - y[1]).let { it * it } + (x[2] - y[2]).let { it * it })
+}
+
+private fun okLab(c: Color): FloatArray {
+    fun lin(v: Float) = if (v <= .04045f) v / 12.92f else Math.pow(((v + .055f) / 1.055f).toDouble(), 2.4).toFloat()
+    val r = lin(c.red)
+    val g = lin(c.green)
+    val b = lin(c.blue)
+    val l = Math.cbrt((.4122214708f * r + .5363325363f * g + .0514459929f * b).toDouble()).toFloat()
+    val m = Math.cbrt((.2119034982f * r + .6806995451f * g + .1073969566f * b).toDouble()).toFloat()
+    val s = Math.cbrt((.0883024619f * r + .2817188376f * g + .6299787005f * b).toDouble()).toFloat()
+    return floatArrayOf(.2104542553f * l + .7936177850f * m - .0040720468f * s,
+        1.9779984951f * l - 2.4285922050f * m + .4505937099f * s,
+        .0259040371f * l + .7827717662f * m - .8086757660f * s)
+}
+
+val LocalLook = staticCompositionLocalOf { Look() }
 
 /**
- * The household's theme, kept on the device (Ajustes › Pantalla y aspecto): Penumbra until chosen, and in place of a
- * name no theme has any more (Vesper Home's eight, Mono the household's until 28 December 2026). The modes' and accents'
- * old keys are dropped at the first save. [follows]: El color sigue a la imagen, the glass taking a breath of the
- * artwork's colour (on until said otherwise).
+ * The household's look, kept on the device (Ajustes › Pantalla y aspecto): the variant chosen (Noche, Día or Según la
+ * hora), the accent (Cielo until chosen), [ground], the desktop's, and [follows], Tinte de la imagen (the ground takes a little of the window's
+ * colour; on until said otherwise). An old theme (Nocte's seven, 28 December 2026) becomes Noche with its light's nearest
+ * accent the first time it is read, and its key goes.
  */
 object Looks {
     private const val FILE = "look"
     private const val FOLLOWS = "follows"
+    private const val VARIANT = "variant"
+    private const val ACCENT = "accent"
+    private const val THEME = "theme"
+    private const val GROUND = "ground"
+    /** Día from this hour to [NIGHT_FROM], under Según la hora. */
+    const val DAY_FROM = 8
+    const val NIGHT_FROM = 20
 
-    /** El color sigue a la imagen, read where the glass draws, so a change shows at once. */
+    /** Tinte de la imagen, read where the ground draws, so a change shows at once. */
     var follows by mutableStateOf(true)
+        private set
+
+    /** The desktop's ground (Fondo del escritorio), Cordillera until said otherwise. */
+    var ground by mutableStateOf(DeskGround.CORDILLERA)
         private set
 
     fun load(context: Context): Look {
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         follows = prefs.getBoolean(FOLLOWS, true)
-        return Look(theme(prefs.getString("theme", null)))
+        ground = DeskGround.entries.firstOrNull { it.name == prefs.getString(GROUND, null) } ?: DeskGround.CORDILLERA
+        val choice = VariantChoice.entries.firstOrNull { it.name == prefs.getString(VARIANT, null) }
+        val accent = Accent.entries.firstOrNull { it.name == prefs.getString(ACCENT, null) }
+        if (choice != null) return look(choice, accent ?: Accent.CIELO)
+        // Never saved since Brisa: an old theme, if one was chosen, becomes Noche and its nearest accent
+        val moved = look(VariantChoice.NOCHE, accentOf(prefs.getString(THEME, null)))
+        if (prefs.contains(THEME)) save(context, moved)
+        return moved
     }
 
-    /** The theme saved as [name], Penumbra for none or an old one. */
-    fun theme(name: String?): Theme = Theme.entries.firstOrNull { it.name == name } ?: Theme.PENUMBRA
+    /** [choice] and [accent] as a look now: Según la hora's variant by the clock ([variantAt]). */
+    fun look(choice: VariantChoice, accent: Accent, now: Long = System.currentTimeMillis()): Look =
+        Look(variantAt(choice, now), accent, choice)
+
+    /** The same choices at [now]: another variant once Según la hora's hour turns, else [look] itself. */
+    fun at(look: Look, now: Long = System.currentTimeMillis()): Look =
+        if (look.choice != VariantChoice.HORA) look else look(look.choice, look.accentChoice, now).let { if (it == look) look else it }
+
+    /** The variant [choice] gives at [now]: Según la hora's is Día from [DAY_FROM] to [NIGHT_FROM]. */
+    fun variantAt(choice: VariantChoice, now: Long): Variant = when (choice) {
+        VariantChoice.NOCHE -> Variant.NOCHE
+        VariantChoice.DIA -> Variant.DIA
+        VariantChoice.HORA -> {
+            val hour = java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY)
+            if (hour in DAY_FROM until NIGHT_FROM) Variant.DIA else Variant.NOCHE
+        }
+    }
+
+    /** An old theme's accent: its light's nearest; Cielo for none or a name no theme had. */
+    fun accentOf(theme: String?): Accent = OLD_THEMES[theme]?.let { Accent.nearest(Color(it)) } ?: Accent.CIELO
+
+    /** Nocte's seven themes' lights (28 December 2026), for the move ([accentOf]). */
+    private val OLD_THEMES = mapOf("PENUMBRA" to 0xFFF1DFBF, "LUNA" to 0xFFCDDCF5, "MEDIANOCHE" to 0xFF86A9FF,
+        "FAROLA" to 0xFFFFB45E, "NEON" to 0xFFFF6AD5, "BOSQUE" to 0xFF86E0AD, "TERCIOPELO" to 0xFFFF7080)
 
     fun save(context: Context, look: Look) {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putString("theme", look.theme.name).remove("mode").remove("accent").apply()
+            .putString(VARIANT, look.choice.name).putString(ACCENT, look.accentChoice.name)
+            .remove(THEME).remove("mode").apply()
+    }
+
+    /** The desktop on [chosen] from now on. */
+    fun stand(context: Context, chosen: DeskGround) {
+        ground = chosen
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(GROUND, chosen.name).apply()
     }
 
     fun follow(context: Context, on: Boolean) {
@@ -290,19 +374,18 @@ object Looks {
 /**
  * A screen drawn in the boards' pixels: docs/redesign draws every screen at 1920x1080, and inside a
  * Board one dp is one of those pixels, so a measure is copied from a board as it is (1.dp at 1080p
- * is a pixel of the TV's picture, whatever density the device reports).
+ * is a pixel of the TV's picture, whatever density the device reports). The look's words and the
+ * kit's palette follow [look] ([Brisa.use]).
  */
 @Composable
 fun Board(look: Look = LocalLook.current, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     val widthDp = LocalConfiguration.current.screenWidthDp
     val board = remember(density.density, widthDp) { Density(density.density * widthDp / BOARD_WIDTH, fontScale = 1f) }
-    val styles = remember(look) { Styles(look) }
-    FocusLight.color = look.accent
-    CompositionLocalProvider(LocalDensity provides board, LocalLook provides look, LocalStyles provides styles) {
+    Brisa.use(look)
+    CompositionLocalProvider(LocalDensity provides board, LocalLook provides look) {
         content()
     }
 }
 
 const val BOARD_WIDTH = 1920f
-const val BOARD_HEIGHT = 1080f

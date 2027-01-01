@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ahora no y la ciudad del tiempo escrita en Ajustes: la interfaz en español, de tú. -->
 <resources>
-    <string name="ahora_welcome_note">Ahora no: Inicio solo con tus apps, para un día en que tu Jellyfin no responde. Lo conectas cuando quieras en Ajustes › Configuración.</string>
-    <string name="ahora_alone_title">Tus apps, por ahora sin Jellyfin</string>
-    <string name="ahora_alone_note">En directo, Música y Juegos van como siempre. Para conectar tu Jellyfin: Ajustes › Configuración › Volver a configurar.</string>
+    <string name="ahora_welcome_note">Ahora no: Inicio sin Jellyfin, con la tele en directo, tus apps y tu música. Lo conectas cuando quieras en Ajustes › Configuración.</string>
 
     <string name="weather_group">El tiempo</string>
     <string name="weather_city_row">Ciudad del tiempo</string>
@@ -18,6 +16,7 @@
     <string name="weather_city_failed">La búsqueda no ha respondido. Prueba de nuevo en un momento.</string>
     <string name="weather_city_note">Escribe su nombre y pulsa buscar en el teclado. Los lugares son de Open-Meteo, que solo recibe el nombre; la ciudad se queda en esta tele.</string>
     <string name="cover_network">Esperando a la red…</string>
+    <string name="cover_desk">Preparando tu escritorio…</string>
     <string name="cover_jellyfin">Conectando con tu Jellyfin…</string>
     <string name="away_jellyfin_title">Jellyfin no responde ahora</string>
     <string name="away_jellyfin_note">En directo, Música, Juegos y tus apps van como siempre. Nocte sigue intentándolo y traerá tus títulos en cuanto responda.</string>

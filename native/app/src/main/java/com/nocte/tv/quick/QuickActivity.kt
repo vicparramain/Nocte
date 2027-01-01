@@ -1,6 +1,5 @@
 package com.nocte.tv.quick
 
-import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.ComponentName
 import android.content.Intent
@@ -20,6 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.runtime.collectAsState
+import com.nocte.tv.Edition
+import com.nocte.tv.apps.AdbShell
+import com.nocte.tv.system.TvShell
+import com.nocte.tv.NocteApp
+import com.nocte.tv.Older
+import com.nocte.tv.keys.KeyService
+import com.nocte.tv.sonos.Eq
 import com.nocte.tv.MainActivity
 import com.nocte.tv.Out
 import com.nocte.tv.Quiet
@@ -27,14 +34,17 @@ import com.nocte.tv.R
 import com.nocte.tv.jellyfin.Kind
 import com.nocte.tv.player.Playback
 import com.nocte.tv.player.Sleep
+import com.nocte.tv.ui.AjustesOpening
 import com.nocte.tv.ui.SystemPages
 import com.nocte.tv.ui.NocteTheme
 import com.nocte.tv.ui.look.Board
 import com.nocte.tv.ui.look.LocalLook
 import com.nocte.tv.ui.look.Looks
+import com.nocte.tv.ui.look.WarmLight
 import com.nocte.tv.weather.Weather
 import com.nocte.tv.weather.WeatherKeeper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,10 +67,17 @@ class QuickActivity : ComponentActivity() {
     private var sound by mutableStateOf(Sound(level = 0, max = 0, muted = false, fixed = true))
     private var picture by mutableStateOf(Picture(height = null, hdr = null, matches = false))
     private var playback by mutableStateOf<Playback?>(null)
-    /** Nocte's pages under it as it opened, with their clock ([QuickHooks.pagesBehind]): it shows none of its own. */
-    private var pagesBehind by mutableStateOf(false)
+    private var sleep by mutableStateOf<SleepState?>(null)
+    private lateinit var near: NearbySearch
+    /** The Wi-Fi's networks, while their page shows (NocteOS, [TvShell]); null where the tile opens Android's own page. */
+    private var networks by mutableStateOf<NetworksState?>(null)
+    private var hearing: Job? = null
     /** A page of Android's opened from the panel: the stop it brings is not a leave. */
     private var away = false
+    /** Bluetooth's list shows: what is near is looked for, once Android lets Nocte. */
+    private var looking = false
+    /** Reposo or Ajustes was chosen: asked of Nocte once the panel is gone. */
+    private var next: String? = null
     /** On the screen since its last start: a second open then closes it. */
     private var visible = false
     private var stopNetwork: () -> Unit = {}
@@ -73,9 +90,15 @@ class QuickActivity : ComponentActivity() {
         net = reader.network()
         bluetooth = reader.bluetooth()
         sound = reader.sound()
-        picture = reader.picture(display)
+        picture = reader.picture(Older.display(this))
         playback = QuickHooks.playback()
-        pagesBehind = QuickHooks.pagesBehind()
+        sleep = sleepNow()
+        near = NearbySearch(this)
+        networks = if (TvShell.ready(this)) NetworksState() else null
+        // The household's Sonos soundbar's two, where one answers as the panel opens: a tile never comes or goes under the focus
+        val soundbar = if (Edition.SOUNDBAR) NocteApp.of(this).soundbar else null
+        val sonos = soundbar?.state?.value?.takeIf { it.known && it.answers }?.let { soundbar.state }
+        if (sonos != null) lifecycleScope.launch { soundbar.refresh() }
         Out.i("quick: opened by ${intent.getStringExtra(QuickLaunch.EXTRA_FROM) ?: "?"} ${summary()}")
         val look = Looks.load(this)
         setContent {
@@ -94,10 +117,12 @@ class QuickActivity : ComponentActivity() {
                         val shown = playback
                         // Its own window: its own root bumps at the panel's edges (ui/look/Bump.kt)
                         Box(Modifier.edgeBumps()) {
-                            // One clock on the screen: over Nocte's pages theirs, at the top right
-                            QuickPanel(QuickState(net, bluetooth, sound, picture), shown?.let { sleepOf(it) }, QuickHooks.soundbar,
-                                actions, open, behindOf(shown), now, weather, onBack = ::close, onClosed = ::leave,
-                                clock = !pagesBehind)
+                            QuickPanel(QuickState(net, bluetooth, sound, picture), sleep, QuickHooks.soundbar,
+                                sonos?.collectAsState()?.value, near.state, networks, actions, open, behindOf(shown),
+                                panelKeys(shown != null, mayTurnOff = Edition.HOME && KeyService.current != null), now, weather,
+                                onBack = ::close, onClosed = ::leave)
+                            // Its own pixels alone: what plays behind it is never touched
+                            WarmLight(free = shown == null)
                         }
                     }
                 }
@@ -111,6 +136,7 @@ class QuickActivity : ComponentActivity() {
                     bluetooth = withContext(Dispatchers.Default) { reader.bluetooth() }
                     sound = reader.sound()
                     playback = QuickHooks.playback()
+                    sleep = sleepNow()
                 }
             }
         }
@@ -129,11 +155,12 @@ class QuickActivity : ComponentActivity() {
             away = false
             bluetooth = reader.bluetooth()
             sound = reader.sound()
-            picture = reader.picture(display)
+            picture = reader.picture(Older.display(this))
         }
     }
 
     override fun onStop() {
+        near.stop()
         stopNetwork()
         stopNetwork = {}
         visible = false
@@ -153,7 +180,7 @@ class QuickActivity : ComponentActivity() {
             open = false
         } else {
             Out.i("quick: opened again by $from")
-            pagesBehind = QuickHooks.pagesBehind()
+            next = null
             open = true
         }
     }
@@ -161,6 +188,8 @@ class QuickActivity : ComponentActivity() {
     /** Every key: the background work waits for a moment without any, as in MainActivity. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         Quiet.touch()
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) com.nocte.tv.ui.look.Moves.key()
+        com.nocte.tv.ui.look.Sounds.key(event)
         return super.dispatchKeyEvent(event)
     }
 
@@ -172,9 +201,10 @@ class QuickActivity : ComponentActivity() {
         val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
         Out.i("quick: nearby devices ${if (granted) "granted" else "refused"}")
         bluetooth = reader.bluetooth()
+        if (looking) near.start()
     }
 
-    /** Back: the panel goes out (160 ms), then the window. */
+    /** Back: the panel is lifted off, then the window. */
     private fun close() {
         Out.i("quick: closed")
         open = false
@@ -182,6 +212,8 @@ class QuickActivity : ComponentActivity() {
 
     private fun leave() {
         if (isFinishing) return
+        next?.let(::nocte)
+        next = null
         finish()
         if (Build.VERSION.SDK_INT < 34) {
             @Suppress("DEPRECATION")
@@ -208,6 +240,23 @@ class QuickActivity : ComponentActivity() {
             delay(SOUND_SETTLE_MS)
             sound = reader.sound()
         }
+    }
+
+    /** The networks as Android last heard them, at once, then as it hears them now. */
+    private suspend fun hearNetworks() {
+        val read = { shell: AdbShell ->
+            val near = Networks.near(shell.run(Networks.NEAR).out)
+            val kept = Networks.kept(shell.run(Networks.KEPT).out)
+            Networks.list(near, kept, net.name, reader::signal)
+        }
+        networks = networks?.copy(looking = true)
+        val first = TvShell.use(this, "the networks") { shell -> read(shell).also { shell.run(Networks.SCAN) } }
+        networks = NetworksState(looking = first != null, found = first ?: networks?.found.orEmpty())
+        if (first == null) return
+        delay(HEAR_MS)
+        val found = TvShell.use(this, "the networks again", read)
+        networks = NetworksState(looking = false, found = found ?: first)
+        Out.i("quick: ${networks?.found?.size} networks, ${networks?.found?.count { it.kept.isNotEmpty() }} of them kept")
     }
 
     /** One of Android's pages (ui/AjustesAndroid.kt's), over the panel: Back comes back here. */
@@ -238,9 +287,45 @@ class QuickActivity : ComponentActivity() {
             refreshSoon()
         }
 
+        override fun flip(eq: Eq) {
+            if (Edition.SOUNDBAR) NocteApp.of(this@QuickActivity).soundbar.flip(eq)
+        }
+
         override fun network() = page(R.string.android_network, "network")
 
+        override fun hear(on: Boolean) {
+            hearing?.cancel()
+            hearing = if (on) lifecycleScope.launch { hearNetworks() } else null
+        }
+
+        override fun forget(network: Network) {
+            hearing?.cancel()
+            hearing = lifecycleScope.launch {
+                TvShell.use(this@QuickActivity, "a network forgotten") { shell -> network.kept.forEach { shell.run(Networks.forget(it)) } }
+                hearNetworks()
+            }
+        }
+
         override fun device(device: Device) = openDevice(device)
+
+        override fun look(on: Boolean) {
+            looking = on
+            when {
+                !NearbySearch.POSSIBLE -> Unit
+                !on -> near.stop()
+                near.allowed() -> near.start()
+                else -> {
+                    away = true
+                    requestPermissions(NearbySearch.NEEDED, ASK_BLUETOOTH)
+                }
+            }
+        }
+
+        // Android asks to confirm it in a window of its own, over the panel
+        override fun pair(near: Near) {
+            away = true
+            this@QuickActivity.near.pair(near)
+        }
 
         override fun pairing() = page(R.string.android_remotes, "pairing")
 
@@ -259,30 +344,65 @@ class QuickActivity : ComponentActivity() {
         override fun allowBluetooth() {
             Out.i("quick: asking for the nearby devices")
             away = true
-            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), ASK_BLUETOOTH)
+            requestPermissions(NearbySearch.NEEDED, ASK_BLUETOOTH)
         }
 
         override fun picture() = page(R.string.android_display_sound, "display")
 
-        override fun settings() {
-            Out.i("quick: Nocte's Ajustes")
-            runCatching {
-                startActivity(Intent(this@QuickActivity, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(QuickLaunch.EXTRA_OPEN, QuickLaunch.OPEN_SETTINGS))
+        override fun sleep(pick: SleepPick) {
+            val shown = playback
+            val now = System.currentTimeMillis()
+            if (shown != null) {
+                val title = shown.nowPlaying?.title
+                shown.setSleepTimer(when (pick) {
+                    SleepPick.Off -> null
+                    SleepPick.AtEnd -> title?.let { Sleep.AtEnd(it.id) }
+                    is SleepPick.Minutes -> Sleep.At(SystemClock.elapsedRealtime() + pick.minutes * 60_000L, pick.minutes)
+                    is SleepPick.Hour -> Sleep.At(SystemClock.elapsedRealtime() + pick.at - now, 0)
+                })
+            } else if (Edition.HOME) when (pick) {
+                SleepPick.Off, SleepPick.AtEnd -> TvSleep.clear(this@QuickActivity)
+                is SleepPick.Minutes -> TvSleep.arm(this@QuickActivity, TvSleep.Set(now + pick.minutes * 60_000L, pick.minutes))
+                is SleepPick.Hour -> TvSleep.arm(this@QuickActivity, TvSleep.Set(pick.at, null))
             }
-            leave()
+            sleep = sleepNow()
         }
 
-        override fun sleep(pick: SleepPick) {
-            val shown = playback ?: return
-            val title = shown.nowPlaying?.title
-            shown.setSleepTimer(when (pick) {
-                SleepPick.Off -> null
-                SleepPick.AtEnd -> title?.let { Sleep.AtEnd(it.id) }
-                is SleepPick.Minutes -> Sleep.At(SystemClock.elapsedRealtime() + pick.minutes * 60_000L, pick.minutes)
-            })
+        override fun key(button: PanelKey) {
+            Out.i("quick: ${button.name.lowercase()}")
+            when (button) {
+                PanelKey.SETTINGS -> after(QuickLaunch.OPEN_SETTINGS)
+                PanelKey.REST -> after(QuickLaunch.OPEN_REST)
+                PanelKey.OFF -> {
+                    if (!KeyService.sleepTv()) Out.w("quick: the TV would not turn off")
+                    leave()
+                }
+            }
         }
+    }
+
+    /**
+     * Nocte asked for [what] once the panel is lifted off, as Back lifts it. Gone in the frame the other came in, it cut the one
+     * into the other (the household, 30 December 2026: «la ventana salta raro», «inicia un poco extraño»). Ajustes, where Nocte
+     * is what shows, comes in under the panel as it goes ([AjustesOpening.underPanel]).
+     */
+    private fun after(what: String) {
+        if (!open) return
+        next = what.takeUnless { it == QuickLaunch.OPEN_SETTINGS && AjustesOpening.underPanel?.invoke() == true }
+        open = false
+    }
+
+    /** Nocte in front, on what the panel asks of it. */
+    private fun nocte(what: String) {
+        runCatching {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(QuickLaunch.EXTRA_OPEN, what))
+        }
+    }
+
+    /** The Temporizador now: the video's while one plays, else the TV's own hour (NocteOS); null where nothing may go off. */
+    private fun sleepNow(): SleepState? = playback?.let { sleepOf(it) } ?: if (!Edition.HOME) null else when (val set = TvSleep.set) {
+        null -> SleepState(SleepPick.Off)
+        else -> SleepState(set.minutes?.let { SleepPick.Minutes(it) } ?: SleepPick.Hour(set.at), set.at)
     }
 
     /**
@@ -318,18 +438,25 @@ class QuickActivity : ComponentActivity() {
         const val ASK_BLUETOOTH = 41
         /** What a step's volume takes to reach Android before it is read again. */
         const val SOUND_SETTLE_MS = 150L
+        /** What Android takes to hear every channel. */
+        const val HEAR_MS = 4_000L
         const val TV_SETTINGS = "com.android.tv.settings"
         const val DEVICE_PAGE = "com.android.tv.settings.accessories.BluetoothAccessoryActivity"
         const val DEVICE_ICON = "ic_qs_bluetooth_not_connected"
 
-        /** The Temporizador of what plays, as its tile shows it. */
+        /** The Temporizador of what plays, on the wall's clock, and when it ends. */
         fun sleepOf(playback: Playback): SleepState {
-            val atEnd = !playback.args.live && playback.nowPlaying != null
+            val now = System.currentTimeMillis()
+            val player = playback.player?.takeIf { !playback.args.live && playback.nowPlaying != null }
+            val end = player?.duration?.takeIf { it > 0 }?.let { now + it - player.currentPosition }
             return when (val sleep = playback.sleep) {
-                null -> SleepState(SleepPick.Off, null, atEnd)
-                is Sleep.AtEnd -> SleepState(SleepPick.AtEnd, null, atEnd)
-                is Sleep.At -> SleepState(SleepPick.Minutes(sleep.minutes),
-                    ((sleep.atMs - SystemClock.elapsedRealtime() + 59_999L) / 60_000L).toInt().coerceAtLeast(1), atEnd)
+                null -> SleepState(SleepPick.Off, end = end)
+                is Sleep.AtEnd -> SleepState(SleepPick.AtEnd, end = end)
+                is Sleep.At -> {
+                    // To the minute: an hour chosen is one again, whatever the clocks' milliseconds
+                    val at = (now + sleep.atMs - SystemClock.elapsedRealtime() + 30_000L) / 60_000L * 60_000L
+                    SleepState(if (sleep.minutes > 0) SleepPick.Minutes(sleep.minutes) else SleepPick.Hour(at), at, end)
+                }
             }
         }
 

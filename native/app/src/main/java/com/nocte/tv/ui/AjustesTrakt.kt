@@ -1,6 +1,6 @@
 package com.nocte.tv.ui
 
-import androidx.compose.foundation.text.BasicText
+import com.nocte.tv.ui.look.StepCode
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.nocte.tv.ui.look.Icons
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.nocte.tv.R
@@ -18,7 +19,6 @@ import com.nocte.tv.trakt.TraktShown
 import com.nocte.tv.trakt.TraktSignIn
 import com.nocte.tv.ui.look.PaneList
 import com.nocte.tv.ui.look.PaneSection
-import com.nocte.tv.ui.look.Type
 import kotlinx.coroutines.delay
 
 /** What Ajustes › Trakt opens over the page: Conectar Trakt's code, or Desconectar's question. */
@@ -63,7 +63,7 @@ internal fun TraktPanel(first: FocusRequester, onAsk: (TraktAsk, FocusRequester)
         }
         if (account) {
             ValueSetting(stringResource(R.string.trakt_disconnect), null, stringResource(R.string.trakt_disconnect_question),
-                Modifier.focusRequester(disconnectRow)) { onAsk(TraktAsk.DISCONNECT, disconnectRow) }
+                Modifier.focusRequester(disconnectRow), danger = true) { onAsk(TraktAsk.DISCONNECT, disconnectRow) }
         }
     }
 }
@@ -82,8 +82,8 @@ internal fun TraktDialog(ask: TraktAsk, onClose: (toFirst: Boolean) -> Unit) {
             val disconnected = remember { booleanArrayOf(false) }
             // Cancelar first: Desconectar deletes what Nocte kept of the account
             GlassDialog(stringResource(R.string.trakt_disconnect),
-                listOf(DialogChoice(stringResource(R.string.trakt_cancel)),
-                    DialogChoice(stringResource(R.string.trakt_disconnect), danger = true)),
+                listOf(DialogChoice(stringResource(R.string.trakt_cancel), icon = Icons.close),
+                    DialogChoice(stringResource(R.string.trakt_disconnect), danger = true, icon = Icons.trash)),
                 focusAt = 0,
                 onPick = { index ->
                     if (index == 1) {
@@ -129,7 +129,8 @@ private fun TraktSignInDialog(onClose: () -> Unit) {
         is TraktSignIn.Done -> null
         else -> stringResource(R.string.trakt_code_asking)
     }
-    GlassDialog(title, listOf(DialogChoice(stringResource(if (failed || sign is TraktSignIn.Done) R.string.trakt_close else R.string.trakt_cancel))),
+    GlassDialog(title, listOf(DialogChoice(stringResource(if (failed || sign is TraktSignIn.Done) R.string.trakt_close else R.string.trakt_cancel),
+        icon = Icons.close)),
         focusAt = 0, onPick = {},
         onClose = {
             trakt.cancelSignIn()
@@ -137,7 +138,7 @@ private fun TraktSignInDialog(onClose: () -> Unit) {
         },
         sub = sub, note = if (sign is TraktSignIn.Code) stringResource(R.string.trakt_code_note) else null, closing = closing,
         body = (sign as? TraktSignIn.Code)?.let { code ->
-            @Composable { BasicText(code.code, style = Type.code(60), maxLines = 1) }
+            @Composable { StepCode(code.code) }
         })
 }
 

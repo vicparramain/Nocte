@@ -24,6 +24,9 @@
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- How the app that was open ended (system/AppFalls.kt): Android tells it of another's only to who may read its state. A
+         development permission as the one above; NocteOS gives it to itself over its own adb (system/TvGrants.kt) -->
+    <uses-permission android:name="android.permission.DUMP" tools:ignore="ProtectedPermissions" />
     <!-- Música's player (music/MusicService.kt): a media service that keeps playing while Nocte is browsed -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -33,6 +36,8 @@
          location is on. Shown on the screen alone, never logged. Granted at install by tvspike.py (pm grant), with its undo;
          where it was not, the panel asks Android's own question for the devices and shows the Wi-Fi without its name -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Panel rápido pairs a pad or headphones by itself (quick/Nearby.kt): what is near, only while its Bluetooth list shows -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <!-- Seguir viendo's cards of the household's services and Recomendado en YouTube (apps/TvListings.kt): what the TV's apps
          publish for Google TV's home (Watch Next, YouTube's recommended channel), read on the TV alone and never sent
          anywhere. Android's own question asks for it as Ajustes › Inicio turns either on; tvspike.py grants it at install
@@ -165,6 +170,20 @@
                 <action android:name="android.service.dreams.DreamService" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+        </service>
+
+        <!-- Nocte's own keyboard (keyboard/NocteKeyboard.kt), which writes in any app once Ajustes de Android switches it on. -->
+        <service
+            android:name=".keyboard.NocteKeyboard"
+            android:exported="true"
+            android:label="@string/brand_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/keyboard" />
         </service>
 
         <!-- The reminders' alarm, and Android's moments to set it again (live/ReminderAlarms.kt). Exported for those

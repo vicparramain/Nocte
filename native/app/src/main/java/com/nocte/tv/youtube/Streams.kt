@@ -39,7 +39,6 @@ data class Chosen(val video: StreamFmt?, val audio: StreamFmt, val title: String
  */
 object StreamPick {
     const val MAX_HEIGHT = 1080
-    const val MIN_HEIGHT = 360
 
     fun video(formats: List<StreamFmt>, vp9: Boolean, maxHeight: Int = MAX_HEIGHT): StreamFmt? {
         val usable = formats.filter { it.mime.startsWith("video/") && it.height in 1..maxHeight && it.fps <= 60 && codecRank(it, vp9) >= 0 }

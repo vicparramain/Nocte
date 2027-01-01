@@ -60,13 +60,22 @@ class NocteApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Nocte gets up by itself after a failure, on the page it was on (Rescue.kt)
+        Rescue.watch(this)
         // The PC's emulator: writes to Jellyfin answered here, never sent (dev/DryRun.kt); off on the TV
         com.nocte.tv.dev.DryRun.load(this)
         // Menos animaciones, read before the first frame (ui/look/Motion.kt)
         com.nocte.tv.ui.look.Motion.load(this)
+        com.nocte.tv.ui.look.Sounds.load(this)
+        com.nocte.tv.ui.look.Opening.load(this)
+        if (Edition.HOME_BUTTON) com.nocte.tv.system.ScreenReaders.follow(this)
+        // What Nocte draws from (Ajustes › Fuentes), before anything asks a source (Sources.kt)
+        Sources.load(this)
         // The TV's sleep a run that ended mid-song held off goes back: no music plays yet (music/MusicAwake.kt). Only
         // NocteOS writes it (Edition.TV_SETTINGS)
         if (Edition.TV_SETTINGS) com.nocte.tv.music.MusicAwake.recover(this)
+        // Panel rápido's Temporizador, its hour still to come (quick/TvSleep.kt); only NocteOS may put the TV to sleep
+        if (Edition.HOME) com.nocte.tv.quick.TvSleep.load(this)
         // Nocte en el móvil: the phone's page on the home network while Nocte runs (phone/PhoneService.kt)
         com.nocte.tv.phone.PhoneService.start(this)
         // A ritual of Cast's keeper cut short (an update stopped Nocte mid-way) put back now, whatever started Nocte. The
@@ -84,8 +93,28 @@ class NocteApp : Application(), SingletonImageLoader.Factory {
             .addInterceptor(Guard(jellyfin = { server?.second?.config?.server }, signIn = { SignInTarget.address }))
             // Plain http only to the home network, checked on each connection's own address
             .addNetworkInterceptor(Guard.HomeNetworkOnly)
+            // An IPTV list's box at home over plain http, asked by a name made of its address (live/IptvName)
+            .dns(com.nocte.tv.live.IptvName.Lookup)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /**
+     * The household's IPTV lists' own client (live/Iptv.kt's ListHttp): a list, its guide and its channels' streams, by
+     * http or https, at home or anywhere (the household, 29 December 2026: «permite http»). Its rule is the Guard's
+     * [Guard.ListReads] alone (GET, as nobody), before each request and on each connection; the home network's fence of
+     * [http] is not for it. A box at home is still asked by the name made of its address (live/IptvName). It shares
+     * [http]'s connections and threads.
+     */
+    val lists: OkHttpClient by lazy {
+        http.newBuilder()
+            .apply {
+                interceptors().clear()
+                networkInterceptors().clear()
+            }
+            .addInterceptor(Guard.ListReads)
+            .addNetworkInterceptor(Guard.ListReads)
             .build()
     }
 
@@ -176,8 +205,12 @@ class NocteApp : Application(), SingletonImageLoader.Factory {
     @Volatile
     private var server: Pair<Long, Server?>? = null
 
-    /** The server of the config on disk, built again when the computer writes a new one. */
+    /**
+     * The server of the config on disk, built again when the computer writes a new one; none while Ajustes › Fuentes has
+     * Jellyfin off (Sources): then nothing of Nocte's asks it anything, the config staying for when it is on again.
+     */
     fun server(): Server? {
+        if (!Sources.on(this, Source.JELLYFIN)) return null
         val file = ConfigStore.file(this)
         val stamp = if (file.exists()) file.lastModified() else -1L
         server?.let { (seen, built) -> if (seen == stamp) return built }
@@ -193,6 +226,10 @@ class NocteApp : Application(), SingletonImageLoader.Factory {
             .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
             // A picture fades in over 200 ms where its card already stands (look.md: nothing pops); one from memory shows at once
             .crossfade(200)
+            // None is decoded while a picture is in the air (Moves.calm)
+            .decoderCoroutineContext(com.nocte.tv.ui.look.Moves.decoding)
+            // The bench's walks count the pictures asked and decoded (bench/Work.kt); nothing otherwise
+            .eventListenerFactory(com.nocte.tv.bench.Work.pictures)
             .build()
 
     companion object {

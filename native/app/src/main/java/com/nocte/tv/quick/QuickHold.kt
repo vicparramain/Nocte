@@ -83,6 +83,8 @@ object QuickLaunch {
     /** MainActivity's extra: what the panel asks it to open (Nocte's Ajustes). */
     const val EXTRA_OPEN = "com.nocte.tv.quick.open"
     const val OPEN_SETTINGS = "settings"
+    /** Reposo: the screensaver over Nocte, whatever page it was on. */
+    const val OPEN_REST = "rest"
 
     /** Opens the panel; [from] says where, for the log. */
     fun open(context: Context, from: String) = start(context, from, toggle = false)

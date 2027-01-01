@@ -1,16 +1,13 @@
 package com.nocte.tv.ui
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -21,17 +18,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nocte.tv.R
 import com.nocte.tv.phone.PhoneService
-import com.nocte.tv.setup.QrTile
-import com.nocte.tv.ui.look.Icon
+import com.nocte.tv.ui.look.QrPicture
+import com.nocte.tv.ui.look.StateTile
+import com.nocte.tv.ui.look.StepCode
 import com.nocte.tv.ui.look.Icons
 import com.nocte.tv.ui.look.LocalSettingsBar
-import com.nocte.tv.ui.look.Look
 import com.nocte.tv.ui.look.PaneList
 import com.nocte.tv.ui.look.PaneSection
 import com.nocte.tv.ui.look.SettingCard
 import com.nocte.tv.ui.look.Space
 import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.night
 import kotlinx.coroutines.delay
 
 /**
@@ -47,6 +43,8 @@ internal fun PhonePanel(first: FocusRequester) {
     val state by PhoneService.state.collectAsState()
     val on = PhoneService.on
     DisposableEffect(Unit) {
+        // The network looked at again first: a page that did not open (the TV asleep as Nocte started) opens now
+        PhoneService.check()
         PhoneService.pair()
         onDispose { PhoneService.stopPairing() }
     }
@@ -62,13 +60,10 @@ internal fun PhonePanel(first: FocusRequester) {
     PaneList {
         SettingCard {
             if (on && url != null) {
-                QrTile(url, side = QR)
+                QrPicture(url, side = QR)
             } else {
-                // The code's place, quiet: the phone's mark where it would be
-                Box(Modifier.size(QR.dp).night(round = false, corner = QR_RADIUS.dp),
-                    contentAlignment = Alignment.Center) {
-                    Icon(Icons.phone, Look.Dark.quiet, size = 64.dp)
-                }
+                // The code's place, quiet: why there is none
+                StateTile(if (on && state.locked) Icons.lock else if (on) Icons.wifi else Icons.phone)
             }
             Column(Modifier.weight(1f).padding(start = Space.S40.dp)) {
                 val note = Type.note
@@ -77,12 +72,10 @@ internal fun PhonePanel(first: FocusRequester) {
                     state.address == null -> BasicText(stringResource(R.string.phone_no_network), style = note)
                     state.locked -> BasicText(stringResource(R.string.phone_locked), style = note)
                     else -> {
-                        BasicText(state.address.orEmpty().removePrefix("http://"), style = Type.code(30),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        BasicText(stringResource(R.string.phone_code, state.code?.chunked(3)?.joinToString(" ") ?: "··· ···"),
-                            Modifier.padding(top = Space.S12.dp), style = Type.code(42),
-                            maxLines = 1)
-                        BasicText(stringResource(R.string.phone_how), Modifier.padding(top = Space.S16.dp), style = note)
+                        BasicText(state.address.orEmpty().removePrefix("http://"), style = Type.cardName, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                        state.code?.let { StepCode(it, Modifier.padding(top = Space.S8.dp)) }
+                        BasicText(stringResource(R.string.phone_how), Modifier.padding(top = Space.S12.dp), style = note)
                     }
                 }
             }
@@ -94,7 +87,7 @@ internal fun PhonePanel(first: FocusRequester) {
         ValueSetting(stringResource(R.string.phone_paired),
             if (paired == 0) stringResource(R.string.phone_paired_none) else pluralStringResource(R.plurals.phone_paired_count, paired, paired),
             null)
-        ValueSetting(stringResource(R.string.phone_forget), null, null) {
+        ValueSetting(stringResource(R.string.phone_forget), null, null, danger = true) {
             if (paired > 0) {
                 PhoneService.forget()
                 bar.say(context.getString(R.string.settings_said_forgot))
@@ -105,5 +98,3 @@ internal fun PhonePanel(first: FocusRequester) {
 
 /** The QR code's side in its card. */
 private const val QR = 220
-/** The code's tile's corners, the QR's own (QrTile). */
-private const val QR_RADIUS = 24

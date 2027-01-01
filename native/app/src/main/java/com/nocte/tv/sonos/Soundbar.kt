@@ -76,9 +76,6 @@ data class SoundbarState(
 
     fun auto(eq: Eq): Boolean = if (eq == Eq.NIGHT) nightAuto else speechAuto
 
-    /** Whether [eq]'s automatic switch acts on a play starting now: on, and the night's hours hold. */
-    fun scheduled(eq: Eq): Boolean = auto(eq) && nightNow
-
     internal fun with(eq: Eq, on: Boolean?) = if (eq == Eq.NIGHT) copy(night = on) else copy(speech = on)
 
     internal fun withAuto(eq: Eq, on: Boolean) = if (eq == Eq.NIGHT) copy(nightAuto = on) else copy(speechAuto = on)

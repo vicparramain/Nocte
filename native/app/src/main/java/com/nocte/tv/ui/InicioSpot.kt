@@ -1,45 +1,26 @@
 package com.nocte.tv.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import com.nocte.tv.ui.look.HintText
+import com.nocte.tv.ui.look.LiveLead
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil3.SingletonImageLoader
-import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
-import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.size.Scale
 import com.nocte.tv.R
-import com.nocte.tv.Tuning
 import com.nocte.tv.jellyfin.AppCard
 import com.nocte.tv.jellyfin.Fresh
 import com.nocte.tv.jellyfin.Kind
@@ -51,50 +32,42 @@ import com.nocte.tv.jellyfin.Title
 import com.nocte.tv.jellyfin.VideoMark
 import com.nocte.tv.jellyfin.spokenMinutes
 import com.nocte.tv.jellyfin.spokenRating
+import com.nocte.tv.live.Channel
 import com.nocte.tv.live.Origin
 import com.nocte.tv.live.Reminders
 import com.nocte.tv.live.Schedule
 import com.nocte.tv.live.episodeId
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
+import com.nocte.tv.ui.look.SpotGrid
+import com.nocte.tv.ui.look.SpotWords
+import com.nocte.tv.ui.look.SpotlightChange
+import com.nocte.tv.ui.look.SpotlightWords
 import com.nocte.tv.ui.look.BegunBar
-import com.nocte.tv.ui.look.Caps
-import com.nocte.tv.ui.look.Cinema
-import com.nocte.tv.ui.look.EYEBROW_INK
 import com.nocte.tv.ui.look.Home
-import com.nocte.tv.ui.look.Motion
-import com.nocte.tv.ui.look.RatingStar
 import com.nocte.tv.ui.look.Space
 import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.appendRating
 import java.time.Instant
 import java.time.ZoneId
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * What Inicio's spotlight says (Vesper Home's hero: HomeActivity.setHero's label, title, logo, line, progress and
- * remaining): [eyebrow] in white capitals at 60 % over the title (why it is here, its place in Top 10, what comes, where
- * it is), with its service's logo ([service]) or the live dot ([live]) before it; the title's logo, else its [name]; one
- * line of facts ([line], the rating with its star after it); its [plot]; a quieter [note] (what OK does, where that is
- * not plain); how far along ([progress], [remaining]). [key] tells one title from the next, for the glide between them.
+ * What Inicio's spotlight says (Brisa's hero, the kit's [SpotlightWords]): [eyebrow] in the accent over the title (why it is
+ * here, its place in Top 10, what comes, where it is), with its service's logo ([service]) or the live dot ([live]) before
+ * it; the title's logo, else its [name]; its [facts] in their order (else one [line] of them), the rating with its star
+ * after them; its [tags] on their own line; its [plot]; a quieter [note] (what OK does, where that is not plain); how far
+ * along ([progress], [remaining]). [key] tells one title from the next, for the change between them. A channel at the top
+ * of Inicio without Jellyfin brings its mark ([channel], with the apps whose icons it may take).
  */
 internal data class SpotText(val key: Any, val name: String, val logo: String? = null, val eyebrow: String? = null,
                              val line: String? = null, val rating: String? = null, val note: String? = null,
                              val progress: Float? = null, val remaining: String? = null,
                              val service: Pair<String?, String>? = null, val live: Boolean = false,
-                             val plot: String? = null)
-
-/**
- * The carousel's pick: Para esta noche or its reason over it, else that it is new on Jellyfin; its facts; with [withPlot]
- * its plot (Inicio's; the screensaver, Inicio en reposo, leaves it out: nothing there is to be read from the sofa).
- */
-@Composable
-internal fun pickSpot(title: Title, tonight: Boolean, withPlot: Boolean = false): SpotText = SpotText(
-    key = title.id, name = title.name, logo = title.logo,
-    eyebrow = when {
-        tonight -> stringResource(R.string.tonight_line) + (title.reason?.let { " · $it" } ?: "")
-        else -> title.reason ?: stringResource(R.string.spot_new)
-    },
-    line = factsOf(title), rating = title.rating?.let { spokenRating(it) }, plot = if (withPlot) plotOf(title) else null)
+                             val plot: String? = null, val channel: Pair<Channel, LiveApps>? = null,
+                             val facts: List<String> = emptyList(), val tags: List<String> = emptyList()) {
+    /** Its words as the kit's head says them, the logo asked for at the spotlight's size ([request]). */
+    fun words(request: (String) -> Any?): SpotWords = SpotWords(name, key, eyebrow, logo?.let(request),
+        facts.ifEmpty { listOfNotNull(line) }, rating, tags, plot)
+}
 
 /**
  * The plot the ficha shows, here too (the household, 13 December 2026, after the spotlight had lost it in the redo: «he
@@ -115,27 +88,29 @@ internal fun plotOf(title: Title): String? = (SpanishPlots.of(title.id) ?: title
 internal fun cardSpot(title: Title, rank: Int?, live: LiveNow?, now: Long): SpotText {
     when (val special = title.special) {
         is TileMark -> return SpotText(title.id, title.name, line = tileCount(special),
-            note = latestLine(special.latest, Home.TEXT_W, NOTE_STYLE))
+            note = latestLine(special.latest, Home.TEXT_W, Type.note))
         is LiveMark -> {
             val channel = live?.channel(special.channel)
             val on = if (live == null || channel == null) null else Schedule.now(live.guide[channel.key], now)
-            val line = when {
-                on != null -> listOfNotNull(timesOf(on), on.genre?.let { stringResource(it.label) }).joinToString("  ·  ")
-                channel != null && channel.origin == Origin.APP -> inAppLine(channel, live.apps)
-                else -> null
+            val facts = when {
+                on != null -> listOfNotNull(timesOf(on), on.genre?.let { stringResource(it.label) })
+                channel != null && channel.origin == Origin.APP -> listOf(inAppLine(channel, live.apps))
+                else -> emptyList()
             }
+            val next = if (live == null || channel == null) null else Schedule.after(live.guide[channel.key].orEmpty(), now)
             return SpotText(title.id, on?.let { fullTitle(it) } ?: special.channelName,
-                eyebrow = stringResource(R.string.place_live) + " · " + special.channelName, live = true, line = line,
+                eyebrow = special.channelName, live = true, facts = facts,
+                note = next?.let { stringResource(R.string.live_next_line, clockOf(it.start), fullTitle(it)) },
                 progress = on?.let { Schedule.progress(it, now) },
                 remaining = on?.let { stringResource(R.string.left, spokenMinutes(Schedule.minutesLeft(it, now))) })
         }
         is ShelfMark -> return SpotText(title.id, title.name, logo = null, line = special.subtitle, progress = title.progress)
         is AppCard -> return SpotText(title.id, title.name, eyebrow = stringResource(R.string.app_card_eyebrow, special.serviceName),
-            service = special.logo to special.serviceName, line = appEpisode(title),
+            service = special.logo to special.serviceName, facts = appEpisode(title),
             note = stringResource(R.string.app_card_ok, special.serviceName), progress = title.progress,
             remaining = title.remainingMinutes?.let { remainingLine(it, now) })
         is VideoMark -> return SpotText(title.id, title.name, eyebrow = stringResource(R.string.row_youtube),
-            service = special.logo to "YouTube", line = videoFacts(special), note = stringResource(R.string.video_card_ok))
+            service = special.logo to "YouTube", facts = videoFacts(special), note = stringResource(R.string.video_card_ok))
         null -> Unit
     }
     val mark = title.elsewhere
@@ -151,10 +126,11 @@ internal fun cardSpot(title: Title, rank: Int?, live: LiveNow?, now: Long): Spot
             stringResource(if (it == Fresh.SEASON) R.string.chip_new_season else R.string.chip_new_episode)
         }
     }
-    val episode = if (title.kind == Kind.EPISODE) episodeLine(title) else null
+    val episode = if (title.kind == Kind.EPISODE) episodeLine(title) else emptyList()
     return SpotText(title.id, title.name, logo = title.logo, eyebrow = eyebrow,
         service = mark?.let { it.logo to it.serviceName },
-        line = episode ?: factsOf(title), rating = if (episode == null) title.rating?.let { spokenRating(it) } else null,
+        facts = episode.ifEmpty { factsOf(title) }, tags = if (episode.isEmpty()) tagsOf(title) else emptyList(),
+        rating = if (episode.isEmpty()) title.rating?.let { spokenRating(it) } else null,
         plot = plotOf(title),
         note = mark?.let { stringResource(if (it.noted) R.string.elsewhere_ok_noted else R.string.elsewhere_ok, it.serviceName) },
         progress = title.progress?.takeIf { Marked.played(title.id) == null },
@@ -172,219 +148,109 @@ private fun remainingLine(minutes: Int, now: Long): String {
     return pluralStringResource(R.plurals.left_ends, hour, spokenMinutes(minutes), clockOf(end))
 }
 
-/** A title's facts on one line, Vesper Home's order: its year, genres, length or seasons, age rating and picture. */
+/**
+ * A title's facts, the boards' order (Brisa's hero: «2026 · Drama · 1 h 52 min»): its year, its first genre, its length or
+ * its seasons. Its age rating and its picture's and sound's marks are its tags ([tagsOf]), on their own line.
+ */
 @Composable
-internal fun factsOf(title: Title): String? {
-    val parts = buildList {
-        title.year?.let { add(it.toString()) }
-        if (title.genres.isNotEmpty()) add(title.genres.take(2).joinToString(", "))
-        if (title.kind == Kind.SERIES) title.seasons?.let { add(pluralSeasons(it)) }
-        else title.minutes?.let { add(spokenMinutes(it)) }
-        title.ageRating?.let { add(it) }
-        addAll(title.badges)
-    }
-    return parts.joinToString("  ·  ").ifEmpty { null }
+internal fun factsOf(title: Title): List<String> = buildList {
+    title.year?.let { add(it.toString()) }
+    title.genres.firstOrNull()?.let { add(it) }
+    if (title.kind == Kind.SERIES) title.seasons?.let { add(pluralSeasons(it)) }
+    else title.minutes?.let { add(spokenMinutes(it)) }
 }
 
-/** An episode's numbers and name: "T1 · E4 · La saeta"; the next one, "Siguiente · T3 · E1". */
+/** A title's tags: its age rating, then its picture's and its sound's marks (4K, HDR, 5.1). */
+internal fun tagsOf(title: Title): List<String> = listOfNotNull(title.ageRating) + title.badges
+
+/** An episode's numbers and name: «T1 · E4», «La saeta»; the next one, «Siguiente · T3 · E1». */
 @Composable
-private fun episodeLine(title: Title): String? {
+private fun episodeLine(title: Title): List<String> {
     val numbers = if (title.season != null && title.episode != null) stringResource(R.string.season_episode, title.season,
         title.episode) else null
-    if (title.nextUp && numbers != null) return stringResource(R.string.next_episode, numbers)
-    return listOfNotNull(numbers, title.episodeName).joinToString("  ·  ").ifEmpty { null }
+    if (title.nextUp && numbers != null) return listOf(stringResource(R.string.next_episode, numbers))
+    return listOfNotNull(numbers, title.episodeName)
 }
 
 /** A service's card's episode as its app names it, else whose it is. */
 @Composable
-private fun appEpisode(title: Title): String? {
+private fun appEpisode(title: Title): List<String> {
     val numbers = if (title.season != null && title.episode != null) stringResource(R.string.season_episode, title.season,
         title.episode) else null
-    if (numbers == null && title.episodeName == null) return null
     val lead = if (title.nextUp && numbers != null) stringResource(R.string.next_episode, numbers) else numbers
-    return listOfNotNull(lead, title.episodeName).joinToString("  ·  ")
+    return listOfNotNull(lead, title.episodeName)
 }
 
 /** A video's channel and length: «Canal de alguien · 12 min». */
-private fun videoFacts(mark: VideoMark): String {
+private fun videoFacts(mark: VideoMark): List<String> {
     val minutes = ((mark.durationMs + 30_000L) / 60_000L).toInt()
-    return listOfNotNull(mark.author ?: "YouTube", minutes.takeIf { it > 0 }?.let(::spokenMinutes)).joinToString("  ·  ")
+    return listOfNotNull(mark.author, minutes.takeIf { it > 0 }?.let(::spokenMinutes))
 }
 
 /**
- * Inicio's spotlight (HomeActivity.buildHero): from the foot of its room up, Vesper Home's eyebrow, logo or name, line
- * and progress, and Inicio's plot under the line, [compact] over the open shelves (a smaller logo, fewer lines of
- * plot). A new title, or the same at its other size, changes with a short fade: the last fades out as it was ([OUT_MS]),
- * the next fades in rising [RISE] px ([IN_MS]: Motion's fade and glide) once its logo is there (at most [LOGO_WAIT_MS]), so neither jumps in size
- * as it shows; Menos animaciones keeps the fades.
- * Until 13 December 2026 the words on show took their smaller size at once as the shelves opened, then faded out over 140
- * ms, and the next came 60 ms later over 420 ms rising 24 px, their name giving way to their logo as it came: «torpe».
+ * Inicio's spotlight's words (Brisa's hero, make.py's hero_words): the kit's head ([SpotlightWords]) at its grid
+ * ([SpotGrid.HERO]), [compact] over the open rows (a smaller title, two lines of plot, within [COMPACT_ROOM]); a new
+ * title, or the same at its other size, changes as every head does ([SpotlightChange]), once its logo is there.
  */
 @Composable
-internal fun Spotlight(text: SpotText?, compact: Boolean, modifier: Modifier = Modifier) {
-    Column(modifier.padding(start = Cinema.EDGE.dp), verticalArrangement = Arrangement.Bottom) {
-        val context = LocalPlatformContext.current
-        // The words on show, by their title's key and their size: they follow what it says now (its progress read again)
-        // with no glide, and stay as they were, at their size, while they fade out for the next
-        val nextKey = text?.let { it.key to compact }
-        var shownKey by remember { mutableStateOf(nextKey) }
-        val last = remember { arrayOfNulls<SpotText>(1) }
-        val lastCompact = remember { booleanArrayOf(compact) }
-        if (nextKey == shownKey) {
-            last[0] = text
-            lastCompact[0] = compact
-        }
-        val fade = remember { Animatable(1f) }
-        val rise = remember { Animatable(0f) }
-        LaunchedEffect(nextKey) {
-            if (nextKey == shownKey) {
-                // Back to the words on show before they had gone: they come back where they are
-                if (fade.value < 1f) {
-                    launch { rise.animateTo(0f, Motion.glide(IN_MS)) }
-                    fade.animateTo(1f, Motion.fade(IN_MS))
-                }
-                return@LaunchedEffect
-            }
-            if (shownKey != null && fade.value > 0f) fade.animateTo(0f, Motion.fade((fade.value * OUT_MS).toInt()))
-            fade.snapTo(0f)
-            rise.snapTo(1f)
-            // The next title's logo first (the preload's, or a moment's wait): its name stood in and then gave way to it
-            val logo = text?.logo?.takeIf { Tuning.on("pictures") }
-            if (logo != null) withTimeoutOrNull(LOGO_WAIT_MS) { SingletonImageLoader.get(context).execute(spotLogoRequest(context, logo)) }
-            shownKey = nextKey
-            launch { rise.animateTo(0f, Motion.glide(IN_MS)) }
-            fade.animateTo(1f, Motion.fade(IN_MS))
-        }
-        Box(Modifier.graphicsLayer {
-            alpha = fade.value
-            translationY = RISE.dp.toPx() * rise.value * Motion.moves
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-        }) {
-            last[0]?.let { SpotWords(it, lastCompact[0]) }
-        }
+internal fun InicioSpotlight(text: SpotText?, compact: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalPlatformContext.current
+    SpotlightChange(text?.let { it to compact }, key = { (spot, small) -> spot.key to small },
+        logo = { (spot, _) -> spot.logo?.let { spotLogoRequest(context, it) } }, modifier = modifier) { (spot, small) ->
+        val words = remember(spot) { spot.words { spotLogoRequest(context, it) } }
+        SpotlightWords(words, grid = SpotGrid.HERO, compact = small, room = if (small) COMPACT_ROOM else SpotGrid.HERO.room,
+            lead = spotLead(spot), more = spotMore(spot))
     }
 }
 
 /**
- * The spotlight's words: the last fade out over half a fade (a quick change, the next one's logo awaited after it), the next
- * fade in over Motion's fade rising so far, and how long the next waits for its logo.
+ * Over the open shelves, the words' room: from the grid's top to the compact window's foot, where the shelves start, so the
+ * logo never reaches them; a title that would need more gives up lines of its plot first.
  */
-private const val OUT_MS = Motion.FADE_MS / 2
-private const val IN_MS = Motion.FADE_MS
-private const val RISE = 12
-private const val LOGO_WAIT_MS = 300L
+private const val COMPACT_ROOM = Home.HERO_COMPACT_TOP + Home.HERO_COMPACT_H - 168
 
-/**
- * Text over artwork keeps a close soft shadow. A wider one (16 px at 70 %) made a haze over a whole plot, which the text's
- * own bounds cut short where an ellipsis ends it: a box with a hard right edge over a pale picture (28 December 2026).
- * The baked shade under the words ([homeShade]) does the rest.
- */
-private val WORDS_SHADOW = Cinema.shadow
-/** The words' roles, as on every screen (Type), with that shadow: a title's facts and plot read the same as on its page. */
-private val FACTS_STYLE = Type.facts.copy(shadow = WORDS_SHADOW)
-private val NOTE_STYLE = Type.note.copy(shadow = WORDS_SHADOW)
-private val TITLE_SHADOW = Cinema.titleShadow
+/** A channel's mark before the spotlight's eyebrow (Inicio without Jellyfin), the guide's rows' size. */
+private const val SPOT_MARK = 44
+private const val SPOT_MARK_RADIUS = 10
 
-/**
- * The plot: a plot's role (Type.plot, look.md 2), lighter than the facts over it, on as many lines as [PLOT_LINES] at rest
- * and [PLOT_LINES_COMPACT] over the open shelves, ending in an ellipsis (nothing scrolls by itself), at most [PLOT_W] wide
- * so the lines stay short enough to read from the sofa and the artwork's subject stays clear.
- */
-private val PLOT_STYLE = Type.plot.copy(shadow = WORDS_SHADOW)
-private const val PLOT_W = 880
-private const val PLOT_TOP = 14
-private const val PLOT_LINES = 2
-private const val PLOT_LINES_COMPACT = 2
-
-/**
- * How tall the compact words may grow with a plot: from their foot, where Inicio's open shelves start, up to [BAR_CLEAR]
- * under the top bar, so the logo never reaches it; a title that would need more gives up lines of its plot first.
- */
-private const val BAR_CLEAR = 24
-private const val COMPACT_ROOM = Home.HERO_COMPACT_TOP + Home.HERO_COMPACT_H - (Home.BAR_TOP + Home.BAR_H + BAR_CLEAR)
-
-@Composable
-private fun SpotWords(text: SpotText, compact: Boolean) {
-    // The plot is measured last (its weight), with the room the rest leaves: whole lines and an ellipsis, never over the top
-    // bar. Without a plot (the other places' spotlights) the words are as they were
-    val room = if (compact && text.plot != null) Modifier.heightIn(max = COMPACT_ROOM.dp) else Modifier
-    Column(Modifier.widthIn(max = Home.TEXT_W.dp).then(room)) {
-        text.eyebrow?.let { eyebrow ->
-            Row(Modifier.padding(bottom = Space.S16.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (text.live) {
-                    LiveDot()
-                    Spacer(Modifier.width(Space.S12.dp))
-                }
-                text.service?.let { (logo, name) ->
-                    ServiceMark(logo, name)
-                    Spacer(Modifier.width(Space.S16.dp))
-                }
-                // White at 60 %: the light is the focus's and the main action's alone (the household, 28 December 2026)
-                Caps(eyebrow, 21, EYEBROW_INK, shadow = true)
-            }
+/** What stands before the eyebrow: a channel's mark, the kit's tag of what is on the air, a service's logo; null where nothing does. */
+internal fun spotLead(text: SpotText): (@Composable RowScope.() -> Unit)? {
+    // A service with no logo at hand is named by the eyebrow alone: never a letter in its place
+    val service = text.service?.takeIf { it.first != null }
+    if (text.channel == null && !text.live && service == null) return null
+    return {
+        text.channel?.let { (channel, apps) ->
+            ChannelMark(channel, apps, side = SPOT_MARK, radius = SPOT_MARK_RADIUS)
+            Spacer(Modifier.width(Space.S16.dp))
         }
-        SpotTitle(text, compact)
-        text.line?.let { line ->
-            val words = buildAnnotatedString {
-                append(line)
-                text.rating?.let {
-                    append("  ·  ")
-                    appendRating(it)
-                }
-            }
-            BasicText(words, Modifier.padding(top = Space.S16.dp), style = FACTS_STYLE, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                inlineContent = RatingStar)
-        } ?: text.rating?.let {
-            BasicText(buildAnnotatedString { appendRating(it) }, Modifier.padding(top = Space.S16.dp), style = FACTS_STYLE,
-                inlineContent = RatingStar)
+        if (text.live) {
+            LiveLead(stringResource(R.string.live_no_guide))
         }
-        text.plot?.let { plot ->
-            BasicText(plot, Modifier.padding(top = PLOT_TOP.dp).widthIn(max = PLOT_W.dp).weight(1f, fill = false),
-                style = PLOT_STYLE, maxLines = if (compact) PLOT_LINES_COMPACT else PLOT_LINES, overflow = TextOverflow.Ellipsis)
+        service?.let { (logo, name) ->
+            ServiceMark(logo, name)
+            Spacer(Modifier.width(Space.S16.dp))
         }
+    }
+}
+
+/** Under the plot: the note (what OK does), and a begun title's bar ([BegunBar], the ficha's) with what is left beside it. */
+internal fun spotMore(text: SpotText): (@Composable ColumnScope.() -> Unit)? {
+    val progress = text.progress
+    if (text.note == null && progress == null && text.remaining == null) return null
+    return {
         text.note?.let {
-            BasicText(it, Modifier.padding(top = Space.S8.dp), style = NOTE_STYLE, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            HintText(it, Modifier.padding(top = Space.S12.dp), style = Type.note)
         }
-        val progress = text.progress
         if (progress != null || text.remaining != null) {
-            // A begun title's bar, the ficha's (BegunBar), and what is left beside it
             Row(Modifier.padding(top = Space.S20.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (progress != null) {
                     BegunBar(progress)
                     Spacer(Modifier.width(Space.S20.dp))
                 }
-                text.remaining?.let { BasicText(it, style = NOTE_STYLE, maxLines = 1) }
+                text.remaining?.let { BasicText(it, style = Type.note, maxLines = 1) }
             }
         }
     }
-}
-
-
-/**
- * The title's logo as Vesper Home shows it, as large as its room lets it be (440 x 86 dp, 50 high compact) and at its
- * own shape, on the line's left; until it comes, or where there is none, its name as large as a logo stands (Type.hero,
- * as on its page), on two lines at most, one compact.
- */
-@Composable
-private fun SpotTitle(text: SpotText, compact: Boolean) {
-    val logo = text.logo?.takeIf { Tuning.on("pictures") }
-    val maxH = if (compact) Home.LOGO_COMPACT_H else Home.LOGO_H
-    if (logo != null) {
-        val context = LocalPlatformContext.current
-        val request = remember(logo) { spotLogoRequest(context, logo) }
-        val painter = rememberAsyncImagePainter(request)
-        val state by painter.state.collectAsState()
-        val known = painter.intrinsicSize
-        if (state is AsyncImagePainter.State.Success && known.width > 0f && known.height > 0f) {
-            val density = LocalDensity.current
-            val fit = minOf(with(density) { Home.LOGO_W.dp.toPx() } / known.width, with(density) { maxH.dp.toPx() } / known.height)
-            val (w, h) = with(density) { (known.width * fit).toDp() to (known.height * fit).toDp() }
-            Image(painter, contentDescription = text.name, contentScale = ContentScale.Fit, modifier = Modifier.size(w, h))
-            return
-        }
-    }
-    BasicText(text.name, style = Type.hero(text.name, compact).copy(shadow = TITLE_SHADOW), maxLines = if (compact) 1 else 2,
-        overflow = TextOverflow.Ellipsis)
 }
 
 /**

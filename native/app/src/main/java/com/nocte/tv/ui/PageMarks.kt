@@ -1,10 +1,6 @@
 package com.nocte.tv.ui
 
 import android.content.Context
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -13,13 +9,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import com.nocte.tv.Out
 import com.nocte.tv.R
 import com.nocte.tv.NocteApp
@@ -31,22 +22,17 @@ import com.nocte.tv.jellyfin.TitleMarks
 import com.nocte.tv.services.MyListDates
 import com.nocte.tv.services.Ratings
 import com.nocte.tv.trakt.TraktRefs
-import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.Icons
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
-
-/** How long the line that says a mark was not saved stays. */
-private const val NOTE_HOLD_MS = 3200L
 
 /**
  * The marks' writes, app-wide, one at a time in the order they were pressed: a page left meanwhile does not cancel
@@ -71,10 +57,11 @@ class MarkChoice(val label: String, val on: Boolean, val icon: ImageVector? = nu
  * heart and Me encanta's favourite note their dates for Mi lista ([MyListDates]); the ratings keep their record
  * ([Ratings]). A series' Marcar como vista offers what to mark, the series or the season on show (Kodyfin's seen_menu),
  * and the page reads itself again once Jellyfin has it ([changed]); a film's switches in place, its page as it is. The
- * page's Más lists Valorar's three ([rateChoices]) and the watched marks ([seenChoices]).
+ * page's Más lists Valorar's three ([rateChoices]) and the watched marks ([seenChoices]). A card's menu rates through
+ * them too (CardMenu's Valorar), its refusals said in its own quiet line ([refused]).
  */
 @Stable
-class PageMarks(context: Context, val id: UUID, val series: Boolean) {
+class PageMarks(context: Context, val id: UUID, val series: Boolean, private val refused: ((String) -> Unit)? = null) {
     private val app = context.applicationContext
     private val key = MyListDates.key(id.toString())
 
@@ -317,6 +304,7 @@ class PageMarks(context: Context, val id: UUID, val series: Boolean) {
                     Out.failure("marks: $what not saved", failure)
                     undo()
                     note = app.getString(R.string.mark_not_saved)
+                    note?.let { refused?.invoke(it) }
                 }
             }
         }
@@ -339,28 +327,16 @@ fun rememberPageMarks(id: UUID, series: Boolean, ficha: Ficha?, elsewhere: Boole
     return marks
 }
 
-/** The quiet line that says a mark did not reach Jellyfin, at the top, gone by itself. */
+/** A mark that did not reach Jellyfin, said in the app's note at the foot, as everything is ([CardMenus.say]). */
 @Composable
-fun BoxScope.MarkNote(marks: PageMarks) {
+fun SayMarks(marks: PageMarks) {
+    val menus = LocalCardMenus.current
     val text = marks.note
-    var shown by remember { mutableStateOf<String?>(null) }
-    val alpha by animateFloatAsState(if (text != null) 1f else 0f, tween(240), label = "note")
     LaunchedEffect(text) {
-        if (text != null) {
-            shown = text
-            delay(NOTE_HOLD_MS)
-            marks.note = null
-        }
+        text ?: return@LaunchedEffect
+        menus.say(text, Icons.cloud)
+        marks.note = null
     }
-    val line = shown ?: return
-    // A card menu's note ([GlassNote]), at the top, on the clock's line (clear of the page's head under it)
-    GlassNote(line, Modifier
-        .align(Alignment.TopCenter)
-        .padding(top = PageGrid.CLOCK_TOP.dp)
-        .graphicsLayer {
-            this.alpha = alpha
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-        })
 }
 
 /** The ratings' icons (docs/redesign: Iconos' i-thumb, i-thumbdown, i-love) and names: the page's Valorar and the end panel's. */

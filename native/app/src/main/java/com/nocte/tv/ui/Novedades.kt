@@ -15,19 +15,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.nocte.tv.R
+import com.nocte.tv.ui.look.ActionPill
 import com.nocte.tv.ui.look.Board
+import com.nocte.tv.ui.look.Icons
 import com.nocte.tv.ui.look.Space
 import com.nocte.tv.ui.look.Type
+import com.nocte.tv.ui.look.WarmLight
 import com.nocte.tv.ui.look.edgeBumps
 import com.nocte.tv.update.Notes
 import com.nocte.tv.update.Updater
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -80,32 +86,45 @@ internal fun NovedadesHost(free: Boolean) {
 private fun Notice(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Popup(properties = PopupProperties(focusable = true, dismissOnBackPress = false, dismissOnClickOutside = false,
         clippingEnabled = false), onDismissRequest = onDismiss) {
-        Board { Box(Modifier.edgeBumps()) { content() } }
+        Board {
+            Box(Modifier.edgeBumps()) {
+                content()
+                WarmLight(free = true)
+            }
+        }
     }
 }
 
 /**
- * Novedades: a version's notes as the household reads them ([Notes.lines]), in a dialog of the kit's glass (Inicio's
- * once after an update, Ajustes' again), Entendido to close; without notes, the version it is.
+ * Novedades: a version's notes as the household reads them ([Notes.lines]), whole, in the kit's dialog (Inicio's once after
+ * an update, Ajustes' again), Entendido to close; without notes, the version it is.
  */
 @Composable
 internal fun NovedadesDialog(version: String, notes: String?, onClose: () -> Unit) {
     val lines = remember(notes) { notes?.let { Notes.lines(it) }.orEmpty() }
-    GlassDialog(stringResource(R.string.novedades_title, version), listOf(DialogChoice(stringResource(R.string.novedades_ok))),
-        focusAt = 0, onPick = {}, onClose = onClose,
-        sub = if (lines.isEmpty()) stringResource(R.string.novedades_none, version) else null,
-        body = if (lines.isEmpty()) null else ({ NotesBody(lines) }))
+    NoticeDialog(stringResource(R.string.novedades_title, version), lines.ifEmpty { listOf(stringResource(R.string.novedades_none, version)) },
+        onClose)
 }
 
-/** The notes' lines, a blank one a little room. */
+/** A notice that only tells: the kit's dialog, its [lines] (a blank one a little room) and one button, Entendido. */
 @Composable
-private fun NotesBody(lines: List<String>) {
-    Column {
-        for (line in lines) {
-            if (line.isEmpty()) Spacer(Modifier.height(Space.S12.dp))
-            else BasicText(line, Modifier.padding(bottom = Space.S4.dp), style = Type.reading)
-        }
+private fun NoticeDialog(title: String, lines: List<String>, onClose: () -> Unit) {
+    val button = remember { FocusRequester() }
+    var closing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        awaitFrame()
+        runCatching { button.requestFocus() }
     }
+    GlassDialog(title, emptyList(), focusAt = 0, onPick = {}, onClose = onClose, closing = closing, body = {
+        Column {
+            for (line in lines) {
+                if (line.isEmpty()) Spacer(Modifier.height(Space.S12.dp))
+                else BasicText(line, Modifier.padding(bottom = Space.S4.dp), style = Type.emptyLine)
+            }
+            ActionPill(stringResource(R.string.novedades_ok), Icons.tick, { closing = true },
+                Modifier.padding(top = Space.S28.dp).focusRequester(button), primary = true)
+        }
+    })
 }
 
 /**
@@ -117,17 +136,18 @@ private fun NotesBody(lines: List<String>) {
 internal fun ReadyDialog(version: String, onInstall: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val may = remember { Updater.mayInstall(context) }
-    val picked = remember { booleanArrayOf(false) }
-    val choices = if (may) {
-        listOf(DialogChoice(stringResource(R.string.updates_install_now)), DialogChoice(stringResource(R.string.novedades_ready_later)))
-    } else {
-        listOf(DialogChoice(stringResource(R.string.novedades_ok)))
+    val title = stringResource(R.string.novedades_ready_title, version)
+    if (!may) {
+        NoticeDialog(title, listOf(stringResource(R.string.novedades_ready_permission)), onClose)
+        return
     }
-    GlassDialog(stringResource(R.string.novedades_ready_title, version), choices, focusAt = 0,
-        onPick = { index -> picked[0] = may && index == 0 },
+    val picked = remember { booleanArrayOf(false) }
+    GlassDialog(title, listOf(DialogChoice(stringResource(R.string.updates_install_now), icon = Icons.update),
+        DialogChoice(stringResource(R.string.novedades_ready_later), icon = Icons.clock)), focusAt = 0,
+        onPick = { index -> picked[0] = index == 0 },
         onClose = {
             onClose()
             if (picked[0]) onInstall()
         },
-        sub = stringResource(if (may) R.string.novedades_ready_asking else R.string.novedades_ready_permission))
+        sub = stringResource(R.string.novedades_ready_asking))
 }

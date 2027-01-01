@@ -1,8 +1,10 @@
 package com.nocte.tv.player
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,9 +27,10 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Scale
 import coil3.toBitmap
-import com.nocte.tv.ui.look.LogoTone
 import com.nocte.tv.jellyfin.Server
-import com.nocte.tv.ui.look.PlayerStyles
+import com.nocte.tv.ui.look.LogoTone
+import com.nocte.tv.ui.look.VideoTitle
+import com.nocte.tv.ui.look.VideoWords
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -86,9 +89,10 @@ suspend fun readLogoTone(context: PlatformContext, url: String): Boolean? = with
 }
 
 /**
- * A title's clear logo over the player, kept whole from the left within [width]x[height] (in its middle when
- * [centered]); its name, in [nameWidth], where it has none or a dark one ([LogoVerdicts]). Nothing shows while the
- * logo is read. The controls, the Info panel, the pause screen, Ponme al día, the end panel and the wait's cover draw it.
+ * A title's clear logo over the player, whole inside [width]x[height] and standing on its foot at the left, where the name
+ * would (in its middle when [centered]); its name, in one line of [nameWidth] at most ([VideoTitle]), where it has none or a
+ * dark one ([LogoVerdicts]). Nothing shows while the logo is read. The controls, the pause, the end and the wait draw it,
+ * always over a picture or the player's black: a panel says a name in words.
  */
 @Composable
 internal fun PlayerLogo(logo: String?, name: String, width: Int, height: Int, modifier: Modifier = Modifier,
@@ -99,19 +103,16 @@ internal fun PlayerLogo(logo: String?, name: String, width: Int, height: Int, mo
         if (shown != LogoShown.WAIT || logo == null) return@LaunchedEffect
         shown = readLogoTone(context, logo)?.let { LogoVerdicts.shown(logo, it) } ?: LogoShown.NAME
     }
-    val alignment = if (centered) Alignment.Center else Alignment.CenterStart
     when (shown) {
-        LogoShown.NAME -> Box(modifier.height(height.dp), contentAlignment = alignment) {
-            BasicText(name, style = if (centered) PlayerStyles.name.copy(textAlign = TextAlign.Center) else PlayerStyles.name,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(nameWidth.dp))
-        }
-        LogoShown.WAIT -> Box(modifier.width(width.dp).height(height.dp))
+        LogoShown.NAME -> if (centered) BasicText(name, modifier.width(nameWidth.dp), style = VideoWords.title.copy(textAlign = TextAlign.Center),
+            maxLines = 1, overflow = TextOverflow.Ellipsis) else VideoTitle(name, modifier.widthIn(max = nameWidth.dp))
+        LogoShown.WAIT -> Spacer(modifier.size(width.dp, height.dp))
         LogoShown.PICTURE -> {
             val request = remember(logo) {
                 ImageRequest.Builder(context).data(logo).size(Server.LOGO_W, Server.LOGO_H).scale(Scale.FIT).build()
             }
             AsyncImage(model = request, contentDescription = name, contentScale = ContentScale.Fit,
-                alignment = alignment, modifier = modifier.width(width.dp).height(height.dp))
+                alignment = if (centered) Alignment.Center else Alignment.BottomStart, modifier = modifier.size(width.dp, height.dp))
         }
     }
 }

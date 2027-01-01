@@ -19,6 +19,7 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
+import com.nocte.tv.ui.look.Brisa
 import com.nocte.tv.MainActivity
 import com.nocte.tv.Edition
 import com.nocte.tv.Out
@@ -28,10 +29,14 @@ import com.nocte.tv.dream.NocteDream
 import com.nocte.tv.games.GamesKeeper
 import com.nocte.tv.games.Names
 import com.nocte.tv.games.Scan
+import com.nocte.tv.games.Storage
 import com.nocte.tv.games.Systems
 import com.nocte.tv.games.Unpack
 import com.nocte.tv.jellyfin.Kind
+import com.nocte.tv.keyboard.NocteKeyboard
 import com.nocte.tv.keys.KeyService
+import com.nocte.tv.live.IptvLists
+import com.nocte.tv.live.LiveKeeper
 import com.nocte.tv.music.MusicHub
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
@@ -53,13 +58,15 @@ import java.util.concurrent.atomic.AtomicReference
  * - En la tele reads Nocte's player and music, and drives them as their own buttons do;
  * - a photo is decoded in memory, turned as its EXIF says, and shown over everything until a key; it is never written;
  * - a game goes into Juegos' folder (Almacenamiento interno › Juegos) when its name says its console, as Juegos reads a
- *   loose file there.
+ *   loose file there;
+ * - a list for Directo is kept as Ajustes › Directo keeps one, and read at once.
  */
 class PhoneHostAndroid(context: Context) : PhoneHost {
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
 
     override val words: PhoneWords by lazy { wordsOf(app) }
+    override val look: PhoneLook get() = PhoneLook(Brisa.look, Brisa.accent)
 
     /** When this Nocte was installed or updated, which an update changes. */
     override val build: String by lazy {
@@ -73,6 +80,8 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
             onMain { dream.finish() }
             return PhoneDone.DONE
         }
+        // Nocte's keyboard over whatever shows: its keys are the panel's
+        if (Edition.HOME && !key.media && onMain { NocteKeyboard.press(codeOf(key)) } == true) return PhoneDone.DONE
         val activity = PhoneBridge.front()
         if (activity != null && key != PhoneKey.HOME) {
             val taken = onMain { press(activity, codeOf(key)) } ?: false
@@ -84,6 +93,8 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
             }
             if (!key.media) return PhoneDone.DONE
         }
+        // The number pad and the channel before are Directo's: another app in front has no such keys from here
+        if (key.digit != null || key == PhoneKey.LAST) return PhoneDone.MISSING
         if (key.media) {
             app.getSystemService(AudioManager::class.java)?.let { audio ->
                 val now = SystemClock.uptimeMillis()
@@ -102,7 +113,9 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
         return if (onMain { service.performGlobalAction(globalOf(key)) } == true) PhoneDone.DONE else PhoneDone.MISSING
     }
 
-    override fun search(words: String): PhoneDone = toScreen(PhoneAsk.Search(words))
+    /** Escribir's words: in the field Nocte's keyboard is open on, else Buscar with them. */
+    override fun search(words: String): PhoneDone =
+        if (Edition.HOME && onMain { NocteKeyboard.write(words) } == true) PhoneDone.DONE else toScreen(PhoneAsk.Search(words))
 
     override fun watch(videoId: String, title: String): PhoneDone = toScreen(PhoneAsk.Watch(videoId, title))
 
@@ -150,14 +163,14 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
         }
         MusicHub.episode?.let { playing ->
             return@onMain PhoneNow("podcast", playing.episode.title, playing.podcast.title, MusicHub.position(), MusicHub.duration(),
-                MusicHub.playing)
+                MusicHub.on)
         }
         MusicHub.station?.let { station ->
-            return@onMain PhoneNow("radio", station.title, MusicHub.onAir, 0L, 0L, MusicHub.playing)
+            return@onMain PhoneNow("radio", station.title, MusicHub.onAir, 0L, 0L, MusicHub.on)
         }
         MusicHub.current?.let { song ->
             PhoneNow("music", song.title, song.artists.joinToString(", ") { it.name }, MusicHub.position(), MusicHub.duration(),
-                MusicHub.playing)
+                MusicHub.on)
         }
     }
 
@@ -226,7 +239,7 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
     }.onFailure { Out.i("phone: a photo not decoded (${it.javaClass.simpleName})") }.getOrNull()
 
     override fun gameTarget(name: String, system: String?): GameTarget {
-        if (!runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)) return GameTarget.NoAccess
+        if (!runCatching { Storage.mayRead(app) }.getOrDefault(false)) return GameTarget.NoAccess
         val ext = Names.extension(name)
         val archive = Unpack.archive(name)
         if (system == null) {
@@ -276,7 +289,34 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
         return GameCame.Kept(file.name)
     }
 
-    override fun asset(name: String): ByteArray? = runCatching { app.assets.open("phone/$name").use { it.readBytes() } }.getOrNull()
+    private fun own(name: String): ByteArray = app.assets.open("phone/$name").use { it.readBytes() }
+
+    /**
+     * The page's files (assets/phone), and its font, the app's own (res/font), rather than a second copy in the APK. Its style is
+     * the TV's look now ([PhoneLook]), Brisa's pieces and the page's own, one after the other.
+     */
+    override fun asset(name: String): ByteArray? = runCatching {
+        when (name) {
+            FONT -> app.resources.openRawResource(R.font.plus_jakarta_sans).use { it.readBytes() }
+            STYLE -> look.tokens().toByteArray() + piece(app) + own(name)
+            else -> own(name)
+        }
+    }.getOrNull()
+
+    /** A list for Directo, as Ajustes › Directo › Añadir lista keeps it: then read at once, the TV left as it is. */
+    override fun addList(name: String, address: String, guide: String?): ListAdded {
+        val fallback = app.getString(R.string.live_list_default_name, IptvLists.load(app).size + 1)
+        return when (val added = IptvLists.add(app, name, address, guide, fallback)) {
+            is IptvLists.Added.Done -> {
+                LiveKeeper.added(app, added.list.id)
+                ListAdded.DONE
+            }
+            IptvLists.Added.Address -> ListAdded.ADDRESS
+            IptvLists.Added.Guide -> ListAdded.GUIDE
+            IptvLists.Added.Twice -> ListAdded.TWICE
+            IptvLists.Added.Full -> ListAdded.FULL
+        }
+    }
 
     /** Nocte in front, for what the phone asked of its screen: the screensaver ends first. */
     private fun comeForward() {
@@ -329,6 +369,8 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
         PhoneKey.PLAY_PAUSE -> KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
         PhoneKey.REWIND -> KeyEvent.KEYCODE_MEDIA_REWIND
         PhoneKey.FORWARD -> KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+        PhoneKey.LAST -> KeyEvent.KEYCODE_LAST_CHANNEL
+        else -> KeyEvent.KEYCODE_0 + (key.digit ?: 0)
     }
 
     private fun globalOf(key: PhoneKey) = when (key) {
@@ -341,14 +383,20 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
         else -> AccessibilityService.GLOBAL_ACTION_HOME
     }
 
-    private companion object {
+    companion object {
         const val STEP_MS = 10_000L
+        const val FONT = "font.ttf"
         const val SCREEN_W = 1920
         const val SCREEN_H = 1080
         /** What the device keeps free whatever the phone sends (the screensaver's clips keep as much). */
         const val KEEP_FREE = 1_500L * 1_048_576
         val DPAD = setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)
+
+        private const val STYLE = "app.css"
+
+        /** Brisa's pieces as the phone's pages have them (assets/phone/brisa.css). */
+        fun piece(context: Context): ByteArray = context.assets.open("phone/brisa.css").use { it.readBytes() }
 
         fun wordsOf(context: Context): PhoneWords {
             fun s(id: Int) = context.getString(id)
@@ -362,13 +410,16 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
                 "next" to R.string.phone_web_next, "back10" to R.string.phone_web_rewind, "ahead10" to R.string.phone_web_forward,
                 "sending" to R.string.phone_web_sending, "sentPhoto" to R.string.phone_web_sent_photo,
                 "sendingGame" to R.string.phone_web_sending_game, "sentGame" to R.string.phone_web_sent_game,
-                "access" to R.string.phone_web_access, "unknown" to R.string.phone_web_unknown, "room" to R.string.phone_web_room,
+                "access" to (if (Storage.ASKED_OVER) R.string.phone_web_access_asked else R.string.phone_web_access), "unknown" to R.string.phone_web_unknown, "room" to R.string.phone_web_room,
                 "tooLong" to R.string.phone_web_too_long, "whichConsole" to R.string.phone_web_which_console,
                 "cancel" to R.string.phone_web_cancel, "unpacking" to R.string.phone_web_unpacking,
                 "sendingOf" to R.string.phone_web_sending_of, "sentGames" to R.string.phone_web_sent_games,
                 "wrongConsole" to R.string.phone_web_wrong_console, "broken" to R.string.phone_web_broken,
                 "memory" to R.string.phone_web_memory, "empty" to R.string.phone_web_empty,
                 "nothingInside" to R.string.phone_web_nothing_inside, "updated" to R.string.phone_web_updated,
+                "listAdded" to R.string.phone_web_list_added, "listAddress" to R.string.phone_web_list_bad_address,
+                "listGuide" to R.string.phone_web_list_bad_guide, "listTwice" to R.string.phone_web_list_twice,
+                "listFull" to R.string.phone_web_list_full, "listSending" to R.string.phone_web_list_sending,
             ).mapValues { (_, id) -> s(id) }
             return PhoneWords(
                 lang = context.resources.configuration.locales[0]?.language ?: "es",
@@ -383,7 +434,13 @@ class PhoneHostAndroid(context: Context) : PhoneHost {
                 writeHint = s(R.string.phone_web_write_hint), writeButton = s(R.string.phone_web_write_button),
                 nowNothing = s(R.string.phone_web_now_nothing), photos = s(R.string.phone_web_photos),
                 photosNote = s(R.string.phone_web_photos_note), game = s(R.string.phone_web_game),
-                gameNote = s(R.string.phone_web_game_note), script = script,
+                gameNote = s(R.string.phone_web_game_note), digits = s(R.string.phone_web_digits),
+                arrows = s(R.string.phone_web_arrows), last = s(R.string.phone_web_last),
+                lastShort = s(R.string.phone_web_last_short), script = script,
+                listKind = s(R.string.phone_web_list_kind), listTitle = s(R.string.phone_web_list_title),
+                listNote = s(R.string.phone_web_list_note), listAddress = s(R.string.phone_web_list_address),
+                listName = s(R.string.phone_web_list_name), listGuide = s(R.string.phone_web_list_guide),
+                listButton = s(R.string.phone_web_list_button),
             )
         }
     }

@@ -11,26 +11,35 @@ import android.view.KeyEvent
 /**
  * A bench's walk: the D-pad keys it presses and how. "walk:rows:120:tap" presses the rows plan's keys
  * 120 ms apart, each a short press; "hold" sends a run of the same key as one held key (repeats every
- * interval, as Android repeats a held remote key), the "moving fast" case.
+ * interval, as Android repeats a held remote key), the "moving fast" case. A fifth part, "count", counts
+ * the composables each key composes as well ([Work]), which slows composition a little.
  */
-data class Plan(val name: String, val keys: List<Int>, val intervalMs: Long, val hold: Boolean) {
+data class Plan(val name: String, val keys: List<Int>, val intervalMs: Long, val hold: Boolean, val count: Boolean = false) {
     companion object {
         private const val R = KeyEvent.KEYCODE_DPAD_RIGHT
         private const val L = KeyEvent.KEYCODE_DPAD_LEFT
         private const val D = KeyEvent.KEYCODE_DPAD_DOWN
         private const val U = KeyEvent.KEYCODE_DPAD_UP
 
-        /** "walk:<plan>:<interval ms>:<tap|hold>", the defaults filled in; null when unknown. */
+        /** Buscar's Rights from its first key to its results. */
+        private const val SEARCH_KEYS_ACROSS = 7
+
+        /** "walk:<plan>:<interval ms>:<tap|hold>[:count]", the defaults filled in; null when unknown. */
         fun parse(text: String, rows: Int = 5): Plan? {
             val parts = text.split(':')
             if (parts.firstOrNull() != "walk") return null
             val name = parts.getOrNull(1) ?: "rows"
             val interval = parts.getOrNull(2)?.toLongOrNull()?.coerceIn(30L, 2000L) ?: 120L
             val hold = parts.getOrNull(3) == "hold"
-            return Plan(name, keys(name, rows) ?: return null, interval, hold)
+            return Plan(name, keys(name, rows) ?: return null, interval, hold, count = parts.getOrNull(4) == "count")
         }
 
-        /** The keys of a plan: Inicio's rows, its column, the glass grid, the player's buttons. */
+        /**
+         * The keys of a plan: Inicio's rows, its column, the glass grid, the player's buttons; and the pages' (the bench
+         * opens them first, MainActivity's "place"): a grid's posters (Películas), its column held, shorter rows (Mi
+         * lista, Directo's shelves), Buscar's results from its keys, Ajustes' sections. Arrows only, and never Left or
+         * Right in Ajustes, whose choices change with them.
+         */
         fun keys(name: String, rows: Int): List<Int>? = when (name) {
             // Along each row to its 13th card and back to its start, then down; at the end, up again
             "rows" -> buildList {
@@ -43,8 +52,38 @@ data class Plan(val name: String, val keys: List<Int>, val intervalMs: Long, val
             }
             "column" -> buildList { repeat(3) { repeat(rows) { add(D) }; repeat(rows) { add(U) } } }
             "right" -> buildList { repeat(rows) { repeat(20) { add(R) }; add(D) }; repeat(rows) { add(U) } }
-            "glass" -> buildList { repeat(4) { repeat(2) { add(R) }; add(D); repeat(2) { add(L) }; add(U) } }
             "osd" -> buildList { repeat(4) { repeat(5) { add(R) }; repeat(5) { add(L) } } }
+            // A grid of five posters to a line: along a line and down, back along the next and down; then up to the top.
+            // Never Left from the first column (the letters, the rail)
+            "grid" -> buildList {
+                repeat(rows) {
+                    repeat(4) { add(R) }
+                    add(D)
+                    repeat(4) { add(L) }
+                    add(D)
+                }
+                repeat(2 * rows) { add(U) }
+            }
+            "gridcolumn" -> buildList { repeat(2) { repeat(3 * rows) { add(D) }; repeat(3 * rows) { add(U) } } }
+            "shelves" -> buildList {
+                repeat(rows) {
+                    repeat(6) { add(R) }
+                    repeat(6) { add(L) }
+                    add(D)
+                }
+                repeat(rows) { add(U) }
+            }
+            // Buscar: across its keys to the results, then along their rows
+            "results" -> buildList {
+                repeat(SEARCH_KEYS_ACROSS) { add(R) }
+                repeat(3) {
+                    repeat(6) { add(R) }
+                    repeat(6) { add(L) }
+                    add(D)
+                }
+                repeat(3) { add(U) }
+            }
+            "sections" -> buildList { repeat(2) { repeat(2 * rows) { add(D) }; repeat(2 * rows) { add(U) } } }
             else -> null
         }
     }
@@ -61,7 +100,8 @@ class Autopilot(private val activity: Activity) {
     var running = false
         private set
 
-    fun run(plan: Plan, done: (keys: Int, ms: Long) -> Unit) {
+    /** Walks [plan]; [onKey] hears each key go down (a held key's repeats too), [done] the end. */
+    fun run(plan: Plan, onKey: () -> Unit = {}, done: (keys: Int, ms: Long) -> Unit) {
         running = true
         val started = SystemClock.uptimeMillis()
         val steps = steps(plan)
@@ -75,6 +115,7 @@ class Autopilot(private val activity: Activity) {
                     return
                 }
                 val step = steps[index++]
+                if (step.action == KeyEvent.ACTION_DOWN) onKey()
                 send(step.code, step.action, step.repeat, step.downTime(started))
                 handler.postAtTime(this, started + steps.getOrNull(index)?.at.let { it ?: step.at + plan.intervalMs })
             }

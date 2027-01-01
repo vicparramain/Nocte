@@ -2,20 +2,10 @@ package com.nocte.tv.ui
 
 import android.content.Context
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,10 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,8 +29,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -63,26 +48,14 @@ import com.nocte.tv.live.ProgrammeReminder
 import com.nocte.tv.live.Reminder
 import com.nocte.tv.live.ReminderTexts
 import com.nocte.tv.live.Reminders
-import com.nocte.tv.player.SOFT
-import com.nocte.tv.ui.look.ActionPill
-import com.nocte.tv.ui.look.BUTTON_H
+import com.nocte.tv.notices.NoticeRules
+import com.nocte.tv.notices.Notices
 import com.nocte.tv.ui.look.Board
-import com.nocte.tv.ui.look.CARD_RADIUS
-import com.nocte.tv.ui.look.Caps
-import com.nocte.tv.ui.look.Cinema
-import com.nocte.tv.ui.look.EYEBROW_INK
-import com.nocte.tv.ui.look.Gaps
-import com.nocte.tv.ui.look.Icon
-import com.nocte.tv.ui.look.Icons
-import com.nocte.tv.ui.look.LocalLook
-import com.nocte.tv.ui.look.Look
 import com.nocte.tv.ui.look.Motion
-import com.nocte.tv.ui.look.PANEL_RADIUS
+import com.nocte.tv.ui.look.NoticeArt
+import com.nocte.tv.ui.look.NoticeCard
 import com.nocte.tv.ui.look.PageGrid
-import com.nocte.tv.ui.look.Pane
-import com.nocte.tv.ui.look.Space
-import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.panel
+import com.nocte.tv.ui.look.SEPARATOR
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
@@ -90,38 +63,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.serializer.toUUID
+import com.nocte.tv.ui.look.bumps
 import com.nocte.tv.ui.look.edgeBumps
 
-// The notice's card, in board pixels: a card of glass at the screen's bottom right, 128 from its right edge as every
-// page's side, as tall as its words and Vesper Home's pills need
-private const val CARD_W = 800
-private const val CARD_H = 240
-private const val CARD_X = PageGrid.W - PageGrid.GUTTER - CARD_W
-private const val CARD_Y = PageGrid.H - PageGrid.BOTTOM - Space.S48 - CARD_H
-private const val RADIUS = PANEL_RADIUS
-/** Its picture, 16:9, and the words' column after it. */
-private const val PICTURE_W = 304
-private const val PICTURE_H = 171
-/** The card's padding round its picture, its words and its buttons. */
-private const val PAD = Space.S24
-private const val WORDS_X = PAD + PICTURE_W + Gaps.CARDS
-/** The bell before the eyebrow, and its gap. */
-private const val BELL = Space.S24
-private const val BELL_GAP = Space.S8
-/** Between the heading and its line. */
-private const val WORDS_GAP = Space.S4
-/** It rises this far as it fades in (240 ms; none with Menos animaciones), and fades out in 160. */
-private const val RISE = PageGrid.RISE
-/** With no key it goes by itself after this. */
+/** With no key the notice goes by itself after this. */
 private const val HOLD_MS = 30_000L
+
 /**
  * Nocte's notices of the household's reminders (live/ReminderAlarms.kt), over whatever shows, the player too: the first
  * one waiting, in a window of its own that takes the keys while it shows, so the screen under it keeps its focus where it
  * was. It tells Reminders whether Nocte is in front, as its activity starts and stops. A programme of the channel already
- * playing is not told ([watching]: the live player's channel).
+ * playing is not told ([watching]: the live player's channel). Over what plays alone: over a page or the desktop the status
+ * corner tells it ([corner]; notices/Notices.kt), never both.
  */
 @Composable
-internal fun ReminderHost(onVideo: Boolean, watching: () -> String?, onWatch: (Reminder) -> Unit) {
+internal fun ReminderHost(watching: () -> String?, corner: Boolean = false, onWatch: (Reminder) -> Unit) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -141,13 +97,20 @@ internal fun ReminderHost(onVideo: Boolean, watching: () -> String?, onWatch: (R
         LaunchedEffect(notice) { Reminders.dismissed(notice) }
         return
     }
+    if (corner) {
+        LaunchedEffect(notice) {
+            Notices.offer(context, NoticeRules.due(notice, System.currentTimeMillis() / 1000))
+            Reminders.dismissed(notice)
+        }
+        return
+    }
     key(notice.id) {
         Popup(properties = PopupProperties(focusable = true, dismissOnBackPress = false, dismissOnClickOutside = false,
             clippingEnabled = false), onDismissRequest = { Reminders.dismissed(notice) }) {
             Board {
-                // Its own window: its own root bumps at the pills' ends (ui/look/Bump.kt)
+                // Its own window: its own root bumps the notice where an arrow goes nowhere (ui/look/Bump.kt)
                 Box(Modifier.edgeBumps()) {
-                    ReminderCard(notice, onVideo,
+                    ReminderCard(notice,
                         onWatch = {
                             Reminders.dismissed(notice)
                             onWatch(notice)
@@ -160,31 +123,32 @@ internal fun ReminderHost(onVideo: Boolean, watching: () -> String?, onWatch: (R
 }
 
 /**
- * A reminder told in Nocte: a card of Vesper Home's glass, over the pages as over the player (where the glass is the
- * kit's tint with nothing blurred, [glass]: the Streamer cannot blur video), the same words and pills on both: the
- * programme's picture, else its channel's, or the series' backdrop; "EMPIEZA AHORA · LA 2" or "YA ESTÁ EN NOCTE" in the
- * accent's capitals with the bell, over its name, when it is on or which episode, then Ver ahora and Ahora no
- * (Vesper Home's action pills), the first focused. Back, Ahora no or half a minute without a key let it go.
+ * A reminder told in Nocte: the kit's notice ([NoticeCard], Brisa's board 22) at the screen's bottom right, where the page's
+ * margins end, over the pages as over the player: its picture whole in its own shape (the programme's, the series'; else its
+ * channel's face; else the bell), "EMPIEZA AHORA · LA 2" or "YA ESTÁ EN NOCTE" in the accent's capitals over its name, when
+ * it is on or which episode, and its two keys. OK watches it ([onWatch]), from a press made while it shows (one held as it
+ * came was the screen's under it); Back, or half a minute without a key, lets it go ([onLater]). It fades in rising a
+ * little; it has the focus, so an arrow bumps it and moves nothing under it.
  */
 @Composable
-internal fun ReminderCard(reminder: Reminder, onVideo: Boolean, onWatch: () -> Unit, onLater: () -> Unit) {
-    val look = LocalLook.current
+internal fun ReminderCard(reminder: Reminder, onWatch: () -> Unit, onLater: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     val appear = remember { Animatable(0f) }
     var leaving by remember { mutableStateOf(false) }
+    var pressed by remember { mutableStateOf(false) }
     var keys by remember { mutableIntStateOf(0) }
     fun leave(then: () -> Unit) {
         if (leaving) return
         leaving = true
         scope.launch {
-            appear.animateTo(0f, tween(160))
+            appear.animateTo(0f, Motion.fade())
             then()
         }
     }
     LaunchedEffect(Unit) {
-        launch { appear.animateTo(1f, tween(240, easing = SOFT)) }
+        launch { appear.animateTo(1f, Motion.fade()) }
         awaitFrame()
         runCatching { first.requestFocus() }
     }
@@ -192,9 +156,8 @@ internal fun ReminderCard(reminder: Reminder, onVideo: Boolean, onWatch: () -> U
         delay(HOLD_MS)
         leave(onLater)
     }
-    val styles = remember(look) { NoticeStyles(look) }
     val eyebrow = when (reminder) {
-        is ProgrammeReminder -> stringResource(R.string.reminder_now) + " · " + reminder.channelName
+        is ProgrammeReminder -> stringResource(R.string.reminder_now) + SEPARATOR + reminder.channelName
         is EpisodeReminder -> stringResource(R.string.reminder_in_nocte)
     }
     val heading = when (reminder) {
@@ -202,60 +165,60 @@ internal fun ReminderCard(reminder: Reminder, onVideo: Boolean, onWatch: () -> U
         is EpisodeReminder -> reminder.name
     }
     val line = when (reminder) {
-        is ProgrammeReminder -> listOfNotNull(ReminderTexts.times(reminder.start, reminder.stop), reminder.subtitle).joinToString(" · ")
+        is ProgrammeReminder -> listOfNotNull(ReminderTexts.times(reminder.start, reminder.stop), reminder.subtitle)
+            .joinToString(SEPARATOR)
         is EpisodeReminder -> ReminderTexts.line(context, reminder)
     }
+    val art = remember(reminder) {
+        when (reminder) {
+            is ProgrammeReminder -> reminder.art
+            is EpisodeReminder -> reminder.art
+        }
+    }
+    val channel = remember(reminder) { (reminder as? ProgrammeReminder)?.let { LiveKeeper.find(it.channel) } }
+    val shape = if (art != null) shapeOf(art) else NoticeArt.STILL.takeIf { channel != null }
     Box(Modifier
         .fillMaxSize()
         .onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent leaving
-            keys++
+            val down = event.type == KeyEventType.KeyDown
+            if (down) keys++
             when {
                 leaving -> true
-                event.key == Key.Back -> {
+                event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter -> {
+                    if (down && event.nativeKeyEvent.repeatCount == 0) pressed = true
+                    else if (!down && pressed) leave(onWatch)
+                    true
+                }
+                down && event.key == Key.Back -> {
                     leave(onLater)
                     true
                 }
                 else -> false
             }
         }) {
-        Box(Modifier
-            .offset { IntOffset(CARD_X.dp.roundToPx(), ((CARD_Y + RISE * Motion.moves * (1f - appear.value)).dp).roundToPx()) }
-            .size(CARD_W.dp, CARD_H.dp)
+        NoticeCard(eyebrow, heading, line, stringResource(R.string.reminder_keys), Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = PageGrid.RIGHT.dp, bottom = PageGrid.BOTTOM.dp)
             .graphicsLayer {
                 alpha = appear.value
+                translationY = PageGrid.RISE.dp.toPx() * Motion.moves * (1f - appear.value)
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
-            // The kit's one glass, over the pages as over the video
-            .drawBehind { panel(RADIUS.dp.toPx(), look.glass, Pane.SHEET) }) {
-            Box(Modifier.offset(PAD.dp, ((CARD_H - PICTURE_H) / 2).dp).size(PICTURE_W.dp, PICTURE_H.dp)
-                .clip(RoundedCornerShape(CARD_RADIUS.dp))
-                .background(look.surface)) {
-                NoticePicture(reminder)
-            }
-            Column(Modifier.offset(WORDS_X.dp, PAD.dp).width((CARD_W - WORDS_X - PAD).dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.bell, Cinema.text, size = BELL.dp)
-                    Spacer(Modifier.width(BELL_GAP.dp))
-                    Caps(eyebrow, 20, EYEBROW_INK)
-                }
-                Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-                BasicText(heading, style = styles.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(WORDS_GAP.dp))
-                BasicText(line, style = styles.meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Row(Modifier.offset(WORDS_X.dp, (CARD_H - BUTTON_H - PAD).dp).focusProperties {
-                up = FocusRequester.Cancel
-                down = FocusRequester.Cancel
-            }, horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-                val watch = stringResource(R.string.live_watch)
-                val later = stringResource(R.string.reminder_later)
-                ActionPill(watch, Icons.play, onClick = { leave(onWatch) },
-                    modifier = Modifier.focusRequester(first).focusProperties { left = FocusRequester.Cancel }, primary = true)
-                ActionPill(later, Icons.close, onClick = { leave(onLater) }, modifier = Modifier.focusProperties { right = FocusRequester.Cancel })
-            }
+            .bumps()
+            .focusRequester(first)
+            .focusable(), shape = shape) {
+            val side = shape ?: return@NoticeCard
+            if (art != null) Picture(artAt(art, side.w, side.h), side.w, side.h, Modifier.matchParentSize())
+            else channel?.let { ChannelArt(it, null as Programme?, side.w, side.h, Modifier.matchParentSize()) }
         }
     }
+}
+
+/** The shape a picture's own address asks for: a poster stands ([NoticeArt.POSTER]), a still or a backdrop lies. */
+private fun shapeOf(art: String): NoticeArt {
+    fun side(name: String) = Regex("$name=(\\d+)").find(art)?.groupValues?.get(1)?.toIntOrNull()
+    val (w, h) = (side("fillWidth") ?: return NoticeArt.STILL) to (side("fillHeight") ?: return NoticeArt.STILL)
+    return if (h > w) NoticeArt.POSTER else NoticeArt.STILL
 }
 
 /** A reminder's channel as En directo offers it now: the lineup's, the library's, or an app's while its app is on the TV. */
@@ -279,25 +242,4 @@ internal suspend fun reminderEpisode(context: Context, seriesId: String): Title?
         Out.failure("reminders: the series' next episode not read", failed)
         null
     }
-}
-
-/** The card's picture: the programme's, else its channel's tone and letters; the series' backdrop; else a bell. */
-@Composable
-private fun NoticePicture(reminder: Reminder) {
-    val art = when (reminder) {
-        is ProgrammeReminder -> reminder.art
-        is EpisodeReminder -> reminder.art
-    }
-    val channel = (reminder as? ProgrammeReminder)?.let { LiveKeeper.find(it.channel) }
-    when {
-        art != null -> Picture(artAt(art, 304, 171), 304, 171, Modifier.fillMaxSize())
-        channel != null -> ChannelArt(channel, null as Programme?, 304, 171, Modifier.fillMaxSize())
-        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Icon(Icons.bell, LocalLook.current.meta, size = 48.dp) }
-    }
-}
-
-/** The card's words, the kit's roles (the eyebrow is [Caps] in the eyebrow's ink): its name as a title, its line a card's. */
-private class NoticeStyles(@Suppress("UNUSED_PARAMETER") look: Look) {
-    val title = Type.emptyTitle
-    val meta = Type.cardLine
 }

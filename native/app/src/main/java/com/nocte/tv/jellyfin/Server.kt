@@ -38,6 +38,7 @@ import com.nocte.tv.player.chapterPicture
 import com.nocte.tv.player.chaptersOf
 import com.nocte.tv.services.MyListDates
 import com.nocte.tv.services.Ratings
+import com.nocte.tv.resumen.Perfil
 import com.nocte.tv.resumen.Resumen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -274,7 +275,7 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
             else ai.themes.map { it.copy(ids = it.ids.visible(off)) }
         val recommendedIds = if (discovery == null || InicioRows.RECOMMENDED in hidden) emptyList() else discovery.recommended.visible(off)
         val unwatchedIds = if (discovery == null || InicioRows.UNWATCHED in hidden) emptyList() else discovery.unwatched.visible(off)
-        // Para esta noche: the day's proposal, which Inicio puts first in the carousel in the evening
+        // Para esta noche: the day's proposal, which Inicio puts first in Elegidas para ti in the evening
         val tonightId = ai?.tonight?.first?.let { listOf(it).visible(off).firstOrNull() }
         val byIds = (chosenIds + listOfNotNull(tonightId) + themes.flatMap { it.ids } + recommendedIds + unwatchedIds).distinct()
         val suggested = if (byIds.isEmpty()) null else async {
@@ -324,25 +325,27 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
                 top.mapNotNull { found[it] }.filter { it.userData?.played != true }.take(Top10.SHOWN).map { title(it) }
             }.getOrNull()?.takeIf { it.size >= Top10.FEWEST }
         }
-        val chosen = dailyPicks(candidates.await().map { title(it) }, day)
-        // The picks' video streams, for their 4K and HDR badges: asked for the eight alone, and Para esta noche's
-        val streams = runCatching {
-            api.libraryApi.getItems(userId = user, ids = (chosen.map { it.id } + listOfNotNull(tonightId)).distinct(),
-                fields = listOf(ItemFields.MEDIA_STREAMS),
-                enableImages = false, enableTotalRecordCount = false).content.items.associateBy { it.id }
-        }.getOrDefault(emptyMap())
-        val picks = chosen.map { pick -> streams[pick.id]?.let { pick.copy(badges = badges(it)) } ?: pick }
-            .map { pick -> ai?.reasons?.get(pick.id)?.let { pick.copy(reason = it) } ?: pick }
-        // The AI rows' titles neither begun nor rated since, none of today's picks
+        // The day's pictures for the screensaver's Galería (DreamStore)
+        val picks = dailyPicks(candidates.await().map { title(it) }, day)
+        // Para esta noche's video streams, for its 4K and HDR badges: asked for it alone
+        val tonightStreams = tonightId?.let { id ->
+            async {
+                runCatching {
+                    api.libraryApi.getItems(userId = user, ids = listOf(id), fields = listOf(ItemFields.MEDIA_STREAMS),
+                        enableImages = false, enableTotalRecordCount = false).content.items.firstOrNull()
+                }.getOrNull()
+            }
+        }
+        // The AI rows' titles neither begun nor rated since
         val found = suggested?.await()
         val keys = tmdbKeys()
-        // Para esta noche as it is now: neither begun nor rated since, and with a backdrop for the carousel's hero
+        // Para esta noche as it is now: neither begun nor rated since, and with a backdrop
         // (its copy in a library on, as the AI rows' titles)
         val tonight = tonightId?.let { found?.get(it) }?.takeIf { !begun(it) && it.userData?.likes == null }?.let { item ->
-            title(item).let { made -> streams[item.id]?.let { made.copy(badges = badges(it)) } ?: made }.copy(reason = ai?.tonight?.second)
+            title(item).let { made -> tonightStreams?.await()?.let { made.copy(badges = badges(it)) } ?: made }.copy(reason = ai.tonight?.second)
         }?.takeIf { it.backdrop != null }
         fun stillSuggested(ids: List<UUID>): List<Title> {
-            val seen = OneEach(keys).apply { picks.forEach { add(it) } }
+            val seen = OneEach(keys)
             return ids.mapNotNull { found?.get(it) }
                 .filter { !begun(it) && it.userData?.likes == null }.map { title(it) }
                 .filter { seen.add(it) }
@@ -387,9 +390,9 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
         val moviesRow = movies?.let { latest -> Row("movies", titles.newMovies, RowShape.POSTER, latest.await().map { title(it) }.oneEach(keys)) }
         val seriesRow = series?.let { latest -> Row("series", titles.newEpisodes, RowShape.POSTER, latest.await().map { title(it) }.oneEach(keys)) }
         // Recomendado para ti and De tus géneros: one place for each suggestion (Kodyfin's order: Top 10, Porque viste,
-        // then these), none of today's picks nor of what the new films and series show (Kodyfin's rule), each title once
+        // then these), none of what the new films and series show (Kodyfin's rule), each title once
         val shownBefore = OneEach(keys).apply {
-            (picks + listOfNotNull(tonight) + topRow?.titles.orEmpty() + becauseRow?.titles.orEmpty() + moviesRow?.titles.orEmpty() +
+            (listOfNotNull(tonight) + topRow?.titles.orEmpty() + becauseRow?.titles.orEmpty() + moviesRow?.titles.orEmpty() +
                 seriesRow?.titles.orEmpty()).forEach { add(it) }
         }
         fun daily(key: String, name: String, ids: List<UUID>, theirs: List<Title>): Row? {
@@ -444,7 +447,7 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
      */
     private fun pendingRow(key: String, name: String, hidden: Set<String>, note: String? = null,
                            shape: RowShape = RowShape.LANDSCAPE): Row? =
-        if (key in hidden) null else Row(key, name, shape, emptyList(), note = note, pending = true)
+        if (InicioRows.nowhere(key, hidden)) null else Row(key, name, shape, emptyList(), note = note, pending = true)
 
     /** A library's tile before its request came: its name, the grid OK opens. */
     private fun libraryTile(library: Library): Title = Title(id = library.id, kind = Kind.OTHER, name = library.shown,
@@ -669,10 +672,10 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
     // ----- Tu resumen's daily pass (resumen/ResumenKeeper.kt): reads, no pictures ---------------------------
 
     /**
-     * A page of the films, or the episodes, the household played whose data changed since [since] (UTC), the latest
-     * played first: each one's last play, the summaries' plays besides the log's.
+     * A page of the films, or the episodes, the household played whose data changed since [since] (UTC; null: all of them),
+     * the latest played first: each one's last play, the summaries' plays besides the log's.
      */
-    suspend fun resumenPlayed(episodes: Boolean, since: LocalDateTime, start: Int, limit: Int): List<Resumen.Watched> =
+    suspend fun resumenPlayed(episodes: Boolean, since: LocalDateTime?, start: Int, limit: Int): List<Resumen.Watched> =
         api.libraryApi.getItems(
             userId = userId(), includeItemTypes = listOf(if (episodes) BaseItemKind.EPISODE else BaseItemKind.MOVIE), recursive = true,
             isPlayed = true, minDateLastSavedForUser = since, sortBy = listOf(ItemSortBy.DATE_PLAYED, ItemSortBy.SORT_NAME),
@@ -704,6 +707,22 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
         }
     }
 
+    /** What Tu perfil says of films and series besides their plays: each one's original language and its first billed people. */
+    suspend fun perfilFacts(ids: List<UUID>): Map<UUID, Perfil.Facts> {
+        if (ids.isEmpty()) return emptyMap()
+        return api.libraryApi.getItems(userId = userId(), ids = ids, fields = listOf(ItemFields.PEOPLE), enableImages = false,
+            enableUserData = false, enableTotalRecordCount = false).content.items.associate { item ->
+            val people = item.people.orEmpty()
+            fun of(kind: PersonKind, most: Int) = people.filter { it.type == kind && !it.name.isNullOrBlank() }.take(most)
+                .map { Perfil.Someone(it.id, it.name.orEmpty(), it.primaryImageTag, director = kind == PersonKind.DIRECTOR) }
+            item.id to Perfil.Facts(item.originalLanguage, of(PersonKind.ACTOR, Perfil.BILLED) + of(PersonKind.DIRECTOR, 1))
+        }
+    }
+
+    /** Someone of Tu perfil as their face and their page take them. */
+    fun person(someone: Perfil.Someone): Person = Person(someone.id, someone.name, role = null,
+        photo = someone.photo?.let { imageUrl(someone.id, ImageType.PRIMARY, it, PHOTO, PHOTO) }, director = someone.director)
+
     /** The libraries named Anime (their words, as the rail's Anime): their titles are anime in Tu resumen. */
     suspend fun animeLibraries(): List<UUID> {
         val words = Shelves.LIBRARY_WORDS.getValue(Shelf.ANIME)
@@ -732,9 +751,6 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
             likes = likesOf(item), rating = item.communityRating?.toDouble() ?: 0.0,
         )
     }
-
-    /** Today's carousel picks as Inicio makes them, for the reasons the daily pass writes for them. */
-    suspend fun carouselPicks(day: Long): List<Title> = dailyPicks(pickCandidates(userId()).shown(off()).map { title(it) }, day)
 
     private fun libraryTitle(item: BaseItemDto): LibraryTitle {
         val data = item.userData
@@ -943,7 +959,7 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
         PersonPage(
             id = id,
             name = item.name.orEmpty(),
-            photo = item.imageTags.orEmpty()[ImageType.PRIMARY]?.let { imageUrl(id, ImageType.PRIMARY, it, PERSON_PHOTO, PERSON_PHOTO) },
+            photo = item.imageTags.orEmpty()[ImageType.PRIMARY]?.let { imageUrl(id, ImageType.PRIMARY, it, PHOTO, PHOTO) },
             part = part,
             born = item.premiereDate?.year,
             died = item.endDate?.year,
@@ -1020,6 +1036,8 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
             else -> drawn?.map { it.id to null } ?: listOf(null to null)
         }
         val items = LinkedHashMap<UUID, BaseItemDto>()
+        // Each title made once for every page that shows it (shelfTitles)
+        val made = HashMap<UUID, ShelfTitle>()
         var ambient: String? = null
         if (shelf.mixed) {
             /** A source's titles, a page at a time, the first with backdrops (the light behind the grid). */
@@ -1062,10 +1080,10 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
                 kept.forEach { items.putIfAbsent(it.id, it) }
                 start += page.size
                 if (page.size < limit) break
-                if (!shelf.mixed) onUpdate(ShelfData(shelfTitles(items.values, fourKNow(fourK)), ambient, done = false))
+                if (!shelf.mixed) onUpdate(ShelfData(shelfTitles(items.values, fourKNow(fourK), made), ambient, done = false))
             }
         }
-        onUpdate(ShelfData(shelfTitles(items.values, fourK.await()), ambient, done = true))
+        onUpdate(ShelfData(shelfTitles(items.values, fourK.await(), made), ambient, done = true))
     }
 
     /**
@@ -1082,7 +1100,7 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
         }
         val items = api.libraryApi.getItems(
             userId = user, searchTerm = query, includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES),
-            recursive = true, limit = 60, fields = listOf(ItemFields.GENRES),
+            recursive = true, limit = 60, fields = listOf(ItemFields.GENRES, ItemFields.CHILD_COUNT),
             enableImageTypes = listOf(ImageType.PRIMARY, ImageType.BACKDROP), imageTypeLimit = 1, enableUserData = true,
             enableTotalRecordCount = false,
         ).content.items.shown(off())
@@ -1091,11 +1109,10 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
             query = query,
             movies = titles.filter { it.kind == Kind.MOVIE },
             series = titles.filter { it.kind == Kind.SERIES },
-            people = people.await().map { item ->
+            people = com.nocte.tv.search.Find.people(people.await(), query) { it.name.orEmpty() }.map { item ->
                 val tag = item.imageTags.orEmpty()[ImageType.PRIMARY]
                 Person(id = item.id, name = item.name.orEmpty(), role = null,
-                    photo = tag?.let { imageUrl(item.id, ImageType.PRIMARY, it, PHOTO, PHOTO) },
-                    photoLarge = tag?.let { imageUrl(item.id, ImageType.PRIMARY, it, PERSON_PHOTO, PERSON_PHOTO) })
+                    photo = tag?.let { imageUrl(item.id, ImageType.PRIMARY, it, PHOTO, PHOTO) })
             },
             ambient = items.firstNotNullOfOrNull { backdrop(it, BLURRED_W, BLURRED_H, BLUR) },
         )
@@ -1155,7 +1172,7 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
      * For each whose next episode came in the last [FreshRule.DAYS] days, the episode they watched last
      * says whether it came after it. One request, and one for each series with a recent episode.
      */
-    suspend fun fresh(): Map<UUID, Fresh> = coroutineScope {
+    suspend fun fresh(): List<FreshSeries> = coroutineScope {
         val user = userId()
         val now = LocalDateTime.now()
         val since = now.minusDays(FreshRule.DAYS)
@@ -1172,9 +1189,9 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
                     limit = 1, enableImages = false, enableUserData = true, enableTotalRecordCount = false,
                 ).content.items.firstOrNull()
                 FreshRule.of(episode.dateCreated, episode.parentIndexNumber, last?.userData?.lastPlayedDate,
-                    last?.parentIndexNumber, now)?.let { series to it }
+                    last?.parentIndexNumber, now)?.let { FreshSeries(series, episode.seriesName.orEmpty(), it, episode.dateCreated?.let(::epochOf) ?: 0L) }
             }
-        }.awaitAll().filterNotNull().toMap()
+        }.awaitAll().filterNotNull()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -1201,11 +1218,17 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
         (films?.await().orEmpty() + series?.await().orEmpty()).toSet()
     }
 
-    private fun shelfTitles(items: Collection<BaseItemDto>, fourK: Set<UUID>): List<ShelfTitle> = Shelves.merge(items.map { item ->
+    private fun shelfTitles(items: Collection<BaseItemDto>, fourK: Set<UUID>,
+                            made: MutableMap<UUID, ShelfTitle>? = null): List<ShelfTitle> = Shelves.merge(items.map { item ->
+        // A title made for an earlier page of the same reading is the same, its 4K mark aside (which may come later): each
+        // page of a grid made every title of the shelf so far again
+        val is4k = item.id in fourK
+        made?.get(item.id)?.let { kept -> return@map if (kept.is4k == is4k) kept else kept.copy(is4k = is4k) }
         val order = Shelves.orderKey(item.name.orEmpty())
         val added = (if (item.type == BaseItemKind.SERIES) item.dateLastMediaAdded else null) ?: item.dateCreated
         ShelfTitle(title = title(item), order = order, letter = Shelves.letterOf(order), played = item.userData?.played == true,
-            is4k = item.id in fourK, genres = Genres.distinct(item.genres), added = added?.let(::epochOf) ?: 0L)
+            is4k = is4k, genres = Genres.distinct(item.genres), added = added?.let(::epochOf) ?: 0L)
+            .also { made?.put(item.id, it) }
     }, tmdbKeys())
 
     private fun part(kind: PersonKind): Part = when (kind) {
@@ -1234,7 +1257,6 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
         role = person.role?.trim()?.takeIf { it.isNotEmpty() },
         photo = person.primaryImageTag?.let { imageUrl(person.id, ImageType.PRIMARY, it, PHOTO, PHOTO) },
         director = director,
-        photoLarge = person.primaryImageTag?.let { imageUrl(person.id, ImageType.PRIMARY, it, PERSON_PHOTO, PERSON_PHOTO) },
     )
 
     private fun season(item: BaseItemDto): Season {
@@ -1570,13 +1592,14 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
 
     /**
      * Más como esta over a film's credits (the end panel): Jellyfin's titles like it, as the page asks for them
-     * (GET /Items/{itemId}/Similar), as landscape cards with whether each was watched; none rated No me gusta.
+     * (GET /Items/{itemId}/Similar), with whether each was watched; none rated No me gusta. Their stills, or their covers
+     * where they stand as posters (not [landscape]: Tu perfil's).
      */
-    suspend fun similarCards(id: UUID): List<Title> =
+    suspend fun similarCards(id: UUID, landscape: Boolean = true): List<Title> =
         api.libraryApi.getSimilarItems(itemId = id, userId = userId(), limit = 16,
             fields = listOf(ItemFields.OVERVIEW, ItemFields.GENRES)).content.items.shown(off())
             .filter { Ratings.likesOf(it.userData?.likes, it.userData?.rating) != false }
-            .map { title(it, landscape = true) }
+            .map { title(it, landscape) }
 
     /** The file as it is (static: no remux, no transcoding; the reports say DirectPlay). */
     fun streamUrl(item: BaseItemDto, source: MediaSourceInfo): String =
@@ -1586,15 +1609,22 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
 
     /** A picture cut to fill [width]x[height] (cards, backdrops). */
     fun imageUrl(itemId: UUID, type: ImageType, tag: String, width: Int, height: Int, blur: Int? = null): String =
-        api.imageApi.getItemImageUrl(
-            itemId = itemId, imageType = type, tag = tag, fillWidth = width, fillHeight = height, quality = 90,
-            blur = blur,
-        )
+        addresses.of("fill $type $width $height $blur", itemId, tag) { id, written ->
+            api.imageApi.getItemImageUrl(
+                itemId = id, imageType = type, tag = written, fillWidth = width, fillHeight = height, quality = 90,
+                blur = blur,
+            )
+        }
 
     /** A picture kept whole within [width]x[height] (logos). */
     private fun fitUrl(itemId: UUID, type: ImageType, tag: String, width: Int, height: Int): String =
-        api.imageApi.getItemImageUrl(itemId = itemId, imageType = type, tag = tag, maxWidth = width, maxHeight = height,
-            quality = 90)
+        addresses.of("fit $type $width $height", itemId, tag) { id, written ->
+            api.imageApi.getItemImageUrl(itemId = id, imageType = type, tag = written, maxWidth = width, maxHeight = height,
+                quality = 90)
+        }
+
+    /** The pictures' addresses, each shape written once by the SDK ([ImageAddresses]). */
+    private val addresses = ImageAddresses()
 
     /** The item's own backdrop, else its series'. */
     fun backdrop(item: BaseItemDto, width: Int = 1920, height: Int = 1080, blur: Int? = null): String? {
@@ -1727,6 +1757,7 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
          * A person's round photo (CardShape.PERSON: 180, 190 with the focus's zoom; the ficha's Reparto, Buscar's people):
          * the whole 2:3 portrait, which the frame cuts about the face it finds (FaceFrame), down to half its width for a
          * small face, so asked larger than it is drawn (asked at 430 while it was 240, and kept: a face cut from it stays sharp).
+         * Their page asks for the same one (drawn at 220), so the face that opened it is there from its first frame.
          */
         const val PHOTO = 430
         /** A page's logo (docs/redesign: Pelicula, at most 600x130). */
@@ -1735,8 +1766,6 @@ class Server(appContext: Context, val config: Config, http: OkHttpClient) {
         /** The small logo of a page's header once its rows have the focus (docs/redesign: PeliculaFilas, 240x52). */
         const val HEADER_LOGO_W = 260
         const val HEADER_LOGO_H = 56
-        /** Someone's photo on their page (docs/redesign: Persona, 220 round), asked larger for the cut about the face as [PHOTO]. */
-        const val PERSON_PHOTO = 400
         /**
          * The light behind a person's page: the backdrop of the page it came from, small and blurred by
          * Jellyfin (docs/redesign: .amb, blur 64 px over 2160), then drawn large.

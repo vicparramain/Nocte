@@ -2,6 +2,7 @@ package com.nocte.tv.player
 
 import android.content.Context
 import android.media.MediaFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -176,10 +177,13 @@ private class VideoRenderer(
 
     override fun getMediaFormat(format: Format, codecMimeType: String, codecMaxValues: CodecMaxValues, codecOperatingRate: Float,
                                 deviceNeedsNoPostProcessWorkaround: Boolean, tunnelingAudioSessionId: Int): MediaFormat {
-        val mediaFormat = super.getMediaFormat(format, codecMimeType, codecMaxValues, codecOperatingRate,
+        // The HEVC decoder reads the base layer's own profile (Main 10) from the stream, as for any HEVC file
+        val base = dv == DvPlay.HEVC && format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION && codecMimeType != MimeTypes.VIDEO_DOLBY_VISION
+        // Before Android 10 a key once set stays: Media3 is not told Dolby Vision's codecs, whose profile it would set
+        val told = if (base && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) format.buildUpon().setCodecs(null).build() else format
+        val mediaFormat = super.getMediaFormat(told, codecMimeType, codecMaxValues, codecOperatingRate,
             deviceNeedsNoPostProcessWorkaround, tunnelingAudioSessionId)
-        if (dv == DvPlay.HEVC && format.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION && codecMimeType != MimeTypes.VIDEO_DOLBY_VISION) {
-            // The HEVC decoder reads the base layer's own profile (Main 10) from the stream, as for any HEVC file
+        if (base && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             mediaFormat.removeKey(MediaFormat.KEY_PROFILE)
             mediaFormat.removeKey(MediaFormat.KEY_LEVEL)
         }

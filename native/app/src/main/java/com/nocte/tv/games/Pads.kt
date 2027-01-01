@@ -2,6 +2,7 @@ package com.nocte.tv.games
 
 import android.content.Context
 import android.hardware.input.InputManager
+import android.os.Build
 import android.view.InputDevice
 import android.view.KeyEvent
 
@@ -86,7 +87,8 @@ object Pads {
             .filter { isPad(it.name, it.sources, it.controllerNumber, it.isVirtual) }
             .distinctBy { it.descriptor }
             .map { device ->
-                val battery = runCatching {
+                // A pad's battery reaches an app from Android 12 on
+                val battery = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else runCatching {
                     val state = device.batteryState
                     percent(state.isPresent, state.capacity)
                 }.getOrNull()

@@ -71,8 +71,4 @@ object Segments {
      */
     fun creditsAt(segments: List<Segment>, durationMs: Long): Long? =
         segments.firstOrNull { it.kind == SegmentKind.OUTRO && it.startMs >= durationMs * 6 / 10 }?.startMs
-
-    /** The part to skip where playback is: an opening or a recap. */
-    fun skippable(segments: List<Segment>, positionMs: Long): Segment? =
-        segments.firstOrNull { (it.kind == SegmentKind.INTRO || it.kind == SegmentKind.RECAP) && positionMs in it }
 }

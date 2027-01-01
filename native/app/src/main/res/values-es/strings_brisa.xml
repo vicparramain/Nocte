@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brisa, el aspecto de Nocte (29 de diciembre de 2026): Ajustes › Pantalla y aspecto y su elección en el asistente -->
+<resources>
+    <string name="look_variant">Variante</string>
+    <string name="look_variant_note">Noche para ver a oscuras; Día, con luz en la sala</string>
+    <string name="variant_night">Noche</string>
+    <string name="variant_day">Día</string>
+    <string name="variant_hour">Según la hora</string>
+    <string name="variant_hour_note">Día de 8:00 a 20:00, Noche el resto del tiempo</string>
+    <string name="look_accent">Acento</string>
+    <string name="look_accent_note">El color del foco y de lo importante</string>
+    <string name="accent_image">Sigue a la imagen</string>
+    <string name="accent_image_note">El foco toma el color de la imagen que se ve</string>
+    <string name="accent_note">%1$s: el aro del foco, la marca de lo elegido y lo que avanza</string>
+    <string name="ground_title">Fondo del escritorio</string>
+    <string name="ground_note">Cambia con la hora y con el tiempo que hace</string>
+    <string name="ground_mountains">Cordillera</string>
+    <string name="ground_mountains_note">Montañas sobre un lago, con la niebla y el cielo del día</string>
+    <string name="ground_sea">Mar abierto</string>
+    <string name="ground_sea_note">El mar y una vela que lo cruza, con el cielo del día</string>
+    <string name="ground_light">Luz</string>
+    <string name="ground_light_note">Pliegues de luz bajo un eclipse, en tu color de acento</string>
+    <string name="ground_said">%1$s, en el escritorio</string>
+    <string name="look_tint">Tinte de la imagen</string>
+    <string name="look_tint_note">El fondo toma un poco del color de cada título</string>
+    <string name="look_title">%1$s · %2$s</string>
+    <string name="look_said">%1$s, en todo Nocte</string>
+    <string name="section_look_brisa_note">Cómo se ve Nocte en esta tele. Ahora: %1$s.</string>
+</resources>

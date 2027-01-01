@@ -12,12 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
@@ -36,10 +33,8 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -111,22 +106,6 @@ fun AtmosphereLayer(hidden: Boolean = false, stir: Any? = null) {
         NightElement(effect, running, shown, stir, if (standIn != null) Atmosphere.standInSeed else null)))
 }
 
-/**
- * A glass piece under snow: a faint frost down from its top edge while the Ambiente snows ([Atmosphere.drawn]); [radius]
- * its corners.
- */
-fun Modifier.snowRim(radius: Dp): Modifier = drawWithCache {
-    val depth = min(FROST_DEPTH.dp.toPx(), size.height)
-    val frost = Brush.verticalGradient(0f to Color(0x2EF2F6FF), .5f to Color(0x0FF2F6FF), 1f to Color.Transparent,
-        startY = 0f, endY = depth)
-    val corner = CornerRadius(radius.toPx())
-    onDrawWithContent {
-        drawContent()
-        if (Atmosphere.drawn == AtmosphereEffect.SNOW) drawRoundRect(frost, size = Size(size.width, depth), cornerRadius = corner)
-    }
-}
-
-private const val FROST_DEPTH = 30
 private const val MINUTE_MS = 60_000L
 /** After a key, this long at the busy pace: the rows glide, the menu moves. */
 private const val KEY_BUSY_MS = 500L
@@ -275,7 +254,8 @@ private class NightNode : Modifier.Node(), DrawModifierNode, LayoutAwareModifier
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (veil > 0f) motes.draw(this, veil * veil * (3f - 2f * veil), if (still != null) motes.seededAt else SystemClock.uptimeMillis())
+        if (veil > 0f) motes.draw(this, veil * veil * (3f - 2f * veil), if (still != null) motes.seededAt else SystemClock.uptimeMillis(),
+            day = currentValueOf(LocalLook).light)
     }
 }
 
@@ -353,8 +333,11 @@ internal class Motes {
     /** How long a frame of this mood is, in ns. */
     val frameNs: Long get() = (mood?.frameMs ?: 50) * 1_000_000L
 
-    /** [effect]'s specks over a screen [w] by [h] pixels, from [seed], at [nowMs] (uptime). */
-    fun seed(effect: AtmosphereEffect, w: Int, h: Int, seed: Long, nowMs: Long) {
+    /**
+     * [effect]'s specks over a screen [w] by [h] pixels, from [seed], at [nowMs] (uptime); over a part of it (the desktop's sky:
+     * Landscape.kt), the screen's own [unit].
+     */
+    fun seed(effect: AtmosphereEffect, w: Int, h: Int, seed: Long, nowMs: Long, unit: Float = w / UNITS) {
         this.effect = effect
         mood = MOODS[effect]
         seedUsed = seed
@@ -362,7 +345,7 @@ internal class Motes {
         rng.setSeed(seed)
         width = w.toFloat()
         height = h.toFloat()
-        u = width / UNITS
+        u = unit
         count = min(mood?.count ?: 0, MOST)
         shown = count
         flashAt = 0L
@@ -544,12 +527,15 @@ internal class Motes {
         }
     }
 
-    /** The specks and their light at [veil] (0 to 1) of their strength, at [nowMs] (uptime). */
-    fun draw(scope: DrawScope, veil: Float, nowMs: Long) = with(scope) {
+    /**
+     * The specks and their light at [veil] (0 to 1) of their strength, at [nowMs] (uptime); by [day] the specks are inked,
+     * so they read on Día's pale ground as on the picture; not [lit], the specks alone.
+     */
+    fun draw(scope: DrawScope, veil: Float, nowMs: Long, day: Boolean = false, lit: Boolean = true) = with(scope) {
         val mood = mood ?: return@with
         val lamp = mood.lamp
         val strength = strength(lamp, nowMs)
-        drawLamp(lamp.x * width, lamp.y * height, lamp.w * width, lamp.h * width, lamp.turn, lamp.color, strength * veil)
+        if (lit) drawLamp(lamp.x * width, lamp.y * height, lamp.w * width, lamp.h * width, lamp.turn, lamp.color, strength * veil)
         if (effect == AtmosphereEffect.NEW_YEAR) {
             val t = (nowMs - bloomAt).toFloat()
             if (t in 0f..BLOOM_MS) {
@@ -560,18 +546,18 @@ internal class Motes {
             }
         }
         // The lightning lights the rain too
-        val lit = if (effect == AtmosphereEffect.STORM) 1f + 2.4f * flash(nowMs) else 1f
+        val flashed = if (effect == AtmosphereEffect.STORM) 1f + 2.4f * flash(nowMs) else 1f
         for (i in 0 until shown) {
             val light = light(x[i], y[i])
-            var a = glow[i] * (mood.dark + (1f - mood.dark) * light) * lit
+            var a = glow[i] * (mood.dark + (1f - mood.dark) * light) * flashed
             when (mood.speck) {
                 Speck.EMBER -> a *= ((y[i] / height - COOLED) / (1f - COOLED)).coerceIn(0f, 1f)
                 Speck.SPARK, Speck.MOTE -> a *= .62f + .38f * sin(phase[i] * 2.4f)
                 else -> Unit
             }
-            a = (a * veil).coerceIn(0f, 1f)
+            a = (a * veil * if (day) DAY_GLOW else 1f).coerceIn(0f, 1f)
             if (a < .01f) continue
-            val color = Color(argb((a * 255f).roundToInt(), tone[i]))
+            val color = Color(argb((a * 255f).roundToInt(), if (day) inked(tone[i]) else tone[i]))
             val at = Offset(x[i], y[i])
             val r = sizes[i]
             when (mood.speck) {
@@ -631,6 +617,15 @@ internal class Motes {
         private val SNOW_FALL = floatArrayOf(.45f, .8f, 1.35f)
         private val SNOW_GLOW = floatArrayOf(.24f, .34f, .46f)
         private val LEAVES = intArrayOf(0xD9822F, 0xB5532A, 0xE0B04A)
+
+        /** Día's specks: a little stronger, their tone at this much of its light. */
+        private const val DAY_GLOW = 1.35f
+        private const val DAY_INK = .58f
+
+        private fun inked(rgb: Int): Int {
+            fun part(shift: Int) = ((rgb shr shift and 0xFF) * DAY_INK).roundToInt() shl shift
+            return part(16) or part(8) or part(0)
+        }
 
         private fun argb(alpha: Int, rgb: Int): Int = (alpha.coerceIn(0, 255) shl 24) or (rgb and 0xFFFFFF)
     }

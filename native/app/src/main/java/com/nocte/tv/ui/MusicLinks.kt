@@ -1,44 +1,27 @@
 package com.nocte.tv.ui
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.drawscope.inset
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.nocte.tv.ui.look.Cinema
-import com.nocte.tv.ui.look.GLASS_RADIUS
-import com.nocte.tv.ui.look.Grow
+import com.nocte.tv.ui.look.LineLink
 import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.SEPARATOR
-import com.nocte.tv.ui.look.Space
-import com.nocte.tv.ui.look.cinemaFocus
-import com.nocte.tv.ui.look.cinemaGlass
-import com.nocte.tv.ui.look.focusRise
-import com.nocte.tv.ui.look.bumps
+import com.nocte.tv.ui.look.Type
 
 /** A name under what plays: its words, and the page OK on them opens (null: plain words, a name with no page of its own). */
 internal class LinePart(val words: String, val open: (() -> Unit)? = null)
@@ -46,14 +29,14 @@ internal class LinePart(val words: String, val open: (() -> Unit)? = null)
 /**
  * The line under what plays as names to open (the household, 10 December 2026: "poder entrar al artista durante la
  * reproducción"): Sonando ahora's artists and album, an episode's podcast. The kit's separator between them, as every
- * line writes it ([SEPARATOR]), each name with a page of its own a link ([MusicLink]), the rest plain words; in [lines]
- * lines of [room] at most, as the plain line was, the name that reaches past the last cut short and those after it left
- * out ([LinkLines]). [first] goes to the first link and [onFirst] says whether one is there, so the bar under the line
+ * line writes it ([SEPARATOR]), each name with a page of its own a link (the kit's [LineLink]), the rest plain words; in
+ * [lines] lines of [room] at most, as the plain line was, the name that reaches past the last cut short and those after it
+ * left out ([LinkLines]). [first] goes to the first link and [onFirst] says whether one is there, so the bar under the line
  * names it for Up.
  */
 @Composable
-internal fun LinkLine(parts: List<LinePart>, style: TextStyle, room: Int, first: FocusRequester, onFirst: (Boolean) -> Unit,
-                      modifier: Modifier = Modifier, lines: Int = 2) {
+internal fun LinkLine(parts: List<LinePart>, room: Int, first: FocusRequester, onFirst: (Boolean) -> Unit,
+                      modifier: Modifier = Modifier, style: TextStyle = Type.cardLine, lines: Int = 1) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val words = parts.map { it.words }
@@ -62,7 +45,7 @@ internal fun LinkLine(parts: List<LinePart>, style: TextStyle, room: Int, first:
         LinkLines.plan(words.map(::width), 2 * LINK_GAP + width(MARK), room.toFloat(), lines)
     }
     val firstLink = plan.flatten().firstOrNull { parts[it.index].open != null }?.index
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(LINE_GAP.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(PageGrid.LINE_GAP.dp)) {
         plan.forEach { line ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 line.forEachIndexed { at, placed ->
@@ -78,38 +61,14 @@ internal fun LinkLine(parts: List<LinePart>, style: TextStyle, room: Int, first:
                                 onFirst(true)
                                 onDispose { onFirst(false) }
                             }
-                            MusicLink(part.words, style, open, cut.focusRequester(first))
+                            LineLink(part.words, open, cut.focusRequester(first), style)
                         }
-                        else -> MusicLink(part.words, style, open, cut)
+                        else -> LineLink(part.words, open, cut, style)
                     }
                 }
             }
         }
     }
-}
-
-/**
- * A name under what plays that opens its page: its words as the line around it draws them; focused, Nocte's focus on a
- * small rounded rectangle of glass reaching a little past the words (it lifts, the light glowing beneath it) and the
- * words in full white.
- */
-@Composable
-internal fun MusicLink(words: String, style: TextStyle, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    // Its words lit as they draw: the focus's glide composes nothing again
-    BasicText(words, style = style, color = { lerp(style.color, Cinema.text, p.value) }, maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
-            .bumps()
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .graphicsLayer { focusRise(p.value, Grow.PIECE) }
-            .drawBehind {
-                val x = LINK_PAD_X.dp.toPx()
-                val y = LINK_PAD_Y.dp.toPx()
-                inset(-x, -y, -x, -y) { cinemaGlass(GLASS_RADIUS.dp.toPx(), p.value) }
-            })
 }
 
 /**
@@ -150,13 +109,6 @@ internal object LinkLines {
     }
 }
 
-/**
- * The kit's separator's mark between two names ([SEPARATOR]), and the room on each side of it: a focused link's glass
- * reaches [LINK_PAD_X] past its words.
- */
+/** The kit's separator's mark between two names ([SEPARATOR]), and a space of the line on each side of it. */
 private val MARK = SEPARATOR.trim()
-private const val LINK_GAP = Space.S16
-/** Between the line's two lines: a focused link's glass reaches [LINK_PAD_Y] over and under its words. */
-private const val LINE_GAP = PageGrid.LINE_GAP
-private const val LINK_PAD_X = Space.S12
-private const val LINK_PAD_Y = Space.S8
+private const val LINK_GAP = 11

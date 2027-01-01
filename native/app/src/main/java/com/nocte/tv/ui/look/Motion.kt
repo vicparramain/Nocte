@@ -2,6 +2,7 @@ package com.nocte.tv.ui.look
 
 import android.content.Context
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.Spring
@@ -48,9 +49,9 @@ object Motion {
     /**
      * The app's one set of motions (look.md, rule 9), so the same kind of change feels the same on every screen:
      * - a focus, 160 ms ([Cinema.FOCUS_MS]), and a fade, [FADE_MS], both decelerating ([Decelerate], Vesper Home's);
-     * - a page coming in over the one under, a fade of [PAGE_IN_MS] (it never rises: its artwork is the screen's), and
-     *   going, [PAGE_OUT_MS]; a sheet (Ajustes) grows from [SHEET_FROM] as it fades in; a part come late fades in where
-     *   it stands ([appear]);
+     * - what opens, a page or a panel, a fade of [PAGE_IN_MS] over what showed, coming from [NEAR] nearer the room and landing
+     *   in its place in [LAND_MS]; going, [PAGE_OUT_MS], it lifts off again ([Arrival], [Settling]); a part come late fades in
+     *   where it stands ([appear]);
      * - a move of the screen (a page down to its next part, a grid to a letter), [GLIDE_MS] along [Glide], at once with
      *   Menos animaciones ([glide]);
      * - a list, a row, a grid or Inicio's shelves following the focus, a spring settled in about [FOLLOW_MS] that each
@@ -59,15 +60,24 @@ object Motion {
      * [ZOOM_PILL], a row [ZOOM_ROW].
      */
     const val FADE_MS = 240
-    const val PAGE_IN_MS = 320
-    const val PAGE_OUT_MS = 240
+    const val PAGE_IN_MS = 220
+    const val PAGE_OUT_MS = 140
+    /** The desktop giving way to its rows, and back ([DeskPass]). */
+    const val SCENE_MS = 320
+    /**
+     * What opens out of a piece of the screen, a widget's card ([CardWay]) or an app ([Opens]), and what goes back into it: one curve
+     * for both ([Grow]), long enough to be followed and never felt as a jump.
+     */
+    const val GROW_MS = 440
+    const val DRAW_IN_MS = 360
+    /** A piece carried to its next place, and those in its way making room ([Carries]). */
+    const val MOVE_MS = 180
     const val GLIDE_MS = 260
     /** The artwork changing under a screen (HeroBackdrop): a crossfade a little longer than a fade, the glass following. */
     const val ART_MS = 300
-    const val SHEET_FROM = .94f
-    const val ZOOM_CARD = .10f
-    const val ZOOM_PILL = .06f
-    const val ZOOM_ROW = .025f
+    /** How much larger what opens is as it starts to come, and how long it takes to land: its fade is whole before. */
+    const val NEAR = .03f
+    const val LAND_MS = 320
 
     /** Android's DecelerateInterpolator: a focus and a fade. */
     val Decelerate = Easing { 1f - (1f - it) * (1f - it) }
@@ -75,11 +85,22 @@ object Motion {
     /** A move's ease: fast away, settling softly (Inicio's shelves). */
     val Glide = Easing { 1f - (1f - it).pow(3) }
 
+    /** From a piece to nearly the whole screen, and back: it sets off softly, and most of its time is its landing. */
+    val Grow: Easing = CubicBezierEasing(.3f, 0f, .1f, 1f)
+
     /** A fade in or out: [FADE_MS], decelerating. Fades stay with Menos animaciones. */
     fun <T> fade(ms: Int = FADE_MS): FiniteAnimationSpec<T> = tween(ms, easing = Decelerate)
 
     /** A move of the screen: [GLIDE_MS] along [Glide]; at once with Menos animaciones. */
     fun <T> glide(ms: Int = GLIDE_MS): FiniteAnimationSpec<T> = if (less) snap() else tween(ms, easing = Glide)
+
+    /**
+     * What moves by itself with the music (the lyrics' next line): slower than a press's move, starting as softly as it
+     * settles, since no key asked for it; at once with Menos animaciones.
+     */
+    const val TURN_MS = 480
+    fun <T> turn(): FiniteAnimationSpec<T> = if (less) snap() else tween(TURN_MS, easing = Turn)
+    private val Turn = CubicBezierEasing(.4f, 0f, .2f, 1f)
 
     /**
      * Material 3 Expressive's spring without bounce (the roadmap's, 28 December 2026), critically damped and settled in

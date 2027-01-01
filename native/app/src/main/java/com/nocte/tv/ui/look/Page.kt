@@ -1,7 +1,5 @@
 package com.nocte.tv.ui.look
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -13,31 +11,28 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -46,7 +41,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Scale
-import com.nocte.tv.R
 import kotlinx.coroutines.flow.first
 
 /**
@@ -59,24 +53,26 @@ import kotlinx.coroutines.flow.first
 object PageGrid {
     const val W = 1920
     const val H = 1080
-    /** The gutter after the rail (its 112 and 48, [Cinema.EDGE]): a page's words and its rows' first cards. */
+    /** The gutter ([Cinema.EDGE], the right margin's own): a page's words and its rows' first cards. */
     const val GUTTER = Cinema.EDGE
     /** The first line's top: an eyebrow or a back pill; a page with neither, its title. */
     const val TOP = 104
     /** What a page keeps clear at its foot. */
     const val BOTTOM = 48
-    /** The right margin, the clock's: a page's words and a row's padding end inside it. */
-    const val RIGHT = 64
+    /**
+     * The right margin, the clock's and the window's (Brisa's boards: both end at 1864): a page's words and a row's padding
+     * end inside it.
+     */
+    const val RIGHT = 56
     /** Where a page's words end: a plot's lines of 1120 from the gutter (Inicio's spotlight's), within its shade. */
     const val WORDS_END = GUTTER + 1120
 
-    /** The clock at the top right (CornerClock): [RIGHT] from the edge, its box [CLOCK_W] x [CLOCK_H] from [CLOCK_TOP]. */
+    /** The clock at the top right (CornerClock): [RIGHT] from the edge, its box [CLOCK_W] x [CLOCK_H] from [CLOCK_TOP] (the tools' guides). */
     const val CLOCK_TOP = 38
     const val CLOCK_W = 240
     const val CLOCK_H = 128
     /** The clock's box's left and foot: nothing of a page is under it, its head's lines ending before [CLOCK_LEFT]. */
     const val CLOCK_LEFT = W - RIGHT - CLOCK_W
-    const val CLOCK_BOTTOM = CLOCK_TOP + CLOCK_H
     /** How wide a page's head may run: from the gutter to a piece's gap short of the clock's box. */
     const val HEAD_W = CLOCK_LEFT - Gaps.CARDS - GUTTER
 
@@ -104,7 +100,7 @@ object PageGrid {
     const val GRID_TOP = PILLS_TOP + PILLS_H + CONTENT_GAP
     /** Between a page's parts: a hero and its first shelf, a shelf's foot and the next one's heading. */
     const val SHELF_GAP = 32
-    /** How far a page's words rise as it comes in, with its host's fade (Menos animaciones: none). */
+    /** How far words that come one by one rise into place (Tu resumen's countdown, a notice). */
     const val RISE = 16
 
     /**
@@ -144,41 +140,31 @@ object Space {
     const val S40 = 40
     const val S48 = 48
     const val S64 = 64
-    const val HAIRLINE = 1
 }
 
 /**
  * A full-screen page on the one anatomy ([PageGrid]): its [canvas] under everything (the title's artwork, the last
  * picture, the night), the page's shade over it where [shade] says so ([rememberPageShade], Inicio's with its left deeper
  * for the words, the ground deepening as the page moves down: [DetailsPageFrame], [moved] its column's move in pixels),
- * and [content] over them, rising [PageGrid.RISE] into place as the page's host fades it in (the same entry everywhere;
- * none with Menos animaciones). [ready]: what the page shows has come (its words fade in where they stand once it has).
- * The rail and the clock are the root's: a page never draws them, and they never move as pages change.
+ * and [content] over them; the page's host brings it all in as one ([Arrival]). [ready]: what the page shows has come (its words
+ * fade in where they stand once it has).
+ * The clock is the root's: a page never draws it, and it never moves as pages change.
  */
 @Composable
 fun Page(modifier: Modifier = Modifier, canvas: (@Composable BoxScope.() -> Unit)? = null, shade: Boolean = true,
          moved: () -> Int = STILL, ready: Boolean = true, content: @Composable BoxScope.() -> Unit) {
     val look = LocalLook.current
-    val opening = LocalPageOpening.current
-    val rise = remember { Animatable(if (Motion.less) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { !opening.warm && opening.whole }.first { it }
-        rise.animateTo(0f, tween(Motion.PAGE_IN_MS, easing = Motion.Decelerate))
-    }
     Box(modifier.fillMaxSize()) {
         canvas?.invoke(this)
-        val risen: @Composable BoxScope.() -> Unit = {
-            Box(Modifier.fillMaxSize().graphicsLayer { translationY = rise.value * PageGrid.RISE.dp.toPx() }) { content() }
-        }
         if (shade) {
             // Its content composed at once, so a first focus asked as the page opens finds its pieces (on a cold start
             // its shade is baked off the main thread, frames late); only its drawing waits for the shade's first frame,
             // so its artwork never shows a frame without it (DetailsPageFrame)
             val made = rememberPageShade(look)
             DetailsPageFrame(made, moved, Modifier.drawWithContent { if (made != null) drawContent() }, ready = ready,
-                content = risen)
+                content = content)
         } else {
-            DetailsPageFrame(null, moved, ready = ready, content = risen)
+            DetailsPageFrame(null, moved, ready = ready, content = content)
         }
     }
 }
@@ -213,7 +199,9 @@ fun PageHead(title: String?, modifier: Modifier = Modifier, first: (@Composable 
             if (logo != null) {
                 PageLogo(logo, title.orEmpty(), Modifier.weight(1f, fill = false))
             } else if (title != null) {
-                BasicText(title, Modifier.alignByBaseline().weight(1f, fill = false), style = Type.pageTitle, maxLines = 1,
+                // Its letters stand taller than the line kept for them: held to it, a «g» lost its foot («Juegos»)
+                BasicText(title, Modifier.alignByBaseline().weight(1f, fill = false)
+                    .wrapContentHeight(androidx.compose.ui.Alignment.Top, unbounded = true), style = Type.pageTitle, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
             }
             after?.invoke(this)
@@ -229,12 +217,11 @@ fun PageHead(title: String?, modifier: Modifier = Modifier, first: (@Composable 
 }
 
 /**
- * A page's eyebrow, its head's first line: its kind, in sentence case (look.md 6), at white 60 % ([Type.eyebrow]), on a
- * line of its own height ([PageGrid.EYEBROW_H]) right over the title, never a pill's.
+ * A page's eyebrow, its head's first line: its kind, Brisa's ([Eyebrow]: tracked capitals, quiet; over a title's own
+ * words, [title], the accent's), on a line of its own height ([PageGrid.EYEBROW_H]) right over the title, never a pill's.
  */
 @Composable
-fun PageEyebrow(text: String, modifier: Modifier = Modifier) =
-    BasicText(text, modifier, style = Type.eyebrow, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun PageEyebrow(text: String, modifier: Modifier = Modifier) = Eyebrow(text, modifier, title = true)
 
 /**
  * A title's official logo in a page's head, in its name's place ([PageHead]'s logo): kept whole from the left within
@@ -265,16 +252,17 @@ private const val PAGE_LOGO_W = 560
  * focus stands), its cards [shape]'s gap apart under it, the first on the gutter, running from edge to edge as it scrolls
  * ([LightRow]: the focus's light never cut). [row] takes a row's focus handling (RowFocus.row); [state] its scroll. Shelves
  * stand [PageGrid.SHELF_GAP] apart, and as far under a hero. [at] is read where the heading's note composes: a press along
- * the row composes that note alone, not the shelf nor its caller.
+ * the row composes that note alone, not the shelf nor its caller. [gap]: from the heading's line to the cards, Buscar's less.
  */
 @Composable
 fun Shelf(title: String, shape: CardShape, modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(),
           row: Modifier = Modifier, note: String? = null, at: () -> Int? = NOWHERE, of: Int = 0, spark: Boolean = false,
-          content: LazyListScope.() -> Unit) {
+          gap: Int = shelfGap(shape), content: LazyListScope.() -> Unit) {
     Column(modifier.fillMaxWidth()) {
-        RowHeading(title, Modifier.padding(start = PageGrid.GUTTER.dp), note, at, of, spark)
-        Spacer(Modifier.height(shelfGap(shape).dp))
-        LightRow(row.fillMaxWidth(), state, contentPadding = PaddingValues(start = PageGrid.GUTTER.dp, end = PageGrid.RIGHT.dp),
+        RowHeading(title, Modifier.padding(horizontal = PageGrid.GUTTER.dp), note, at, of, spark)
+        // The plates stand inside the heading's box, as Buscar's board has them
+        if (shape != CardShape.PLATE) Spacer(Modifier.height(gap.dp))
+        LightRow((if (shape == CardShape.PLATE) row.underHeading(shape) else row).fillMaxWidth(), state, contentPadding = PaddingValues(start = PageGrid.GUTTER.dp, end = PageGrid.RIGHT.dp),
             horizontalArrangement = Arrangement.spacedBy(shape.gap.dp), content = content)
     }
 }
@@ -283,6 +271,21 @@ private val NOWHERE: () -> Int? = { null }
 
 /** Between a shelf's heading's line and its cards: the room a focused card of [shape] grows into, at least 8. */
 fun shelfGap(shape: CardShape): Int = (shape.titleToCards - ROW_HEADING_H).coerceAtLeast(8)
+
+/**
+ * A row of [shape]'s cards under its heading ([RowHeading]: [ROW_HEADING_H] high, its words at its top): the cards' tops
+ * [CardShape.titleToCards] under the heading's, inside the heading's box where the boards stand them nearer (a row of
+ * faces, 42 under it), what follows the row coming up as much.
+ */
+fun Modifier.underHeading(shape: CardShape): Modifier {
+    val gap = shape.titleToCards - ROW_HEADING_H
+    if (gap >= 0) return padding(top = gap.dp)
+    return layout { measurable, constraints ->
+        val up = (-gap).dp.roundToPx()
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, (placeable.height - up).coerceAtLeast(0)) { placeable.place(0, -up) }
+    }
+}
 
 /** A shelf of [shape]'s height, its heading to its cards' foot ([ShelfCard]'s words under them where it has them). */
 fun shelfHeight(shape: CardShape, words: Boolean = true): Int =
@@ -299,23 +302,25 @@ fun shelfHeight(shape: CardShape, words: Boolean = true): Int =
 fun ShelfCard(shape: CardShape, name: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier,
               card: Modifier = Modifier, onLongClick: (() -> Unit)? = null, onFocused: (Boolean) -> Unit = {},
               art: @Composable BoxScope.() -> Unit) {
-    var focused by remember { mutableStateOf(false) }
     // The focus's glide read where the words draw: it composes neither the card nor its words again (December 2026:
     // read here, the two cards a press moves between composed at every frame of it)
-    val lit = cinemaFocus(focused)
+    val lit = rememberFocusGlide()
     Column(modifier
         // Over its neighbours while it has the focus, its growth and light with it
-        .zIndex(if (focused) 1f else 0f)
+        .onTopWhileFocused(lit)
         .onFocusChanged {
-            if (it.hasFocus != focused) {
-                focused = it.hasFocus
+            if (it.hasFocus != lit.focused) {
+                lit.focus(it.hasFocus)
                 onFocused(it.hasFocus)
             }
         }
         .size(shape.w.dp, shelfCardHeight(shape).dp)) {
         LiftCard(shape, onClick = onClick, modifier = card, onLongClick = onLongClick, art = {}, overlay = art)
         Spacer(Modifier.height(CARD_WORDS_GAP.dp))
-        CardWords(name, line, { lit.value }, Modifier.zIndex(2f))
+        // Its words keep their gap under the grown picture (Brisa's: they step down with its foot)
+        CardWords(name, line, { lit.value }, Modifier.zIndex(2f).graphicsLayer {
+            translationY = footDrop(lit.value, shape.w, shape.h, shape.side).dp.toPx()
+        }, centred = shape.radius * 2 == shape.w)
     }
 }
 
@@ -323,53 +328,25 @@ fun ShelfCard(shape: CardShape, name: String, line: String?, onClick: () -> Unit
 fun shelfCardHeight(shape: CardShape): Int = shape.h + CARD_WORDS_GAP + CARD_NAME_H + CARD_LINE_H
 
 /**
- * Under a card: the gap over its words (clear of the focused card's growth and light), its name's line and its line's
- * ([Type.cardName]'s and [Type.cardLine]'s).
+ * Under a card: the gap over its words (Brisa's 18; they step down with a focused card's foot, [footDrop]), its name's
+ * line and its line's ([Type.cardName]'s and [Type.cardLine]'s).
  */
-const val CARD_WORDS_GAP = 20
+const val CARD_WORDS_GAP = 18
 const val CARD_NAME_H = 28
 const val CARD_LINE_H = 26
 
 /**
- * A page's content waiting: the kit's loader ([LoadingMark]) where the content will come, [left] in (the gutter, or where
- * a pane's own content starts) and [top] down ([PageGrid.contentTop]'s); it shows only once the wait has lasted. [line]
- * says what the wait is beside it, coming and going with it (Gemini at work, the subtitles read for the first time): two
- * lines at most, as far from the right as the loader stands from the left.
+ * A page's content waiting: the kit's loader ([LoadingMark]) in the middle of the screen, the same place on every page (the
+ * household, 30 December 2026: «no siempre aparece centrado, al entrar en música aparece en una esquina»); it shows only
+ * once the wait has lasted. [line] says what the wait is beside it, in the wait's card ([WaitCard]: the first channels on
+ * their way). A part of a page that waits by itself (a row, a list) has it in the middle of its own room.
  */
 @Composable
-fun PageLoading(loading: Boolean, modifier: Modifier = Modifier, top: Int = PageGrid.contentTop(),
-                left: Int = PageGrid.GUTTER, line: String? = null) {
-    if (line == null) {
-        LoadingMark(loading, modifier.offset(left.dp, top.dp))
-    } else {
-        val shown = rememberLoadingShown(loading)
-        Row(modifier.padding(start = left.dp, top = top.dp, end = left.dp), verticalAlignment = Alignment.CenterVertically) {
-            LoadingMark(loading)
-            BasicText(line, Modifier.padding(start = LOADING_WORDS_GAP.dp).graphicsLayer { alpha = shown.value },
-                style = Type.pageLine, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
+fun PageLoading(loading: Boolean, line: String? = null) {
+    Box(Modifier.size(PageGrid.W.dp, PageGrid.H.dp), contentAlignment = Alignment.Center) {
+        if (line == null) LoadingMark(loading) else WaitCard(line, waiting = loading)
     }
 }
 
-/** Between the loader and the words beside it ([PageLoading]): an icon's gap before its words, as [EmptyState]'s. */
-private const val LOADING_WORDS_GAP = Space.S24
-
-/**
- * A page with nothing to show where its content would start ([EmptyState], a sentence on glass, never a blank): what is
- * so in [title], what to do or what comes in [line], [left] in (the gutter, or a pane's start) and [top] down. Inside a
- * panel that is glass already ([onGlass] false: the player's side panels), its words bare on the panel's own glass.
- */
-@Composable
-fun PageEmpty(title: String, modifier: Modifier = Modifier, line: String? = null, icon: ImageVector? = null,
-              top: Int = PageGrid.contentTop(), left: Int = PageGrid.GUTTER, onGlass: Boolean = true) =
-    EmptyState(title, modifier.offset(left.dp, top.dp), line, icon, onGlass)
-
-/**
- * A page, or a part of one, that failed, where its content would be: what failed in [title] and the one line every
- * failure says (look.md 11: «Prueba otra vez dentro de un momento»), never a hole; [left] in and [top] down, as
- * [PageEmpty]'s, bare on a panel's glass as its ([onGlass] false).
- */
-@Composable
-fun PageFailed(title: String, modifier: Modifier = Modifier, top: Int = PageGrid.contentTop(),
-               left: Int = PageGrid.GUTTER, onGlass: Boolean = true) =
-    EmptyState(title, modifier.offset(left.dp, top.dp), stringResource(R.string.try_again), Icons.cloud, onGlass)
+/** Where the focus rests over a video with nothing of its own lit: a point, out of sight. */
+fun Modifier.restPoint(): Modifier = size(1.dp)

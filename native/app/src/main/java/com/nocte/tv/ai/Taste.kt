@@ -63,7 +63,15 @@ object Genres {
     private val CANONICAL = ALIASES.flatMap { (name, aliases) -> (aliases + name).map { Plain.of(it) to name } }.toMap()
 
     /** The name a genre goes by: "Action & Adventure" -> "Acción"; one not listed stays as it is. */
-    fun name(raw: String): String = CANONICAL[Plain.of(raw)] ?: raw.trim()
+    fun name(raw: String): String = named[raw] ?: (CANONICAL[Plain.of(raw)] ?: raw.trim()).also {
+        // A library's few dozen names, each worked out once: a grid's shelf asked it of every title's genres, twice, each
+        // a normalisation and two regular expressions (the emulator's sampler on Películas, 29 December 2026)
+        if (named.size < NAMED_MOST) named[raw] = it
+    }
+
+    /** The names worked out so far, by the server's ([name]). */
+    private val named = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private const val NAMED_MOST = 2_000
 
     /** A title's genres by those names, each once, in order, [limit] at most. */
     fun distinct(raws: List<String>?, limit: Int = Int.MAX_VALUE): List<String> =

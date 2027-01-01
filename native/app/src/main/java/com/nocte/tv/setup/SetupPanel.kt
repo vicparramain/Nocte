@@ -1,5 +1,6 @@
 package com.nocte.tv.setup
 
+import com.nocte.tv.ui.look.Icons
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -38,18 +39,18 @@ internal fun SetupPanel(first: FocusRequester, onAgain: (FocusRequester) -> Unit
         ValueSetting(stringResource(R.string.setup_panel_jellyfin),
             config?.let { stringResource(R.string.setup_panel_connected, Addresses.hostOf(it.server)) }
                 ?: stringResource(R.string.setup_panel_none), again, Modifier.focusRequester(first)) { onAgain(first) }
-        ValueSetting(stringResource(R.string.setup_panel_tmdb), if (KeyKind.TMDB.of(config) != null) saved else missing, again,
+        ValueSetting(stringResource(R.string.setup_panel_tmdb), if (KeyKind.TMDB.of(config) != null) saved else missing, stringResource(R.string.setup_key_tmdb_for),
             Modifier.focusRequester(rows[1])) { onAgain(rows[1]) }
-        ValueSetting(stringResource(R.string.setup_panel_gemini), if (KeyKind.GEMINI.of(config) != null) saved else missing, again,
+        ValueSetting(stringResource(R.string.setup_panel_gemini), if (KeyKind.GEMINI.of(config) != null) saved else missing, stringResource(R.string.setup_key_gemini_for),
             Modifier.focusRequester(rows[2])) { onAgain(rows[2]) }
-        ValueSetting(stringResource(R.string.setup_panel_trakt), if (KeyKind.TRAKT.of(config) != null) saved else missing, again,
+        ValueSetting(stringResource(R.string.setup_panel_trakt), if (KeyKind.TRAKT.of(config) != null) saved else missing, stringResource(R.string.setup_key_trakt_for),
             Modifier.focusRequester(rows[3])) { onAgain(rows[3]) }
         // OpenSubtitles' key, with its account beside it when the wizard has that too
         ValueSetting(stringResource(R.string.setup_panel_opensubtitles), when {
             KeyKind.OPENSUBTITLES.of(config) == null -> missing
             config?.openSubtitlesUser != null -> stringResource(R.string.setup_key_account)
             else -> saved
-        }, again, Modifier.focusRequester(rows[4])) { onAgain(rows[4]) }
+        }, stringResource(R.string.setup_key_opensubtitles_for), Modifier.focusRequester(rows[4])) { onAgain(rows[4]) }
         ValueSetting(stringResource(R.string.setup_again), null, again, Modifier.focusRequester(rows[5]), chevron = true) {
             onAgain(rows[5])
         }
@@ -64,7 +65,7 @@ internal fun SetupPanel(first: FocusRequester, onAgain: (FocusRequester) -> Unit
 internal fun SetupAgainDialog(onAgain: () -> Unit, onClose: () -> Unit) {
     val picked = remember { booleanArrayOf(false) }
     GlassDialog(stringResource(R.string.setup_again),
-        listOf(DialogChoice(stringResource(R.string.setup_cancel)), DialogChoice(stringResource(R.string.setup_again))),
+        listOf(DialogChoice(stringResource(R.string.setup_cancel), icon = Icons.close), DialogChoice(stringResource(R.string.setup_again), icon = Icons.restart)),
         focusAt = 0,
         onPick = { index -> picked[0] = index == 1 },
         onClose = {

@@ -1,5 +1,9 @@
 package com.nocte.tv.apps
 
+import android.os.Bundle
+import android.app.ActivityOptions
+import com.nocte.tv.R
+import com.nocte.tv.Out
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -11,10 +15,18 @@ import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.DisplayMetrics
+import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.nocte.tv.ui.look.AppFace
 import com.nocte.tv.ui.look.CardShape
+import com.nocte.tv.ui.look.Opens
+import com.nocte.tv.ui.look.dockArt
+import com.nocte.tv.ui.look.dockFace
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * An installed TV app as Inicio's apps row draws it: its banner drawn once at the tile's size, and
@@ -42,7 +54,6 @@ data class InstalledApp(val label: String, val installedAt: Long)
  */
 object AppCatalog {
     private const val OPENED = "apps-opened"
-    private const val YOUTUBE = "com.google.android.youtube.tv"
 
     /**
      * The TV entries of the installed apps, Nocte aside, and the app the household had before it, which stays beside
@@ -126,6 +137,69 @@ object AppCatalog {
         return runCatching { drawn(drawable, side) }.getOrNull()
     }
 
+    /** [packageName]'s icon as the dock draws it, its mark on its own colour under the dock's light ([DockMark]); null as [squareIcon]. */
+    fun dockIcon(context: Context, packageName: String, side: Int): Bitmap? {
+        val pm = context.packageManager
+        val whole = squareIcon(context, packageName, side * DOCK_FINER) ?: return null
+        val at = whole.width
+        val front = (runCatching { pm.getApplicationIcon(packageName) }.getOrNull() as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground
+        val made = runCatching { DockMark.of(pixels(whole), front?.let { pixels(layer(it, at)) }, at) }.getOrNull() ?: return whole
+        return dockArt(made, whole, side)
+    }
+
+    /** [packageName] as a card of any size: what it opens as ([Opens]). Off the main thread. */
+    private fun face(context: Context, packageName: String): AppFace? {
+        val whole = squareIcon(context, packageName, FACE) ?: return null
+        val front = (runCatching { context.packageManager.getApplicationIcon(packageName) }.getOrNull() as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground
+        return dockFace(DockMark.of(pixels(whole), front?.let { pixels(layer(it, whole.width)) }, whole.width), whole)
+    }
+
+    /** The last faces made ([near]). */
+    private val faces by lazy { LruCache<String, AppFace>(FACES) }
+    private var coming: Job? = null
+
+    private fun ready(context: Context, packageName: String): AppFace? =
+        faces[packageName] ?: face(context, packageName)?.also { faces.put(packageName, it) }
+
+    /**
+     * The focus is on [packageName]'s icon: its face is made ready off the main thread, some 130 ms on the TV, so its card has its own mark
+     * from its first frame, never the icon stretched and then a jump to it (the TV, 31 December 2026).
+     */
+    fun near(context: Context, packageName: String) {
+        coming?.cancel()
+        if (faces[packageName] != null) return
+        val far = context.applicationContext
+        coming = Opens.asking.launch {
+            delay(NEAR_MS)
+            runCatching { ready(far, packageName) }
+        }
+    }
+
+    /** OK on an app's own icon, wherever it is: it opens out of it, and comes back to it ([Opens]). */
+    fun openOut(context: Context, packageName: String) {
+        val far = context.applicationContext
+        Opens.open(packageName, { ready(far, packageName) }) { out ->
+            launch(far, packageName, out).also { if (!it) Out.i("apps: the app did not open") }
+        }
+    }
+
+    /** One layer of an adaptive icon, as [drawn] lays the two. */
+    private fun layer(layer: Drawable, side: Int): Bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).also {
+        layer.setBounds(-side / 4, -side / 4, side + side / 4, side + side / 4)
+        layer.draw(Canvas(it))
+    }
+
+    private fun pixels(of: Bitmap): IntArray = IntArray(of.width * of.height).also { of.getPixels(it, 0, of.width, 0, 0, of.width, of.height) }
+
+    /** The dock's icons are read this many times their cell, so that a mark made larger stays sharp. */
+    private const val DOCK_FINER = 3
+
+    /** An app's mark as it fills the screen, in pixels. */
+    private const val FACE = 480
+    /** How many are kept, and how long the focus stays on an icon before its own is made: not one for each it goes past. */
+    private const val FACES = 6
+    private const val NEAR_MS = 80L
+
     private fun drawn(drawable: Drawable, side: Int): Bitmap {
         val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -186,11 +260,22 @@ object AppCatalog {
             }
     }
 
-    fun launch(context: Context, packageName: String): Boolean {
+    /** The last app opened from Nocte, and when; null, none yet. */
+    fun lastOpened(context: Context): Pair<String, Long>? = context.getSharedPreferences(OPENED, Context.MODE_PRIVATE).all.entries
+        .mapNotNull { (name, at) -> (at as? Long)?.let { name to it } }.maxByOrNull { it.second }
+
+    /** How another app comes: a short fade over Nocte, without Android's own move. */
+    fun comes(context: Context): Bundle? = ActivityOptions.makeCustomAnimation(context, R.anim.app_comes, R.anim.app_stays).toBundle()
+
+    /** The same out of its own icon ([Opens]): it shows once its card has grown to the whole screen, however soon it is ready. */
+    private fun follows(context: Context): Bundle? = ActivityOptions.makeCustomAnimation(context, R.anim.app_follows, R.anim.app_waits).toBundle()
+
+    /** [packageName] at its home; [out], out of its own icon. */
+    fun launch(context: Context, packageName: String, out: Boolean = false): Boolean {
         val pm = context.packageManager
         val intent = (pm.getLeanbackLaunchIntentForPackage(packageName) ?: pm.getLaunchIntentForPackage(packageName))
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return false
-        val started = runCatching { context.startActivity(intent) }.isSuccess
+        val started = runCatching { context.startActivity(intent, if (out) follows(context) else comes(context)) }.isSuccess
         if (started) {
             context.getSharedPreferences(OPENED, Context.MODE_PRIVATE).edit()
                 .putLong(packageName, System.currentTimeMillis()).apply()
@@ -208,7 +293,7 @@ object AppCatalog {
         if (uri != null) {
             val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(uri)).setPackage(packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { context.startActivity(intent) }.isSuccess) {
+            if (runCatching { context.startActivity(intent, comes(context)) }.isSuccess) {
                 context.getSharedPreferences(OPENED, Context.MODE_PRIVATE).edit()
                     .putLong(packageName, System.currentTimeMillis()).apply()
                 return true
@@ -235,14 +320,6 @@ object AppCatalog {
     fun icon(context: Context, packageName: String, size: Int): ImageBitmap? = runCatching {
         render(context.packageManager.getApplicationIcon(packageName), size, size).asImageBitmap()
     }.getOrNull()
-
-    /** A video on YouTube's TV app (a trailer), else on whatever opens YouTube's links. */
-    fun openYouTube(context: Context, video: String): Boolean {
-        val uri = android.net.Uri.parse("https://www.youtube.com/watch?v=" + android.net.Uri.encode(video))
-        val view = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return runCatching { context.startActivity(Intent(view).setPackage(YOUTUBE)) }.isSuccess ||
-            runCatching { context.startActivity(view) }.isSuccess
-    }
 
     private fun sharpest(pm: PackageManager, activity: ActivityInfo, res: Int): Drawable? =
         if (res == 0) null else runCatching {

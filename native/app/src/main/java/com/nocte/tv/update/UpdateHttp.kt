@@ -73,8 +73,8 @@ class UpdateGuard(private val fake: HttpUrl?) : Interceptor {
 /**
  * The computer's fake release server, for the emulator's tests: the dev provider gives its address (http://10.0.2.2:8765,
  * the computer as the emulator sees it), which the updater asks by a name made of it ("10-0-2-2.update.invalid"), as the
- * soundbar's are made (sonos/SpeakerName): Android's network security config lets plain http reach those names alone
- * (res/xml/network_security_config.xml), and RFC 6761 keeps them from resolving anywhere: [Lookup] turns one back into its
+ * soundbar's are made (sonos/SpeakerName), for when Android's network security config let plain http reach listed names
+ * alone (res/xml/network_security_config.xml), and RFC 6761 keeps them from resolving anywhere: [Lookup] turns one back into its
  * private address itself. Pure but [Lookup] (UpdaterTest).
  */
 object FakeName {

@@ -62,9 +62,6 @@ object Cores {
     /** Each core's state while Nocte runs: a download under way, or one that failed. */
     val all: StateFlow<Map<String, CoreState>> get() = states
 
-    fun stateOf(filesDir: File, core: String): CoreState =
-        states.value[core]?.takeIf { it !is CoreState.Ready } ?: if (installed(filesDir, core)) CoreState.Ready else CoreState.Missing
-
     /**
      * The core's file, fetched first when it is not on the device yet (one download at a time). Throws
      * [CoreFailure] when it cannot be had; the state says why meanwhile.

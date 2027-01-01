@@ -50,7 +50,6 @@ internal object Marked {
     fun restorePlayed(id: UUID, after: Boolean, before: Boolean?) {
         for (copy in Seen.copiesOf(id)) restore(plays, copy, after, before)
     }
-    fun restoreSaved(ref: TmdbRef, after: Boolean, before: Boolean?) = restore(saves, ref, after, before)
 
     private fun <K> restore(marks: MutableMap<K, Boolean>, key: K, after: Boolean, before: Boolean?) {
         if (marks[key] != after) return

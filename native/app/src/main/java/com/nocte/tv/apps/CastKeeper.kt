@@ -284,6 +284,9 @@ object CastKeeper {
         }
     }
 
+    /** Whether [lend] has a connection to lend: the household's own got through once. */
+    fun lends(context: Context): Boolean = context.applicationContext.let { SelfAdb.hasKey(it) && load(it).allowed }
+
     // ----- the runs ----------------------------------------------------------------------------------------------
 
     /**

@@ -1,26 +1,21 @@
 package com.nocte.tv.ui
 
+import com.nocte.tv.ui.look.givesWay
 import android.content.Context
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -35,35 +30,28 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import com.nocte.tv.NocteApp
 import com.nocte.tv.Out
 import com.nocte.tv.R
-import com.nocte.tv.NocteApp
 import com.nocte.tv.apps.AppCatalog
-import com.nocte.tv.daily.ComingDay
 import com.nocte.tv.daily.DailyKeeper
-import com.nocte.tv.daily.Upcoming
 import com.nocte.tv.jellyfin.Coming
 import com.nocte.tv.jellyfin.ElsewhereMark
 import com.nocte.tv.jellyfin.Kind
@@ -80,9 +68,7 @@ import com.nocte.tv.music.MusicSaved
 import com.nocte.tv.music.MusicSavedKept
 import com.nocte.tv.music.MyMusicKind
 import com.nocte.tv.music.Podcast
-import com.nocte.tv.music.PodcastEpisode
 import com.nocte.tv.music.PodcastStore
-import com.nocte.tv.music.Song
 import com.nocte.tv.music.Station
 import com.nocte.tv.services.CareerKeeper
 import com.nocte.tv.services.Elsewhere
@@ -94,73 +80,43 @@ import com.nocte.tv.services.Service
 import com.nocte.tv.services.Services
 import com.nocte.tv.services.Whereabouts
 import com.nocte.tv.tmdb.Tmdb
-import com.nocte.tv.ui.look.ArtUnder
-import com.nocte.tv.ui.look.CARD_WORDS_GAP
+import com.nocte.tv.ui.look.ArtPiece
+import com.nocte.tv.ui.look.BrisaGround
 import com.nocte.tv.ui.look.CardBar
 import com.nocte.tv.ui.look.CardShape
-import com.nocte.tv.ui.look.CardWords
+import com.nocte.tv.ui.look.FailedState
+import com.nocte.tv.ui.look.Home
 import com.nocte.tv.ui.look.Icons
-import com.nocte.tv.ui.look.Ink
 import com.nocte.tv.ui.look.LiftCard
-import com.nocte.tv.ui.look.LightRow
 import com.nocte.tv.ui.look.LocalCovered
-import com.nocte.tv.ui.look.LocalLook
-import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.NoJellyfinState
+import com.nocte.tv.ui.look.NothingState
 import com.nocte.tv.ui.look.Page
-import com.nocte.tv.ui.look.PageEmpty
-import com.nocte.tv.ui.look.PageEyebrow
-import com.nocte.tv.ui.look.PageFailed
 import com.nocte.tv.ui.look.PageGrid
-import com.nocte.tv.ui.look.PageHead
 import com.nocte.tv.ui.look.PageLoading
-import com.nocte.tv.ui.look.PlayingBars
-import com.nocte.tv.ui.look.PosterCard
-import com.nocte.tv.ui.look.RowHeading
-import com.nocte.tv.ui.look.RowPivot
-import com.nocte.tv.ui.look.ScreenLayer
-import com.nocte.tv.ui.look.Space
-import com.nocte.tv.ui.look.TAG_ICON
-import com.nocte.tv.ui.look.TagFace
-import com.nocte.tv.ui.look.cinemaFocus
-import com.nocte.tv.ui.look.homeShadeOpen
-import com.nocte.tv.ui.look.shelfCardHeight
-import java.time.LocalDate
+import com.nocte.tv.ui.look.STATES_TOP
+import com.nocte.tv.ui.look.Shelf
+import com.nocte.tv.ui.look.SpotlightWindow
+import com.nocte.tv.ui.look.StateAction
+import com.nocte.tv.ui.look.nudge
+import com.nocte.tv.ui.look.rememberRowPivot
+import com.nocte.tv.ui.look.seenMark
+import com.nocte.tv.ui.look.shelfHeight
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Mi lista's places, in board pixels: a page of the kit's (look.md 14), its posters at Inicio's size (CardShape: the
-// board's 200x300 were «pequeñas de ver», the user, 9 December 2026)
-/** The head's line: the focused title's plot, two lines at most. */
-private const val HEAD_LINES = 2
-/**
- * The head's foot (Mi lista, the focused title's name and its plot's two lines, [HEAD_LINES]): the rows going up go
- * under it, fading away.
- */
-private val LIST_CLIP = PageGrid.headBottom(first = true, line = true) + (HEAD_LINES - 1) * PageGrid.LINE_H
-/**
- * The first row's heading, a shelf's gap under the head, as under a hero (it tells the focused title: the plot is not
- * the row's); the focused row's heading settles here.
- */
-private val LIST_TOP = LIST_CLIP + PageGrid.SHELF_GAP
-/** From a row's heading to its posters, room for a focused one's zoom and ring (Inicio's poster rows). */
-private val LIST_TITLE_TO_CARDS = CardShape.POSTER.titleToCards
-/** From a row's heading to the next one's: its posters with their words (ShelfCard's), and the room under a row. */
-private val LIST_ROW = LIST_TITLE_TO_CARDS + shelfCardHeight(CardShape.POSTER) + Space.S40
-/** The gap between a row's posters. */
-private val LIST_GAP = CardShape.POSTER.gap
-/** A row of music: Música's cards, each with its name and its line under it (CardWords), and Inicio's room under a row. */
-private val LIST_MUSIC_ROW = MUSIC_TITLE_TO_CARDS + shelfCardHeight(CardShape.MUSIC) + Space.S40
-
-/**
- * What the page's head says of the focused card: its [name] and its [line] (a title's plot, a card of music's line), and a
- * title's [logo] in its name's place where it has one.
- */
-private class ListHead(val key: String, val name: String, val line: String?, val logo: String? = null)
+// Mi lista is Inicio's page (Brisa's make.py, inicio()): the focused title in the kit's spotlight at the size Inicio gives it over
+// a row of posters, and the kit's shelves under it, in board pixels
+/** The focused row's heading: right under the compact window, where Inicio's open shelves stand. */
+private const val LIST_TOP = Home.HERO_COMPACT_TOP + Home.HERO_COMPACT_H + Home.HERO_COMPACT_GAP
+/** From a row's heading to the next one's: its cards with their words, and the shelves' gap. */
+private val LIST_ROW = shelfHeight(CardShape.POSTER, words = false) + PageGrid.SHELF_GAP
+private val LIST_MUSIC_ROW = shelfHeight(CardShape.MUSIC) + PageGrid.SHELF_GAP
 
 /** Mi lista as last heard: drawn at once as the place opens again, while it asks once more. */
 private object MyListCache {
@@ -212,7 +168,10 @@ private class MusicListRow(kind: MyMusicKind, val items: List<MusicItem>) : List
 fun MiListaScreen(refresh: Int, onOpen: (Title) -> Unit, onPlay: (UUID, Int) -> Unit, onPlace: (Place) -> Boolean,
                   onBack: () -> Unit, onMusic: (MusicItem) -> Unit = {}) {
     val context = LocalContext.current
-    val load by produceState(MyListCache.last?.let { ListLoad.Ready(it) } ?: ListLoad.Loading, refresh) {
+    // Jellyfin silent with nothing on show: the state's Reintentar asks again
+    var asked by remember { mutableIntStateOf(0) }
+    val load by produceState(MyListCache.last?.let { ListLoad.Ready(it) } ?: ListLoad.Loading, refresh, asked) {
+        if (value is ListLoad.Failed) value = ListLoad.Loading
         val server = NocteApp.of(context).server()
         if (server == null) {
             value = ListLoad.NotConfigured
@@ -245,7 +204,7 @@ fun MiListaScreen(refresh: Int, onOpen: (Title) -> Unit, onPlay: (UUID, Int) -> 
         launch { Seen.refresh(server) }
         Freshness.refresh(server)
     }
-    MiListaContent(load, onOpen, onPlace, onBack, onPlay, onMusic)
+    MiListaContent(load, onOpen, onPlace, onBack, onPlay, onMusic, onRetry = { asked++ })
 }
 
 /**
@@ -294,9 +253,14 @@ internal object MyListRow {
     /** The cards the row shows at most; the rest wait in Mi lista. */
     const val SHOWN = 20
 
+    /** How many titles Mi lista held as the row last read them, those past [SHOWN] too; null until then. */
+    @Volatile var saved: Int? = null
+        private set
+
     suspend fun titles(context: Context, server: Server): List<Title> {
         val dates = MyListDates.read(context)
         val list = withElsewhere(context, server, server.myList(dates), dates)
+        saved = list.movies.size + list.series.size
         return of(list.movies + list.series, dates)
     }
 
@@ -324,14 +288,18 @@ private fun stillListed(title: Title): Boolean {
     return Marked.saved(mark.ref) != false
 }
 
+/**
+ * Mi lista as drawn from [load]: Inicio's page. The focused card in the kit's spotlight, its window and its words at the size
+ * Inicio gives them over a row of posters ([ListWindow], [ListWords]), and its rows under it, the focused one at the shelves'
+ * top and those above it gone. With nothing to tell, the place's name alone, as every place has it, over the kit's state
+ * (Brisa's board 28) or its loader, where the content would begin; [onRetry] asks Jellyfin again.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (Place) -> Boolean, onBack: () -> Unit,
-                            onPlay: (UUID, Int) -> Unit = { _, _ -> }, onMusic: (MusicItem) -> Unit = {}) {
+                            onPlay: (UUID, Int) -> Unit = { _, _ -> }, onMusic: (MusicItem) -> Unit = {}, onRetry: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val look = LocalLook.current
-    val density = LocalDensity.current
     val covered = LocalCovered.current
     val menus = LocalCardMenus.current
     val nowPlaying = LocalNowPlaying.current
@@ -353,10 +321,14 @@ internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (P
             titles + music
         }
     }
+    /** Whether the page has nothing at all to list, and says so. */
+    val nothing = rows.isEmpty() && !waiting
     // Each row's top under the first row's: a row of music is lower than one of posters
     val tops = remember(rows) { rows.runningFold(0) { top, row -> top + row.height } }
     val rowFocus = remember { HashMap<String, RowFocus>() }
     val root = remember { FocusRequester() }
+    // What a page with nothing in it offers to do: its state's button
+    val doing = remember { FocusRequester() }
     // The focused row by its key, so a row that leaves above it (Series emptied) keeps the focus where it is; one that leaves
     // with the focus in it (its last card taken out) gives it to the row now in its place, else to the last
     var focusedKey by remember { mutableStateOf<String?>(null) }
@@ -364,42 +336,49 @@ internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (P
     fun focusedIndex(): Int =
         rows.indexOfFirst { it.key == focusedKey }.takeIf { it >= 0 } ?: focusedAt.coerceIn(0, maxOf(rows.lastIndex, 0))
     val focusedRow = focusedIndex()
-    // A title or a card of music
-    var focusedCard by remember { mutableStateOf<Any?>(null) }
-    var restedCard by remember { mutableStateOf<Any?>(null) }
+    // A title or a card of music, and the one the spotlight tells ([told])
+    val focusedCard = remember { mutableStateOf<Any?>(null) }
+    val restedCard = remember { mutableStateOf<Any?>(null) }
     var holding by remember { mutableStateOf(false) }
     var onRoot by remember { mutableStateOf(false) }
 
-    /** The focus back on the card its row was left on; on the page itself while it has no cards. */
+    /** The focus back on the card its row was left on, or on a state's button; on the page itself while it has neither. */
     fun focusBack() {
         val row = rows.getOrNull(focusedIndex())
-        if (row == null || rowFocus[row.key]?.restore() != true) runCatching { root.requestFocus() }
+        if (row != null && rowFocus[row.key]?.restore() == true) return
+        if (row == null && runCatching { doing.requestFocus() }.getOrDefault(false)) return
+        runCatching { root.requestFocus() }
     }
 
     // The focus is always somewhere here while the page is on top: on the first card as soon as it is composed (a list
-    // heard before shows it on the first frame), the page itself holding the keys only while it has no cards, never in
-    // between; back where it was as a page over it closes, or when a reload took its card. Not while a card's menu has
+    // heard before shows it on the first frame) or on a state's button, the page itself holding the keys only while it has
+    // neither, never in between; back where it was as a page over it closes, or when a reload took its card. Not while a card's menu has
     // it: the menu gives it back as it closes
     val menuShown = menus.shown != null
-    // Not while the rail holds the focus (Left at the page's edge): Right gives it back to the piece it came from
-    val railHolds = LocalRail.current?.holds == true
-    LaunchedEffect(holding, onRoot, covered, rows, menuShown, railHolds) {
-        if (covered || menuShown || railHolds || (holding && !(onRoot && rows.isNotEmpty()))) return@LaunchedEffect
-        repeat(if (rows.isEmpty()) 1 else 3) {
+    // Not while the status corner holds it: it gives it back to the piece it came from
+    val away = focusAway()
+    LaunchedEffect(holding, onRoot, covered, rows, nothing, menuShown, away) {
+        if (covered || menuShown || away || (holding && !(onRoot && (rows.isNotEmpty() || nothing)))) return@LaunchedEffect
+        repeat(if (rows.isEmpty() && !nothing) 1 else 3) {
             awaitFrame()
+            if (nothing && runCatching { doing.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             val row = rows.getOrNull(focusedIndex())
             if (row != null && rowFocus[row.key]?.restore() == true) return@LaunchedEffect
         }
         if (!onRoot) runCatching { root.requestFocus() }
     }
-    // The hero tells the first card at once, then a card only once the focus rests on it (Inicio's rule)
-    LaunchedEffect(focusedCard) {
-        if (restedCard != null) delay(HERO_REST_MS)
-        restedCard = focusedCard
+    // The hero tells the first card at once, then a card only once the focus rests on it (Inicio's rule). The focused card
+    // is read in a snapshot, never in the page's body: read here, each press along a row composed the whole page again,
+    // its head and its artwork with it (29 December 2026)
+    LaunchedEffect(Unit) {
+        snapshotFlow { focusedCard.value }.collectLatest { card ->
+            if (restedCard.value != null) heroRest()
+            restedCard.value = card
+            (card as? Title)?.let { FichaAhead.rest(context, it) }
+        }
     }
-    val subject = restedCard ?: focusedCard
-    val title = subject as? Title
-    val music = subject as? MusicItem
+    // Read where the spotlight composes, never here
+    val told = remember { { restedCard.value ?: focusedCard.value } }
     // Próximamente's line on a followed series' hero (Kodyfin's), as the day's list holds it
     val coming by produceState(emptyMap<UUID, Coming>()) {
         value = withContext(Dispatchers.IO) { DailyKeeper.upcoming(context)?.series?.toMap().orEmpty() }
@@ -414,7 +393,7 @@ internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (P
         if (index == from) return
         landing.land(tops.getOrElse(index) { 0 } - (tops.getOrElse(from) { 0 } - landing.shift))
     }
-    val pivotSpec = remember(density) { RowPivot(with(density) { GUTTER.dp.toPx() }) }
+    val pivotSpec = rememberRowPivot(PageGrid.GUTTER.dp)
     /** OK on a title from elsewhere opens its service's app (Kodyfin's elsewhere); a card's menu does the same. */
     fun openOutside(title: Title) {
         val service = title.elsewhere?.let { Services.of(it.service) } ?: return
@@ -435,13 +414,9 @@ internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (P
         } else onMusic(item)
     }
 
-    // A page of rows on the kit's scaffold (look.md 14): the focused title's artwork full screen, or a card of music's own
-    // light (Música's), each fading over the other, under the theme's ground and the shelves' darker scrim; each card says
-    // its name and its line under it. With nothing to tell (an empty list, Jellyfin's first answer), what lay under it,
-    // dimmed as under Buscar; it fades away as the first card's picture comes
+    // The kit's scaffold on the plain ground, the artwork in its framed window (Brisa)
     Page(Modifier
         .drawWithContent { if (!covered) drawContent() }
-        .background(look.ground)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (event.key) {
@@ -462,71 +437,47 @@ internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (P
             onRoot = it.isFocused
         }
         .focusRequester(root)
-        .focusable(), canvas = {
-        val bare by animateFloatAsState(if (subject == null) 1f else 0f, Motion.fade(), label = "under")
-        if (bare > 0f) {
-            Box(Modifier.fillMaxSize().graphicsLayer {
-                alpha = bare
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }) { ArtUnder(SHEET_DIM) }
-        }
-        HeroBackdrop(title?.backdrop, standIn = title?.art)
-        Ambient(music?.cover, Modifier.fillMaxSize(), outside = music?.outside == true)
-        ScreenLayer(remember(look) { homeShadeOpen(look) })
-    }, shade = false) {
-        // The page's head tells the title the focus rests on, as Juegos' does, fading from one to the next (the household's
-        // rule, 13 December 2026: the plot stays in view): «Mi lista» over its name and its plot, two lines at most; a card
-        // of music, its name and its line. With nothing to tell (Jellyfin's first answer, an empty list, no Jellyfin), the
-        // place's name alone, as every place has it, the kit's sentence or its loader where its content comes, under it
-        // (look.md 11: never a blank)
-        val place = stringResource(Place.MY_LIST.label)
-        val told = title?.let { ListHead(it.id.toString(), it.name, plotOf(it), it.logo) }
-            ?: music?.let { ListHead(it.key.toString(), it.title, it.shownLine()) }
-        val heads = remember { HashMap<String, ListHead>() }
-        if (told != null) heads[told.key] = told
-        FadeSwap(told?.key ?: "") { shown ->
-            val head = heads[shown]
-            if (head == null) PageHead(place)
-            else PageHead(head.name, first = { PageEyebrow(place) }, line = head.line, lines = HEAD_LINES, logo = head.logo)
-        }
+        .focusable(), canvas = { BrisaGround() }, shade = false) {
+        if (rows.isNotEmpty()) {
+            ListWindow(told)
+            ListWords(told, coming)
+        } else PlaceTitle(stringResource(Place.MY_LIST.label))
 
         // Jellyfin's word only where nothing else shows: the music kept on the device shows without it
-        if (rows.isEmpty()) when (load) {
-            is ListLoad.NotConfigured -> PageEmpty(stringResource(R.string.no_jellyfin),
-                line = stringResource(R.string.no_jellyfin_line), icon = Icons.heart)
-            is ListLoad.Failed -> PageFailed(stringResource(R.string.shelf_failed))
-            is ListLoad.Ready -> PageEmpty(stringResource(R.string.mylist_empty),
-                line = stringResource(R.string.mylist_empty_note), icon = Icons.heart)
-            else -> Unit
+        if (nothing) {
+            val place = Modifier.offset(PageGrid.GUTTER.dp, STATES_TOP.dp)
+            val button = Modifier.focusRequester(doing).nudge(first = true, last = true)
+            when (load) {
+                is ListLoad.NotConfigured -> NoJellyfinState({ onPlace(Place.SETTINGS) }, place, button)
+                is ListLoad.Failed -> FailedState(stringResource(R.string.shelf_failed), {
+                    runCatching { root.requestFocus() }
+                    onRetry()
+                }, place, button)
+                else -> NothingState(Place.MY_LIST.icon, stringResource(R.string.mylist_empty), place,
+                    stringResource(R.string.mylist_empty_note),
+                    StateAction(stringResource(R.string.state_movies), Icons.film) { onPlace(Place.MOVIES) }, button)
+            }
         }
-        // Jellyfin's first answer (a list heard before shows at once): the kit's loader where the first row comes
-        PageLoading(waiting, Modifier.size(ROW_SPAN.dp, LIST_ROW.dp))
+        // Jellyfin's first answer (a list heard before shows at once): the page's wait
+        PageLoading(waiting)
 
-        // The rows, under the page's head: one going up goes under it, fading away
+        // The rows, under the spotlight: the focused one at the shelves' top, those above it gone as it comes up (Inicio's)
         Box(Modifier
             .fillMaxWidth()
-            .offset(y = LIST_CLIP.dp)
-            .height((PageGrid.H - LIST_CLIP).dp)
-            .clipToBounds()) {
-        Box(Modifier
-            .fillMaxWidth()
-            .offset(y = (LIST_TOP - LIST_CLIP).dp)
-            .graphicsLayer {
-                translationY = -(tops.getOrElse(focusedRow) { 0 } - landing.shift).dp.toPx()
-                alpha = landing.fade.value
-            }) {
+            .offset(y = LIST_TOP.dp)
+            .landsOn(landing) { tops.getOrElse(focusedRow) { 0 } }) {
             rows.forEachIndexed { index, row ->
                 key(row.key) {
                     val focus = rowFocus.getOrPut(row.key) { RowFocus() }
                     Box(Modifier.offset(y = tops[index].dp)) {
                         Faded(shown = focusedRow <= index) {
                             when (row) {
-                                is TitleRow -> ListRowView(row, coming, pivotSpec, focus, focusedRow == index,
-                                    onFocused = { card, title ->
+                                is TitleRow -> TitlesShelf(row, pivotSpec, focus, focusedRow == index,
+                                    onFocused = { title ->
                                         land(index)
                                         focusedKey = row.key
                                         focusedAt = index
-                                        focusedCard = title
+                                        focusedCard.value = title
                                     },
                                     onClick = { title ->
                                         if (title.elsewhere?.let { Services.of(it.service) } == null) onOpen(title) else openOutside(title)
@@ -535,12 +486,12 @@ internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (P
                                     onLongClick = { title ->
                                         menus.title(context, title, MenuAt.MY_LIST, actions, focusBack = { focusBack() })
                                     })
-                                is MusicListRow -> ListMusicRowView(row, pivotSpec, focus, focusedRow == index,
-                                    onFocused = { card, item ->
+                                is MusicListRow -> MusicShelf(row, pivotSpec, focus, focusedRow == index,
+                                    onFocused = { item ->
                                         land(index)
                                         focusedKey = row.key
                                         focusedAt = index
-                                        focusedCard = item
+                                        focusedCard.value = item
                                     },
                                     onClick = ::openMusic,
                                     // OK held: Abrir or Escuchar, and Quitar de Mi lista (the focus to the card now in its place)
@@ -553,74 +504,114 @@ internal fun MiListaContent(load: ListLoad, onOpen: (Title) -> Unit, onPlace: (P
                 }
             }
         }
-        }
-
     }
 }
 
 /**
- * A row's heading, every row's ([RowHeading]): its name, and after it how many it holds, or, while it
- * has the focus, which of them is focused ("3 de 7"); a row of one keeps saying how many.
+ * The spotlight's window for the card [told], at the size Inicio gives it over a row of posters: a title's artwork; a card of
+ * music's cover, whole and in its own shape, over its own light. A fade from one to the next.
  */
 @Composable
-private fun ListRowTitle(label: String, count: Int, at: Int?) {
-    RowHeading(label, Modifier.padding(start = GUTTER.dp).headingLine(), note = count.toString().takeIf { at == null || count < 2 },
-        at = at, of = count)
+private fun ListWindow(told: () -> Any?) {
+    val subject = told()
+    val title = subject as? Title
+    SpotlightWindow {
+        HeroBackdrop(title?.backdrop, standIn = title?.art)
+        FadeSwap(subject as? MusicItem) { MusicPicture(it) }
+    }
 }
 
-/** A row of Mi lista: its name and how many, then its posters (docs/redesign: MiLista's .rt; the posters Inicio's 288x432). */
+/** A card of music in the window: its cover whole, a card, and round it its own light (Música's). */
+@Composable
+private fun MusicPicture(item: MusicItem) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Ambient(item.cover, Modifier.fillMaxSize(), outside = item.outside)
+        val whole = Modifier.fillMaxSize()
+        ArtPiece(item.key, 1f) {
+            if (item is Station) StationCover(item, COVER_IN_HEAD, whole, 0.dp)
+            else MusicCover(item.cover, COVER_IN_HEAD, whole, fallback = when (item) {
+                is Artist -> Icons.user
+                is Podcast -> Icons.mic
+                else -> MusicIcons.note
+            }, outside = item.outside, seed = item.key)
+        }
+    }
+}
+
+/**
+ * The spotlight's words for the card [told], Inicio's for a focused card ([cardSpot]), under the place's name: a title's,
+ * with what comes of a series the household follows ([coming], by the series' ids); a card of music's name and its line.
+ */
+@Composable
+private fun ListWords(told: () -> Any?, coming: Map<UUID, Coming>) {
+    val place = stringResource(Place.MY_LIST.label)
+    val spot = when (val subject = told()) {
+        is Title -> {
+            val now = remember(subject) { System.currentTimeMillis() / 1000 }
+            val spot = cardSpot(nextOf(subject, coming)?.let { subject.copy(coming = it) } ?: subject, rank = null, live = null, now = now)
+            spot.copy(eyebrow = spot.eyebrow ?: place)
+        }
+        is MusicItem -> SpotText(subject.key, subject.title, eyebrow = place, line = subject.shownLine().takeIf { it.isNotEmpty() })
+        else -> null
+    }
+    InicioSpotlight(spot, compact = true)
+}
+
+/** What comes of [title], its own or as the day's list has it for a series of Jellyfin's the household follows ([coming]). */
+private fun nextOf(title: Title, coming: Map<UUID, Coming>): Coming? =
+    title.coming ?: coming[title.id]?.takeIf { title.elsewhere == null && title.kind == Kind.SERIES }
+
+/**
+ * A row of Mi lista's titles, the kit's shelf ([Shelf]): its name and how many, where the focus stands in it while it holds
+ * it ([focused]), and its posters.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ListRowView(row: TitleRow, coming: Map<UUID, Coming>, pivot: BringIntoViewSpec, focus: RowFocus, focused: Boolean,
-                        onFocused: (Int, Title) -> Unit, onClick: (Title) -> Unit, onLongClick: (Title) -> Unit) {
-    Box(Modifier.fillMaxWidth().height(LIST_ROW.dp)) {
-        ListRowTitle(stringResource(row.label), row.titles.size, focus.current.takeIf { focused })
-        val rowState = rememberLazyListState()
-        CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
-            LightRow(state = rowState,
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
-                    .offset(y = (LIST_TITLE_TO_CARDS - LIFT_ROOM_TOP).dp).then(focus.row(list = rowState)),
-                contentPadding = PaddingValues(start = GUTTER.dp, end = GUTTER.dp, top = LIFT_ROOM_TOP.dp, bottom = LIFT_ROOM_BOTTOM.dp),
-                horizontalArrangement = Arrangement.spacedBy(LIST_GAP.dp),
-            ) {
-                itemsIndexed(row.titles, key = { _, title -> title.id }) { index, title ->
-                    ListPoster(title, coming, Modifier.animateItem(fadeInSpec = null, placementSpec = Motion.glide(), fadeOutSpec = Motion.fade())
-                        .leavingFade(rowState, index, LIST_GAP.dp), focus.card(index, row.titles.size),
-                        { onFocused(index, title) }, { onClick(title) }, { onLongClick(title) })
-                }
+private fun TitlesShelf(row: TitleRow, pivot: BringIntoViewSpec, focus: RowFocus, focused: Boolean,
+                        onFocused: (Title) -> Unit, onClick: (Title) -> Unit, onLongClick: (Title) -> Unit) {
+    val state = rememberLazyListState()
+    val count = row.titles.size
+    CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
+        Shelf(stringResource(row.label), CardShape.POSTER, state = state, row = focus.row(list = state), note = count.toString(),
+            at = { focus.current.takeIf { focused } }, of = count) {
+            itemsIndexed(row.titles, key = { _, title -> title.id }, contentType = { _, _ -> "title" }) { index, title ->
+                ListPoster(title, inPlace(state, index, CardShape.POSTER),
+                    focus.card(index, count).nudge(first = index == 0, last = index == count - 1),
+                    { onFocused(title) }, { onClick(title) }, { onLongClick(title) })
             }
         }
     }
 }
 
 /**
- * A row of Mi lista's music: its name and how many, then Música's cards (a station's logo whole, an artist round, a
- * podcast's artwork), the newest first, at Música's size and gaps.
+ * A row of Mi lista's music, the kit's shelf of Música's own cards ([MusicCard]: a station's logo whole, an artist round, a
+ * podcast's artwork), the newest first. Taken out of the list, a card takes the focus no more while it fades away.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ListMusicRowView(row: MusicListRow, pivot: BringIntoViewSpec, focus: RowFocus, focused: Boolean,
-                             onFocused: (Int, MusicItem) -> Unit, onClick: (MusicItem) -> Unit, onLongClick: (MusicItem) -> Unit) {
-    Box(Modifier.fillMaxWidth().height(LIST_MUSIC_ROW.dp)) {
-        ListRowTitle(stringResource(row.label), row.items.size, focus.current.takeIf { focused })
-        val rowState = rememberLazyListState()
-        CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
-            LightRow(state = rowState,
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
-                    .offset(y = (MUSIC_TITLE_TO_CARDS - LIFT_ROOM_TOP).dp).then(focus.row(list = rowState)),
-                contentPadding = PaddingValues(start = GUTTER.dp, end = GUTTER.dp, top = LIFT_ROOM_TOP.dp, bottom = LIFT_ROOM_BOTTOM.dp),
-                horizontalArrangement = Arrangement.spacedBy(MUSIC_GAP.dp),
-            ) {
-                itemsIndexed(row.items, key = { _, item -> item.key }) { index, item ->
-                    ListMusicCard(item, focus.card(index, row.items.size),
-                        Modifier.animateItem(fadeInSpec = null, placementSpec = Motion.glide(), fadeOutSpec = Motion.fade())
-                            .liftedItem().leavingFade(rowState, index, MUSIC_GAP.dp),
-                        onFocused = { onFocused(index, item) }, onClick = { onClick(item) }, onLongClick = { onLongClick(item) })
-                }
+private fun MusicShelf(row: MusicListRow, pivot: BringIntoViewSpec, focus: RowFocus, focused: Boolean,
+                       onFocused: (MusicItem) -> Unit, onClick: (MusicItem) -> Unit, onLongClick: (MusicItem) -> Unit) {
+    val state = rememberLazyListState()
+    val count = row.items.size
+    CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
+        Shelf(stringResource(row.label), CardShape.MUSIC, state = state, row = focus.row(list = state), note = count.toString(),
+            at = { focus.current.takeIf { focused } }, of = count) {
+            itemsIndexed(row.items, key = { _, item -> item.key }, contentType = { _, _ -> "music" }) { index, item ->
+                val kept = MusicSaved.has(item)
+                MusicCard(item, focus.card(index, count).nudge(first = index == 0, last = index == count - 1)
+                    .focusProperties { canFocus = kept }, inPlace(state, index, CardShape.MUSIC),
+                    onFocused = { onFocused(item) }, onClick = { onClick(item) }, onLongClick = { onLongClick(item) })
             }
         }
     }
 }
+
+/**
+ * Where a card stands in its row: taken out it fades there, the rest closing up along a glide; before the focused one it fades
+ * as it slides past the row's edge (Inicio's shelves').
+ */
+private fun LazyItemScope.inPlace(state: LazyListState, index: Int, shape: CardShape): Modifier = givesWay()
+    .leavingFade(state, index, shape.gap.dp)
 
 /**
  * A poster of Mi lista, Inicio's: in its corner a service's logo on a title from elsewhere, else the tick of a title
@@ -629,93 +620,21 @@ private fun ListMusicRowView(row: MusicListRow, pivot: BringIntoViewSpec, focus:
  * the card now in its place.
  */
 @Composable
-private fun ListPoster(title: Title, coming: Map<UUID, Coming>, modifier: Modifier, card: Modifier, onFocused: () -> Unit,
+private fun ListPoster(title: Title, modifier: Modifier, card: Modifier, onFocused: () -> Unit,
                        onClick: () -> Unit, onLongClick: () -> Unit) {
     // Watched as its page says it ([Seen]); a watched mark set here (a card's menu) cleared the resume point in Jellyfin,
     // and a film watched shows its tick, not a bar (as the grids')
     val seen = Seen.of(title)
     val progress = title.progress.takeIf { Marked.played(title.id) == null && !seen }
     val listed = stillListed(title)
-    // Under it its name, and what comes of a series the household follows (its next episode, by the series' ids), else
-    // its year and rating
-    val next = title.coming ?: coming[title.id]?.takeIf { title.elsewhere == null && title.kind == Kind.SERIES }
-    val line = next?.let { comingCardLine(it) } ?: posterLine(title.year, title.rating)
-    PosterCard(title.name, line, onClick, modifier, card = card.focusProperties { canFocus = listed }, onLongClick = onLongClick,
-        onFocused = { if (it) onFocused() }) {
-        Picture(title.art, Server.POSTER_W, Server.POSTER_H, Modifier.matchParentSize(), coverOf(title))
+    LiftCard(CardShape.POSTER, onClick, modifier.then(card).focusProperties { canFocus = listed }, onFocused, onLongClick,
+        art = { Picture(title.art, Server.POSTER_W, Server.POSTER_H, it, coverOf(title)) }, overlay = {
         val elsewhere = title.elsewhere
         if (seen && elsewhere == null) {
             Spacer(Modifier.matchParentSize().drawBehind { seenMark() })
         }
         if (progress != null) CardBar(progress)
-        // A title from elsewhere carries its service's logo at its top left
-        elsewhere?.let { ServiceMark(it.logo, it.serviceName, Modifier.padding(start = CARD_MARK_IN.dp, top = CARD_MARK_IN.dp)) }
-    }
-}
-
-/**
- * What comes of a series on its card's line, short enough for a poster's width: what it is and its day («Nuevo episodio ·
- * mañana», «Nueva temporada · 16 dic»), in Inicio's words for it and Próximamente's chip's day.
- */
-@Composable
-private fun comingCardLine(coming: Coming): String {
-    val kind = stringResource(when {
-        // A film's release, or a series' first episode
-        coming.season <= 0 || (coming.season == 1 && coming.opensSeason) -> R.string.upcoming_premiere
-        coming.opensSeason -> R.string.upcoming_season
-        else -> R.string.upcoming_episode
+        // A title from elsewhere carries its service's logo at its top right
+        elsewhere?.let { CardServiceMark(it.logo, it.serviceName) }
     })
-    val months = stringArrayResource(R.array.months_short)
-    val day = when (val spoken = Upcoming.spoken(coming.day, LocalDate.now().toEpochDay())) {
-        ComingDay.Today -> stringResource(R.string.upcoming_today)
-        ComingDay.Tomorrow -> stringResource(R.string.upcoming_tomorrow)
-        is ComingDay.Weekday -> stringResource(R.string.upcoming_chip_date, spoken.date.dayOfMonth, months[spoken.date.monthValue - 1])
-        is ComingDay.Date -> stringResource(R.string.upcoming_chip_date, spoken.date.dayOfMonth, months[spoken.date.monthValue - 1])
-        is ComingDay.Year -> spoken.year.toString()
-        ComingDay.Unknown -> null
-    }
-    return listOfNotNull(kind, day).joinToString(" · ")
-}
-
-/**
- * A card of Mi lista's music, Música's (MusicCard: a station's logo whole, an artist round, a podcast's artwork, an episode
- * begun with its bar, the mark of what plays), its name and its line under it in every card's words (CardWords). Taken out
- * of the list, it takes the focus no more while it fades away.
- */
-@Composable
-private fun ListMusicCard(item: MusicItem, focus: Modifier, modifier: Modifier, onFocused: () -> Unit, onClick: () -> Unit,
-                          onLongClick: () -> Unit) {
-    val look = LocalLook.current
-    val shape = when (item) {
-        is Artist -> CardShape.MUSIC_ARTIST
-        is PodcastEpisode -> CardShape.MUSIC_EPISODE
-        else -> CardShape.MUSIC
-    }
-    val playing = (item is Song && MusicHub.current?.id == item.id) || (item is Station && MusicHub.station?.id == item.id) ||
-        (item is Podcast && MusicHub.episode?.podcast?.id == item.id) || (item is PodcastEpisode && item.plays())
-    var focused by remember { mutableStateOf(false) }
-    val lit by cinemaFocus(focused)
-    Column(modifier.width(shape.w.dp).onFocusChanged { focused = it.hasFocus }) {
-        val kept = MusicSaved.has(item)
-        LiftCard(shape, onClick = onClick, modifier = focus.focusProperties { canFocus = kept }, onFocused = onFocused,
-            onLongClick = onLongClick, art = {
-            when (item) {
-                is Station -> StationCover(item, 260, it, shape.radius.dp)
-                is Podcast -> MusicCover(item.cover, 260, it, fallback = Icons.mic, outside = item.outside)
-                is PodcastEpisode -> EpisodePicture(item.cover, EPISODE_PICTURE, it)
-                // An artist with no photo (one opened from a song's name) shows a person, not a note
-                else -> MusicCover(item.cover, 260, it, fallback = if (item is Artist) Icons.user else MusicIcons.note)
-            }
-        }, overlay = {
-            if (item is PodcastEpisode) item.progress()?.let { CardBar(it) }
-            if (playing) {
-                // What plays: the kit's tag on artwork in the card's corner, the bars at its icon's size
-                TagFace(Modifier.align(Alignment.BottomStart).padding(CARD_MARK_IN.dp), onArt = true) {
-                    PlayingBars(TAG_ICON.dp, Ink.full, moving = MusicHub.playing)
-                }
-            }
-        })
-        Spacer(Modifier.height(CARD_WORDS_GAP.dp))
-        CardWords(item.title, item.shownLine(), lit, Modifier.zIndex(2f))
-    }
 }

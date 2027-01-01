@@ -29,11 +29,11 @@ data class TmdbCollection(val name: String, val parts: List<Pair<String, String>
 /**
  * A title in someone's career on TMDb: its name, its date ("2017-11-24", "" when unknown), poster, the part
  * they play (none for a job behind the camera), how popular it is, its plot as TMDb has it in Spanish, its
- * genres' ids and, for a series, in how many episodes they took part.
+ * genres' ids, for a series in how many episodes they took part, and its own wide picture where it has one.
  */
 data class CareerCredit(val ref: TmdbRef, val name: String, val date: String, val poster: String?, val role: String?,
                         val popularity: Double, val overview: String, val genres: List<Int> = emptyList(),
-                        val adult: Boolean = false, val episodes: Int? = null)
+                        val adult: Boolean = false, val episodes: Int? = null, val backdrop: String? = null)
 
 /** A page of discover's answer: its titles' ids, and how many pages there are. */
 data class Discovered(val ids: List<Int>, val pages: Int)
@@ -70,6 +70,9 @@ data class SeasonEpisode(val number: Int, val date: String, val overview: String
  * next episode to air and the last one aired, and its seasons' numbers with their air dates.
  */
 data class SeriesNext(val status: String, val next: EpisodeDate?, val last: EpisodeDate?, val seasons: List<Pair<Int, String>>)
+
+/** A series in one answer (Próximos estrenos): what comes next of it, its details with where it is in Spain, and the [networks] it is made for. */
+class SeriesLook(val next: SeriesNext, val found: DetailsAndOffers, val networks: List<Int>)
 
 /**
  * A film's release in a country as TMDb lists it (movie/{id}/release_dates): its day ("2027-01-16"), its type (1 premiere,
@@ -128,7 +131,8 @@ object TmdbRead {
                 credit.optString("poster_path").takeIf { it.startsWith("/") },
                 (if (jobs != null) null else credit.optString("character").trim()).takeIf { !it.isNullOrEmpty() },
                 credit.optDouble("popularity", 0.0), PlotText.plain(credit.optString("overview")), genres, credit.optBoolean("adult"),
-                credit.optInt("episode_count", 0).takeIf { kind == Kind.SERIES && it > 0 })
+                credit.optInt("episode_count", 0).takeIf { kind == Kind.SERIES && it > 0 },
+                credit.optString("backdrop_path").takeIf { it.startsWith("/") })
         }
     } catch (_: JSONException) {
         null
@@ -159,6 +163,31 @@ object TmdbRead {
                 result.text("original_language"), result.optDouble("vote_average", 0.0).takeIf { it > 0 && votes > 0 }?.toFloat(),
                 votes, result.optDouble("popularity", 0.0), result.optBoolean("adult"))
         } to data.optInt("total_pages", 1).coerceAtLeast(1)
+    } catch (_: JSONException) {
+        null
+    }
+
+    /** A page of discover's titles to come, each with its plot, its pictures and its day, and the number of pages. */
+    fun discoverComing(body: String, kind: Kind): Pair<List<CareerCredit>, Int>? = try {
+        val data = JSONObject(body)
+        val results = data.getJSONArray("results")
+        (0 until results.length()).mapNotNull { position ->
+            val result = results.optJSONObject(position) ?: return@mapNotNull null
+            val id = result.optInt("id", 0).takeIf { it > 0 } ?: return@mapNotNull null
+            val name = result.text(if (kind == Kind.MOVIE) "title" else "name").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            CareerCredit(TmdbRef(kind, id), name, result.text(if (kind == Kind.MOVIE) "release_date" else "first_air_date"),
+                result.text("poster_path").takeIf { it.startsWith("/") }, null, result.optDouble("popularity", 0.0), PlotText.plain(result.text("overview")),
+                adult = result.optBoolean("adult"), backdrop = result.text("backdrop_path").takeIf { it.startsWith("/") })
+        } to data.optInt("total_pages", 1).coerceAtLeast(1)
+    } catch (_: JSONException) {
+        null
+    }
+
+    /** A series' next episode, its details with its offers in [region] and its networks, of one answer (tv/{id}, watch/providers appended). */
+    fun seriesLook(body: String, region: String): SeriesLook? = try {
+        val networks = JSONObject(body).optJSONArray("networks")
+        val ids = (0 until (networks?.length() ?: 0)).mapNotNull { networks!!.optJSONObject(it)?.optInt("id", 0)?.takeIf { id -> id > 0 } }
+        seriesNext(body)?.let { next -> detailsAndOffers(body, region)?.let { SeriesLook(next, it, ids) } }
     } catch (_: JSONException) {
         null
     }
@@ -423,6 +452,31 @@ class Tmdb(private val http: OkHttpClient, private val key: String) {
             "with_watch_providers=${providers.joinToString("|")}&watch_region=${Services.REGION}" +
                 "&with_watch_monetization_types=free|ads&sort_by=popularity.desc&include_adult=false&page=$page")
             ?.let { if (it == GONE) emptyList<DiscoveredTitle>() to 1 else TmdbRead.discoverTitles(it, kind) }
+
+    /**
+     * A page of the series with an episode from [from] to [to] ("2027-01-16"), made for one of [networks] or, with none, that one of
+     * [providers] has in Spain, the most popular first (Próximos estrenos); null when TMDb did not answer.
+     */
+    suspend fun seriesAiring(from: String, to: String, networks: Collection<Int>, providers: Collection<Int>, page: Int): Pair<List<CareerCredit>, Int>? =
+        get("discover/tv", (if (networks.isNotEmpty()) "with_networks=${networks.joinToString("|")}"
+            else "with_watch_providers=${providers.joinToString("|")}&watch_region=${Services.REGION}") +
+            "&air_date.gte=$from&air_date.lte=$to&sort_by=popularity.desc&include_adult=false&page=$page")
+            ?.let { if (it == GONE) emptyList<CareerCredit>() to 1 else TmdbRead.discoverComing(it, Kind.SERIES) }
+
+    /**
+     * A page of the films released in Spain from [from] to [to] in one of [types] ([FilmRelease.type]), the most popular first, each with
+     * that release's day (Próximos estrenos); null when TMDb did not answer.
+     */
+    suspend fun filmsReleased(from: String, to: String, types: Collection<Int>, page: Int): Pair<List<CareerCredit>, Int>? =
+        get("discover/movie", "region=${Services.REGION}&with_release_type=${types.joinToString("|")}&release_date.gte=$from&release_date.lte=$to" +
+            "&sort_by=popularity.desc&include_adult=false&page=$page")
+            ?.let { if (it == GONE) emptyList<CareerCredit>() to 1 else TmdbRead.discoverComing(it, Kind.MOVIE) }
+
+    /** What comes next of a series, what it is and where, in one request; nothing for one TMDb no longer has; null when TMDb did not answer. */
+    suspend fun seriesLook(id: Int): SeriesLook? = get("tv/$id", "append_to_response=watch/providers")?.let { body ->
+        if (body == GONE) SeriesLook(SeriesNext("", null, null, emptyList()), DetailsAndOffers(TitleDetails(emptyList(), null, "", null), emptyList()), emptyList())
+        else TmdbRead.seriesLook(body, Services.REGION)
+    }
 
     /** Films and series for Buscar's words, the first page (TMDb's 20); null when TMDb did not answer. */
     suspend fun search(query: String): List<Found>? =

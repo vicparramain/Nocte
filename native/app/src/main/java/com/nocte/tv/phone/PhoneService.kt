@@ -1,12 +1,16 @@
 package com.nocte.tv.phone
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import com.nocte.tv.Out
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,12 +19,16 @@ import java.net.Inet4Address
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
-/** The TV's own address on its network at home and the network's length: a private IPv4 address alone, or null. */
+/**
+ * The TV's own address on its network at home and the network's length: a private IPv4 address alone, or null. Android
+ * answers no active network while it blocks the app's (the TV asleep with Nocte in the background, 29 December 2026:
+ * the page stayed closed after the move until Ajustes' switch); [known], the default network's properties as its
+ * callback last gave them, stands in then.
+ */
 object HomeNetwork {
-    fun address(context: Context): Pair<Inet4Address, Int>? = runCatching {
+    fun address(context: Context, known: LinkProperties? = null): Pair<Inet4Address, Int>? = runCatching {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
-        val network = connectivity.activeNetwork ?: return null
-        val link = connectivity.getLinkProperties(network) ?: return null
+        val link = connectivity.activeNetwork?.let { connectivity.getLinkProperties(it) } ?: known ?: return null
         link.linkAddresses.firstNotNullOfOrNull { linked ->
             (linked.address as? Inet4Address)?.takeIf { it.isSiteLocalAddress }?.let { it to linked.prefixLength }
         }
@@ -65,7 +73,9 @@ class PrefsTokens(context: Context) : PhoneTokens {
 /**
  * Nocte en el móvil's page while the TV is at home (phone/PhoneServer.kt): opened on the TV's home address as Nocte
  * starts and whenever its network changes, closed while it has none or the household turned it off (Ajustes › Nocte en
- * el móvil). A code to pair opens only while that section shows ([pair], [stopPairing]).
+ * el móvil). A code to pair opens only while that section shows ([pair], [stopPairing]). Looked at again when Android
+ * lets the app's network through again, when the screen comes on and when Nocte comes in front ([check]): a Nocte
+ * started while the TV slept found no network and heard of it again only by the blocked status's change.
  */
 object PhoneService {
     const val PREFS = "phone"
@@ -76,6 +86,9 @@ object PhoneService {
     private var server: PhoneServer? = null
     private var boundTo: Pair<Inet4Address, Int>? = null
     private var pairing = false
+    /** The default network's properties, its callback's last word: [HomeNetwork]'s while Android blocks Nocte's network. */
+    @Volatile
+    private var known: LinkProperties? = null
     private val host by lazy { PhoneHostAndroid(app!!) }
     /** The page opened and closed off the main thread, one change at a time. */
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "nocte-phone-net").apply { isDaemon = true } }
@@ -99,11 +112,32 @@ object PhoneService {
             app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object :
                 ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) = later()
-                override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) = later()
-                override fun onLost(network: Network) = later()
+                override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
+                    known = link
+                    later()
+                }
+                override fun onLost(network: Network) {
+                    known = null
+                    later()
+                }
+                // The TV asleep blocks a background app's network; letting it through again says this alone
+                override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+                    Out.i(if (blocked) "phone: the network blocked for now" else "phone: the network let through")
+                    later()
+                }
             })
         }.onFailure { Out.w("phone: the network not followed (${it.javaClass.simpleName})") }
+        runCatching {
+            ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = later()
+            }, IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED)
+        }.onFailure { Out.w("phone: the screen's waking not followed (${it.javaClass.simpleName})") }
         later()
+    }
+
+    /** A look at the network now (Nocte in front, Ajustes' section on show): the page opened if it should be and is not. */
+    fun check() {
+        if (app != null) later()
     }
 
     private fun later() {
@@ -114,7 +148,7 @@ object PhoneService {
     fun refresh() {
         val app = app ?: return
         synchronized(lock) {
-            val wanted = if (on) HomeNetwork.address(app) else null
+            val wanted = if (on) HomeNetwork.address(app, known) else null
             if (wanted != null && wanted == boundTo && server != null) {
                 publish()
                 return

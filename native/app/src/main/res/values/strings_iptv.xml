@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ajustes › Directo: the household's IPTV lists (live/IptvLists.kt, ui/AjustesDirecto.kt) -->
+<resources>
+    <string name="settings_live_lists">IPTV lists</string>
+    <plurals name="live_lists_count">
+        <item quantity="one">%d list</item>
+        <item quantity="other">%d lists</item>
+    </plurals>
+    <string name="live_lists_none">No lists yet</string>
+    <string name="live_lists_none_line">Add an M3U list by its address with Add a list, or more comfortably from Nocte on your phone. Its channels come to Live.</string>
+    <string name="live_list_add">Add a list</string>
+    <string name="live_list_add_help">An M3U list by its address (http or https), with its guide if it has one. Typing an address with the remote is slow: your phone is quicker.</string>
+    <plurals name="live_list_channels">
+        <item quantity="one">%d channel</item>
+        <item quantity="other">%d channels</item>
+    </plurals>
+    <plurals name="live_list_skipped">
+        <item quantity="one">%d left out</item>
+        <item quantity="other">%d left out</item>
+    </plurals>
+    <plurals name="live_list_guided">
+        <item quantity="one">guide for %d</item>
+        <item quantity="other">guide for %d</item>
+    </plurals>
+    <string name="live_list_cut">only the first %d</string>
+    <string name="live_list_reading">Reading…</string>
+    <string name="live_list_waiting">Not read yet</string>
+    <string name="live_list_unreachable">Not answering</string>
+    <string name="live_list_not_list">Not an M3U list</string>
+    <string name="live_list_row_help">Its channels are in Live, in their group or in Your lists. OK to refresh, rename or remove it.</string>
+    <string name="live_list_refresh">Refresh now</string>
+    <string name="live_list_rename">Rename</string>
+    <string name="live_list_remove">Remove the list</string>
+    <string name="live_list_remove_question">Its channels leave Live. You can add it again whenever you like.</string>
+    <string name="live_list_remove_yes">Remove</string>
+    <string name="live_list_cancel">Cancel</string>
+    <string name="live_list_add_title">Add a list</string>
+    <string name="live_list_add_sub">Its address, as whoever publishes it gives it. Nocte keeps it on this TV alone and never shows it in a log.</string>
+    <string name="live_list_name_hint">Name (optional)</string>
+    <string name="live_list_address_hint">The list\'s address: http:// or https://</string>
+    <string name="live_list_guide_hint">XMLTV guide (optional)</string>
+    <string name="live_list_add_note">Quicker from your phone: Settings › Nocte on your phone.</string>
+    <string name="live_list_added">List added: reading its channels</string>
+    <string name="live_list_bad_address">That address is no list\'s: it starts with http:// or https://</string>
+    <string name="live_list_bad_guide">The guide\'s address won\'t do: it starts with http:// or https://</string>
+    <string name="live_list_twice">You already have that list</string>
+    <string name="live_list_full">You already have %d lists: remove one to add another</string>
+    <string name="live_list_default_name">List %d</string>
+    <string name="live_list_refreshing">Reading the list again</string>
+    <string name="live_list_removed">List removed</string>
+    <string name="live_list_renamed">Name saved</string>
+    <string name="live_list_save">Save</string>
+    <string name="live_list_rename_title">Rename the list</string>
+    <!-- Nocte en el móvil › Enviar: a list for Directo (phone/PhonePages.kt, assets/phone/app.js) -->
+    <string name="phone_web_list_kind">Live</string>
+    <string name="phone_web_list_title">An IPTV list</string>
+    <string name="phone_web_list_note">Paste an M3U list\'s address, as whoever publishes it gives it. It is kept only on the TV, and its channels come to Live.</string>
+    <string name="phone_web_list_address">The list\'s address (http:// or https://)</string>
+    <string name="phone_web_list_name">Name (optional)</string>
+    <string name="phone_web_list_guide">Its XMLTV guide\'s address (optional)</string>
+    <string name="phone_web_list_button">Add to Live</string>
+    <string name="phone_web_list_sending">Sending the list…</string>
+    <string name="phone_web_list_added">Added: the TV is reading its channels. Settings › Live says how it went.</string>
+    <string name="phone_web_list_bad_address">That is not a list\'s address: it starts with http:// or https://</string>
+    <string name="phone_web_list_bad_guide">The guide\'s address doesn\'t work: it starts with http:// or https://</string>
+    <string name="phone_web_list_twice">The TV has that list already</string>
+    <string name="phone_web_list_full">The TV keeps no more lists: remove one in Settings › Live</string>
+</resources>

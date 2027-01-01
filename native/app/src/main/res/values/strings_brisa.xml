@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Brisa, Nocte's look (29 December 2026): Ajustes › Pantalla y aspecto and the wizard's choice of it -->
+<resources>
+    <string name="look_variant">Variant</string>
+    <string name="look_variant_note">Night to watch in the dark; Day, with light in the room</string>
+    <string name="variant_night">Night</string>
+    <string name="variant_day">Day</string>
+    <string name="variant_hour">By the hour</string>
+    <string name="variant_hour_note">Day from 8:00 to 20:00, Night the rest of the time</string>
+    <string name="look_accent">Accent</string>
+    <string name="look_accent_note">The colour of the focus and of what matters</string>
+    <string name="accent_image">Follows the picture</string>
+    <string name="accent_image_note">The focus takes the colour of the picture on show</string>
+    <string name="accent_note">%1$s: the focus\'s ring, a chosen tick and what moves along</string>
+    <string name="ground_title">Desktop background</string>
+    <string name="ground_note">It changes with the hour and the weather</string>
+    <string name="ground_mountains">Mountains</string>
+    <string name="ground_mountains_note">Mountains over a lake, with the day\'s mist and sky</string>
+    <string name="ground_sea">Open sea</string>
+    <string name="ground_sea_note">The sea and a sail crossing it, under the day\'s sky</string>
+    <string name="ground_light">Light</string>
+    <string name="ground_light_note">Folds of light under an eclipse, in your accent</string>
+    <string name="ground_said">%1$s, on the desktop</string>
+    <string name="look_tint">Picture tint</string>
+    <string name="look_tint_note">The ground takes a little of each title\'s colour</string>
+    <string name="look_title">%1$s · %2$s</string>
+    <string name="look_said">%1$s, all over Nocte</string>
+    <string name="section_look_brisa_note">How Nocte looks on this TV. Now: %1$s.</string>
+</resources>

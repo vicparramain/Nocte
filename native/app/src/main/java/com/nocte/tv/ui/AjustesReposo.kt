@@ -31,8 +31,7 @@ import com.nocte.tv.ui.look.helps
  * household, 13 December 2026: «me gustaría poder gestionar cuándo se apaga la tele después de inactividad»), each a row
  * whose times sit in it (Nocte's inline choices), the TV's own time after the row's name where it is none of them:
  * - Salvapantallas: the scene chosen, whose Ver ahora shows it over Ajustes as the TV will ([onReposo], with the row);
- * - Escena: Carátulas (Inicio en reposo, the default) or Eclipse (dream/Eclipse.kt); for Eclipse, Efectos del tiempo, its
- *   snow, rain, petals, leaves, fireflies and motes (Sí by default);
+ * - Escena: the desktop at rest (its landscape alone, the default) or Galería (Inicio's picks dimmed);
  * - Atenuar tras: 5, 10, 15 or 30 minutes, or Nunca (dream/Rest.kt: Settings.System's screen_off_timeout);
  * - Apagar la tele tras: 15 or 30 minutes, 1, 2 or 4 hours, or Nunca (Settings.Secure's sleep_timeout, through the music's
  *   hold: chosen while music plays, it is the value the hold puts back);
@@ -58,32 +57,32 @@ internal fun RestPanel(first: FocusRequester, onReposo: (FocusRequester) -> Unit
     val asks = RestTimes.asksAt(state)
     remember { DreamScene.load(context) }
     val scene = DreamScene.scene
-    val eclipse = scene == RestScene.ECLIPSE
+    val desk = scene == RestScene.DESK
 
     /** OK on a time: the TV's setting written (nothing where it is the TV's already), and the bar says what it does now. */
     fun pick(choice: Long, now: Long?, write: (Context, Long) -> Boolean, said: String) {
         when {
             choice == now -> bar.say(said)
-            !may -> bar.say(context.getString(R.string.rest_refused), long = true)
+            !may -> bar.say(context.getString(R.string.rest_refused), failed = true)
             write(context, choice) -> {
                 state = TvRest.read(context)
                 bar.say(said)
             }
-            else -> bar.say(context.getString(R.string.rest_failed), long = true)
+            else -> bar.say(context.getString(R.string.rest_failed), failed = true)
         }
     }
 
     PaneList {
         // The screensaver in its scene: Ver ahora
         PaneSection(stringResource(R.string.home_screensaver), first = true)
-        ValueSetting(stringResource(if (eclipse) R.string.rest_scene_eclipse else R.string.home_screensaver_row),
+        ValueSetting(stringResource(sceneName(scene)),
             stringResource(R.string.home_screensaver_now),
-            stringResource(if (eclipse) R.string.rest_eclipse_note else R.string.home_screensaver_note), Modifier
+            stringResource(if (desk) R.string.rest_desk_note else R.string.home_screensaver_note), Modifier
                 .focusRequester(reposoRow)
                 .focusRequester(first)) {
             onReposo(reposoRow)
         }
-        // Escena: Carátulas or Eclipse
+        // Escena: the desktop at rest or Galería
         val sceneHelp = stringResource(R.string.rest_scene_note)
         ChoiceLine(stringResource(R.string.rest_scene), entry = sceneEntry) {
             RestScene.entries.forEach { choice ->
@@ -94,13 +93,6 @@ internal fun RestPanel(first: FocusRequester, onReposo: (FocusRequester) -> Unit
                     modifier = Modifier
                         .then(if (choice == scene) Modifier.focusRequester(sceneEntry) else Modifier)
                         .helps(sceneHelp, hint))
-            }
-        }
-        // Eclipse's weather effects: its particles, or the scene without them (a switch's row, as every on/off one)
-        if (eclipse) {
-            val effects = DreamScene.effects
-            SwitchSetting(stringResource(R.string.rest_effects), effects, stringResource(R.string.rest_effects_note)) {
-                DreamScene.showEffects(context, !effects)
             }
         }
         // The screensaver's own rows follow Ver ahora: the times' lines under them take the focus on their kept time from
@@ -151,10 +143,10 @@ internal fun RestPanel(first: FocusRequester, onReposo: (FocusRequester) -> Unit
     }
 }
 
-/** A scene's name: Carátulas, Eclipse. */
+/** A scene's name: Escritorio, Galería. */
 private fun sceneName(scene: RestScene): Int = when (scene) {
     RestScene.COVERS -> R.string.rest_scene_covers
-    RestScene.ECLIPSE -> R.string.rest_scene_eclipse
+    RestScene.DESK -> R.string.rest_scene_desk
 }
 
 /** A time's words: "15 min", "1 h", "1 h 30 min", "Nunca"; none where unknown. */

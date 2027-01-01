@@ -1,12 +1,12 @@
 package com.nocte.tv.phone
 
+import com.nocte.tv.ui.look.appear
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,13 +24,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import com.nocte.tv.ui.look.Look
+import com.nocte.tv.ui.look.pictureGround
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 
 /**
- * A photo the phone sent, over everything at the device's size, on the night's deepest tone (the kit's black,
- * [Look.Night]): it fits whole, a new one crossfading over the last (300 ms), and any key takes it away (on its release,
+ * A photo the phone sent, over everything at the device's size, on the kit's ground for a picture
+ * ([pictureGround]): it fits whole, a new one crossfading over the last (300 ms), and any key takes it away (on its release,
  * the press its own: Back closes nothing under it). The video it paused plays again ([PhoneBridge.hide]); the picture is
  * let go once it faded away.
  */
@@ -52,7 +52,8 @@ fun PhoneShowLayer() {
         }
         Box(Modifier
             .fillMaxSize()
-            .background(Look.Night.deep)
+            .appear()
+            .pictureGround()
             .focusRequester(root)
             .onPreviewKeyEvent { event ->
                 when (event.type) {

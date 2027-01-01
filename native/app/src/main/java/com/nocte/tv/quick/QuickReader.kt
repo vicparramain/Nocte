@@ -1,6 +1,5 @@
 package com.nocte.tv.quick
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -17,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import androidx.annotation.RequiresApi
 import com.nocte.tv.games.Pads
 import java.lang.reflect.Method
 
@@ -45,13 +45,26 @@ internal class QuickReader(private val context: Context) {
         val internet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         return when {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
-                val info = capabilities.transportInfo as? WifiInfo
-                val signal = info?.rssi?.let { rssi -> wifi?.let { Signal.of(it.calculateSignalLevel(rssi), it.maxSignalLevel) } }
+                val info = wifiInfo(capabilities)
+                val signal = info?.rssi?.let(::signal)
                 Net(NetKind.WIFI, wifiName(info?.ssid), signal, internet)
             }
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Net(NetKind.ETHERNET, internet = internet)
             else -> Net(NetKind.OTHER, internet = internet)
         }
+    }
+
+    /** The Wi-Fi's signal and name come with the network from Android 12 on; before, from the Wi-Fi itself (its name unknown there). */
+    @Suppress("DEPRECATION")
+    @SuppressLint("MissingPermission") // the older Android's leave to read it, in the shared Nocte's manifest
+    private fun wifiInfo(capabilities: NetworkCapabilities): WifiInfo? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) capabilities.transportInfo as? WifiInfo
+        else runCatching { wifi?.connectionInfo }.getOrNull()
+
+    /** How strong a Wi-Fi heard at [rssi] is. */
+    fun signal(rssi: Int): Signal? = wifi?.let {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Signal.of(it.calculateSignalLevel(rssi), it.maxSignalLevel)
+        else @Suppress("DEPRECATION") Signal.of(WifiManager.calculateSignalLevel(rssi, LEVELS), LEVELS - 1)
     }
 
     /**
@@ -61,15 +74,7 @@ internal class QuickReader(private val context: Context) {
      */
     fun watchNetwork(onNet: (Net) -> Unit): () -> Unit {
         val manager = connectivity ?: return NOTHING
-        val callback = object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
-            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                onNet(netOf(networkCapabilities))
-            }
-
-            override fun onLost(network: Network) {
-                onNet(Net(NetKind.NONE))
-            }
-        }
+        val callback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Located(onNet) else Watched(onNet)
         return runCatching {
             manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
             val stop: () -> Unit = { runCatching { manager.unregisterNetworkCallback(callback) } }
@@ -77,9 +82,22 @@ internal class QuickReader(private val context: Context) {
         }.getOrDefault(NOTHING)
     }
 
+    /** The default network's changes, as [watchNetwork] tells them. */
+    private inner class Watched(private val onNet: (Net) -> Unit) : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = onNet(netOf(networkCapabilities))
+        override fun onLost(network: Network) = onNet(Net(NetKind.NONE))
+    }
+
+    /** The same with the network's location details, which Android 12 and later give only where they are asked for. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    private inner class Located(private val onNet: (Net) -> Unit) : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) = onNet(netOf(networkCapabilities))
+        override fun onLost(network: Network) = onNet(Net(NetKind.NONE))
+    }
+
     /** Whether Nocte may see the paired devices (Android's "Dispositivos cercanos"). */
     fun bluetoothAllowed(): Boolean =
-        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        context.checkSelfPermission(SEE_DEVICES) == PackageManager.PERMISSION_GRANTED
 
     /** Bluetooth and the devices paired with the TV; a binder call or two a device, off the main thread. */
     @SuppressLint("MissingPermission") // bluetoothAllowed() first
@@ -93,7 +111,9 @@ internal class QuickReader(private val context: Context) {
         val bonded = runCatching { adapter.bondedDevices.orEmpty() }.getOrDefault(emptySet())
         val devices = bonded.mapNotNull { device ->
             runCatching {
-                val raw = device.alias ?: device.name ?: return@runCatching null
+                // The household's own name for it, which Android tells an app from Android 11 on
+                val own = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) device.alias else null
+                val raw = own ?: device.name ?: return@runCatching null
                 val short = Pads.shortName(raw)
                 val type = device.bluetoothClass
                 val kind = kindOf(type?.majorDeviceClass ?: 0, type?.deviceClass ?: 0, short, padNames)
@@ -135,17 +155,24 @@ internal class QuickReader(private val context: Context) {
         val mode = shown.mode
         val types = if (Build.VERSION.SDK_INT >= 34) mode.supportedHdrTypes.toList()
             else @Suppress("DEPRECATION") shown.hdrCapabilities?.supportedHdrTypes?.toList().orEmpty()
+        return Picture(mode.physicalHeight, Hdr.best(types), matches())
+    }
+
+    /** Whether Android matches a video's frame rate: its own setting, from Android 12 on. */
+    private fun matches(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
         val preference = runCatching { context.getSystemService(DisplayManager::class.java)?.matchContentFrameRateUserPreference }
             .getOrNull()
-        val matches = preference == DisplayManager.MATCH_CONTENT_FRAMERATE_SEAMLESSS_ONLY ||
+        return preference == DisplayManager.MATCH_CONTENT_FRAMERATE_SEAMLESSS_ONLY ||
             preference == DisplayManager.MATCH_CONTENT_FRAMERATE_ALWAYS
-        return Picture(mode.physicalHeight, Hdr.best(types), matches)
     }
 
     private fun call(method: Method?, device: BluetoothDevice): Any? = runCatching { method?.invoke(device) }.getOrNull()
 
     companion object {
         private val NOTHING: () -> Unit = {}
+        /** How many levels the Wi-Fi's signal is counted in before Android 11, which says its own. */
+        private const val LEVELS = 5
 
         // BluetoothDevice's isConnected and getBatteryLevel: Android's own API (system API), which the hidden-API rules
         // let apps reach; each needs BLUETOOTH_CONNECT. Looked up once.

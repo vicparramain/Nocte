@@ -1,36 +1,18 @@
 package com.nocte.tv.ui
 
-import com.nocte.tv.ui.look.Tag
 import android.os.SystemClock
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.drawBehind
-import com.nocte.tv.ui.look.Caps
-import com.nocte.tv.ui.look.Cinema
-import com.nocte.tv.ui.look.inter
-import com.nocte.tv.ui.look.rimmed
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.nocte.tv.Out
 import com.nocte.tv.R
 import com.nocte.tv.jellyfin.Fresh
+import com.nocte.tv.jellyfin.FreshSeries
 import com.nocte.tv.jellyfin.Server
-import com.nocte.tv.ui.look.LocalLook
+import com.nocte.tv.ui.look.Tag
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,6 +30,10 @@ object Freshness {
     var series by mutableStateOf<Map<UUID, Fresh>>(emptyMap())
         private set
 
+    /** The same with each one's name and when it came, for the corner's notices (notices/Notices.kt). */
+    var heardOf by mutableStateOf<List<FreshSeries>>(emptyList())
+        private set
+
     /** The PC's shots: what is new, invented, as if heard ([KEEP_MS] long). */
     internal fun standIn(found: Map<UUID, Fresh>) {
         series = found
@@ -62,7 +48,8 @@ object Freshness {
         try {
             val started = SystemClock.uptimeMillis()
             val found = withContext(Dispatchers.IO) { server.fresh() }
-            series = found
+            series = found.associate { it.id to it.fresh }
+            heardOf = found.filter { it.name.isNotEmpty() }
             heard = SystemClock.uptimeMillis()
             Out.i("fresh: ${found.size} series with something new, in ${heard - started} ms")
         } catch (cancelled: CancellationException) {

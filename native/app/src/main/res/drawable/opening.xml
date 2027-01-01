@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nocte's opening on a TV, which draws no splash's icon of its own (Startup.kt), drawn by native/tools/brand.py: the
+     splash's mark and its motion (native/docs/brand/marca.html), the name coming up under it a moment after, and its halo breathing
+     for as long as a start takes -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="238.267dp"
+            android:height="191.886dp"
+            android:viewportWidth="300"
+            android:viewportHeight="241.602">
+            <path
+                android:name="halo"
+                android:fillAlpha="0"
+                android:pathData="M65.4,91a90,90 0 1,0 180,0a90,90 0 1,0 -180,0Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="radial" android:centerX="155.4" android:centerY="91" android:gradientRadius="90">
+                        <item android:offset="0" android:color="#8C45B5F2" />
+                        <item android:offset="0.264" android:color="#8B45B5F2" />
+                        <item android:offset="0.322" android:color="#8945B5F2" />
+                        <item android:offset="0.367" android:color="#8445B5F2" />
+                        <item android:offset="0.411" android:color="#7C45B5F2" />
+                        <item android:offset="0.433" android:color="#7645B5F2" />
+                        <item android:offset="0.456" android:color="#6E45B5F2" />
+                        <item android:offset="0.5" android:color="#5C45B5F2" />
+                        <item android:offset="0.581" android:color="#3445B5F2" />
+                        <item android:offset="0.614" android:color="#2645B5F2" />
+                        <item android:offset="0.653" android:color="#1745B5F2" />
+                        <item android:offset="0.692" android:color="#0D45B5F2" />
+                        <item android:offset="0.736" android:color="#0645B5F2" />
+                        <item android:offset="0.792" android:color="#0245B5F2" />
+                        <item android:offset="0.861" android:color="#0045B5F2" />
+                        <item android:offset="1" android:color="#0045B5F2" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <path
+                android:name="light"
+                android:pathData="M105.4,91a50,50 0 1,0 100,0a50,50 0 1,0 -100,0Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="radial" android:centerX="169.4" android:centerY="71" android:gradientRadius="80">
+                        <item android:offset="0" android:color="#FFEBF7FE" />
+                        <item android:offset="0.32" android:color="#FF8CD1F7" />
+                        <item android:offset="0.62" android:color="#FF45B5F2" />
+                        <item android:offset="1" android:color="#FF1570C2" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+            <group
+                android:name="night"
+                android:pivotX="142.6"
+                android:pivotY="103.8"
+                android:translateX="12.8"
+                android:translateY="-12.8"
+                android:scaleX="1.073"
+                android:scaleY="1.073">
+                <path
+                    android:name="disc"
+                    android:fillColor="#FF090C11"
+                    android:pathData="M94.6,103.8a48,48 0 1,0 96,0a48,48 0 1,0 -96,0Z" />
+                <path
+                    android:name="rim"
+                    android:strokeColor="#1AFFFFFF"
+                    android:strokeWidth="1"
+                    android:pathData="M94.6,103.8a48,48 0 1,0 96,0a48,48 0 1,0 -96,0Z" />
+            </group>
+            <group
+                android:name="word"
+                android:translateY="5.036">
+                <path
+                    android:name="letters"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFF4F6F8"
+                    android:pathData="M103.023 200.602V181.353H107.959V185.161L107.677 184.315Q108.347 182.587 109.845 181.759Q111.343 180.93 113.353 180.93Q115.539 180.93 117.178 181.847Q118.817 182.764 119.734 184.403Q120.651 186.042 120.651 188.228V200.602H115.362V189.356Q115.362 188.228 114.922 187.417Q114.481 186.606 113.688 186.148Q112.895 185.69 111.837 185.69Q110.815 185.69 110.004 186.148Q109.193 186.606 108.752 187.417Q108.312 188.228 108.312 189.356V200.602ZM132.461 201.025Q129.605 201.025 127.261 199.721Q124.916 198.417 123.524 196.143Q122.131 193.869 122.131 190.978Q122.131 188.052 123.524 185.795Q124.916 183.539 127.261 182.235Q129.605 180.93 132.461 180.93Q135.316 180.93 137.643 182.235Q139.97 183.539 141.363 185.795Q142.755 188.052 142.755 190.978Q142.755 193.869 141.363 196.143Q139.97 198.417 137.643 199.721Q135.316 201.025 132.461 201.025ZM132.461 196.266Q133.906 196.266 134.982 195.596Q136.057 194.926 136.674 193.728Q137.291 192.529 137.291 190.978Q137.291 189.427 136.674 188.246Q136.057 187.065 134.982 186.377Q133.906 185.69 132.461 185.69Q131.015 185.69 129.923 186.377Q128.83 187.065 128.213 188.246Q127.596 189.427 127.596 190.978Q127.596 192.529 128.213 193.728Q128.83 194.926 129.923 195.596Q131.015 196.266 132.461 196.266ZM154.072 201.025Q151.181 201.025 148.872 199.703Q146.563 198.381 145.205 196.09Q143.848 193.798 143.848 190.943Q143.848 188.087 145.188 185.813Q146.527 183.539 148.854 182.235Q151.181 180.93 154.072 180.93Q156.222 180.93 158.056 181.671Q159.889 182.411 161.193 183.733Q162.498 185.055 163.062 186.853L158.479 188.827Q157.985 187.382 156.804 186.536Q155.623 185.69 154.072 185.69Q152.697 185.69 151.622 186.36Q150.546 187.029 149.929 188.228Q149.313 189.427 149.313 190.978Q149.313 192.529 149.929 193.728Q150.546 194.926 151.622 195.596Q152.697 196.266 154.072 196.266Q155.658 196.266 156.822 195.42Q157.985 194.574 158.479 193.128L163.062 195.138Q162.533 196.83 161.229 198.17Q159.924 199.509 158.091 200.267Q156.258 201.025 154.072 201.025ZM174.202 200.814Q170.712 200.814 168.791 198.928Q166.869 197.042 166.869 193.657V185.936H163.626V181.353H163.802Q165.283 181.353 166.076 180.613Q166.869 179.873 166.869 178.392V176.982H172.157V181.353H176.67V185.936H172.157V193.305Q172.157 194.292 172.51 194.944Q172.863 195.596 173.603 195.914Q174.343 196.231 175.436 196.231Q175.683 196.231 176 196.196Q176.318 196.16 176.67 196.125V200.602Q176.141 200.673 175.471 200.743Q174.802 200.814 174.202 200.814ZM187.811 201.025Q184.743 201.025 182.487 199.668Q180.231 198.311 178.997 196.019Q177.763 193.728 177.763 190.943Q177.763 188.052 179.05 185.795Q180.337 183.539 182.522 182.235Q184.708 180.93 187.458 180.93Q189.75 180.93 191.512 181.653Q193.275 182.376 194.491 183.68Q195.708 184.985 196.342 186.694Q196.977 188.404 196.977 190.414Q196.977 190.978 196.924 191.524Q196.871 192.071 196.73 192.459H182.311V188.581H193.733L191.23 190.414Q191.583 188.898 191.195 187.717Q190.807 186.536 189.838 185.848Q188.868 185.161 187.458 185.161Q186.083 185.161 185.096 185.831Q184.109 186.501 183.615 187.805Q183.122 189.109 183.227 190.978Q183.086 192.6 183.615 193.833Q184.144 195.067 185.237 195.755Q186.33 196.442 187.881 196.442Q189.291 196.442 190.296 195.878Q191.301 195.314 191.865 194.327L196.095 196.337Q195.531 197.747 194.315 198.804Q193.099 199.862 191.442 200.444Q189.785 201.025 187.811 201.025Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="night">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateX"
+                    android:valueType="floatType"
+                    android:valueFrom="12.8"
+                    android:valueTo="0"
+                    android:duration="700"
+                    android:startOffset="200"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:valueType="floatType"
+                    android:valueFrom="-12.8"
+                    android:valueTo="0"
+                    android:duration="700"
+                    android:startOffset="200"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator
+                    android:propertyName="scaleX"
+                    android:valueType="floatType"
+                    android:valueFrom="1.073"
+                    android:valueTo="1"
+                    android:duration="700"
+                    android:startOffset="200"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator
+                    android:propertyName="scaleY"
+                    android:valueType="floatType"
+                    android:valueFrom="1.073"
+                    android:valueTo="1"
+                    android:duration="700"
+                    android:startOffset="200"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="halo">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:valueType="floatType"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:duration="700"
+                    android:startOffset="200"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:valueType="floatType"
+                    android:valueFrom="1"
+                    android:valueTo="0.4"
+                    android:duration="1500"
+                    android:startOffset="1100"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="word">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="translateY"
+                    android:valueType="floatType"
+                    android:valueFrom="5.036"
+                    android:valueTo="0"
+                    android:duration="400"
+                    android:startOffset="650"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="letters">
+        <aapt:attr name="android:animation">
+            <set android:ordering="together">
+                <objectAnimator
+                    android:propertyName="fillAlpha"
+                    android:valueType="floatType"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:duration="400"
+                    android:startOffset="650"
+                    android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

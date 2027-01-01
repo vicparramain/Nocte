@@ -31,7 +31,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 
-/** Whether Nocte may read Juegos: Android's All files access, which the TV session grants once (appops). */
+/** Whether Nocte may read Juegos: Android's leave for it ([Storage]), which the TV session grants NocteOS once (appops). */
 enum class Access { UNKNOWN, GRANTED, MISSING }
 
 /**
@@ -64,6 +64,9 @@ object GamesKeeper {
     private val wake = MutableStateFlow(0)
     @Volatile
     private var loaded = false
+    /** Nocte itself, from the first [load] on: [Storage] asks Android through it. */
+    @Volatile
+    private var app: Context? = null
     /** covers.json is read, changed and written back by one at a time (the pictures' pass, a deletion). */
     private val coversLock = Any()
     /** Deletions go on whatever screen shows meanwhile: Back right after Eliminar still deletes. */
@@ -88,19 +91,22 @@ object GamesKeeper {
     fun load(context: Context) {
         if (loaded) return
         loaded = true
-        _access.value = access()
+        app = context.applicationContext
+        look()
         if (_library.value != null) return
         runCatching { Library.fromJson(JSONObject(File(folder(context), "games.json").readText())) }.getOrNull()
             ?.let { kept -> _library.update { it ?: kept } }
     }
 
-    /** All files access as Android says it now; MISSING where it cannot say (the PC's shots: no app of Android's own). */
-    private fun access(): Access =
-        if (runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)) Access.GRANTED else Access.MISSING
+    /** The leave to read it as Android says it now; MISSING where it cannot say (the PC's shots: no app of Android's own). */
+    private fun look() {
+        val context = app ?: return
+        _access.value = if (runCatching { Storage.mayRead(context) }.getOrDefault(false)) Access.GRANTED else Access.MISSING
+    }
 
     /** Juegos opened: a pass now (only the folder's reading; fingerprints and pictures wait for a quiet moment). */
     fun scan() {
-        _access.value = access()
+        look()
         wake.update { it + 1 }
     }
 
@@ -132,7 +138,7 @@ object GamesKeeper {
      */
     private suspend fun pass(context: Context, since: Int) = passes.withLock {
         suspend fun quiet() = quiet(since)
-        _access.value = access()
+        look()
         if (_access.value != Access.GRANTED) return@withLock
         val store = FingerprintStore(folder(context))
         val read = readFolder(context, store)

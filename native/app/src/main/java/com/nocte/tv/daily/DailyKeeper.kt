@@ -1,11 +1,12 @@
 package com.nocte.tv.daily
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.nocte.tv.tmdb.CareerCredit
 import android.content.Context
 import android.os.SystemClock
 import com.nocte.tv.Out
 import com.nocte.tv.Quiet
 import com.nocte.tv.NocteApp
-import com.nocte.tv.ai.AiEntry
 import com.nocte.tv.ai.AiError
 import com.nocte.tv.ai.AiKind
 import com.nocte.tv.ai.AskPool
@@ -22,6 +23,7 @@ import com.nocte.tv.jellyfin.Server
 import com.nocte.tv.jellyfin.Title
 import com.nocte.tv.services.Service
 import com.nocte.tv.services.Services
+import com.nocte.tv.resumen.PerfilKeeper
 import com.nocte.tv.resumen.ResumenKeeper
 import com.nocte.tv.services.CareerKeeper
 import com.nocte.tv.services.CareerPick
@@ -72,6 +74,7 @@ object DailyKeeper {
     private const val TOP10_FILE = "top10.txt"
     private const val SAGAS_FILE = "finish-sagas.txt"
     private const val UPCOMING_FILE = "upcoming.txt"
+    private const val PREMIERES_FILE = "premieres.json"
     /** The series Inicio named under the clock today, as their day came. */
     private const val TOLD_FILE = "upcoming-told.txt"
     private const val OUTSIDE_FILE = "outside-rows.json"
@@ -145,6 +148,13 @@ object DailyKeeper {
         return Upcoming.shown(theirs, chosen, rentals, ProviderLogos.kept(context),
             SavedTitles.all(context).mapTo(HashSet()) { it.ref }, PutAside.notForMe(context))
     }
+
+    /** What Próximos estrenos has to show, as the household's services are now; nothing before the first. */
+    fun premieres(context: Context): PremieresShown =
+        Premieres.shown(read(context, PREMIERES_FILE)?.let(Premieres::read), today(), CareerKeeper.mine(context).first, ProviderLogos.kept(context), PutAside.notForMe(context))
+
+    /** Tells the desktop's widget that there are new ones ([premieres]). */
+    val premieresMade = MutableStateFlow(0)
 
     /** The shots' Próximamente: [list] kept as the day's, or none (its file gone); never the TV's. */
     fun standInUpcoming(context: Context, list: UpcomingList?) {
@@ -246,6 +256,8 @@ object DailyKeeper {
         if (tmdb != null) guarded("the free titles") { FreeKeeper.step(context, tmdb) { pause() } }
         // Tu resumen: the summaries offered that are missing, and their lines; failing, it leaves the AI rows their turn
         guarded("Tu resumen") { ResumenKeeper.keep(context, server) { pause() } }
+        // Tu perfil: once a day, so its page opens with the day's figures
+        guarded("Tu perfil") { PerfilKeeper.keep(context, server) { pause() } }
         if (reads != null && aiDue) makeAi(context, server, today, reads)
         // The filler and recap marks of the anime followed (anime/FillerKeeper): their own day, after the rest
         guarded("the filler marks") { com.nocte.tv.anime.FillerKeeper.step(context, server) }
@@ -316,6 +328,7 @@ object DailyKeeper {
         // Mi lista's looks first: Próximamente's cards of theirs take where each title is from them
         lookElsewhere(context, tmdb, index, today)
         if (read(context, UPCOMING_FILE)?.let(Upcoming::read)?.day != today) makeUpcoming(context, server, tmdb, index, today)
+        guarded("the premieres") { makePremieres(context, tmdb, index, today) }
         return trending
     }
 
@@ -777,6 +790,73 @@ object DailyKeeper {
             "${theirs.size} of the household's services (${theirs.count { it.coming.season == 0 }} films)")
     }
 
+    /**
+     * Próximos estrenos ([Premieres]), once a day and as the household's services change: the best known series with an episode in the
+     * days to come on their services, each asked for what comes next of it; the films coming to those services by their releases'
+     * notes; and the films coming to the cinemas that the library lacks. TMDb not answering leaves the last list, and the rest of it for
+     * later: a hundred requests with their pauses take minutes, the screensaver stops the day's work, and it goes on from there ([PremieresAsked]).
+     */
+    private suspend fun makePremieres(context: Context, tmdb: Tmdb, index: ServerIndex, today: Long) {
+        val chosen = withContext(Dispatchers.IO) { CareerKeeper.mine(context).first }
+        val keys = chosen.mapTo(HashSet()) { it.key }
+        if (!Premieres.due(withContext(Dispatchers.IO) { read(context, PREMIERES_FILE)?.let(Premieres::read) }, today, keys)) return
+        val asked = premieresAsked?.takeIf { it.day == today && it.keys == keys } ?: PremieresAsked(today, keys).also { premieresAsked = it }
+        val had = asked.told.size
+        val from = Premieres.date(today)
+        val to = Premieres.date(today + Premieres.AHEAD_DAYS)
+        val networks = Premieres.NETWORKS.filterValues { it in keys }.keys
+        val airing = chosen.filter { it.key in Premieres.AS_IT_AIRS }.flatMap { it.providers }
+        val series = LinkedHashSet<TmdbRef>()
+        if (networks.isNotEmpty()) for (page in 1..Premieres.PAGES) {
+            val (found, pages) = asked.once("networks $page") { tmdb.seriesAiring(from, to, networks, emptyList(), page) } ?: return
+            found.mapTo(series) { it.ref }
+            if (page >= pages) break
+        }
+        if (airing.isNotEmpty()) {
+            (asked.once("airing") { tmdb.seriesAiring(from, to, emptyList(), airing, 1) } ?: return).first.mapTo(series) { it.ref }
+        }
+        val services = ArrayList<Premiere>()
+        for (ref in series) {
+            val look = asked.once("series ${ref.id}") { tmdb.seriesLook(ref.id) } ?: return
+            Premieres.of(ref, look, keys, today)?.let { services += Premiere(it, index.find(ref)) }
+        }
+        if (keys.isNotEmpty()) {
+            val films = asked.once("films") { tmdb.filmsReleased(from, to, Upcoming.HOME_RELEASES, 1) } ?: return
+            for (film in films.first.filter { Premieres.usable(it, today) }.take(Premieres.FILMS)) {
+                val dates = asked.once("film ${film.ref.id}") { tmdb.releaseDates(film.ref.id) } ?: return
+                val release = Upcoming.filmRelease(dates, today, keys, null) ?: continue
+                Premieres.of(film, release)?.let { services += Premiere(it, index.find(film.ref)) }
+            }
+        }
+        val cinema = LinkedHashMap<TmdbRef, CareerCredit>()
+        for (page in 1..2) {
+            val (found, pages) = asked.once("cinema $page") { tmdb.filmsReleased(from, to, Upcoming.CINEMA_RELEASES, page) } ?: return
+            found.filter { Premieres.usable(it, today) && index.find(it.ref) == null }.forEach { cinema.putIfAbsent(it.ref, it) }
+            if (page >= pages) break
+        }
+        val list = PremieresList(today, keys, services, cinema.values.take(Premieres.CINEMA))
+        withContext(Dispatchers.IO) { write(context, PREMIERES_FILE, Premieres.write(list)) }
+        premieresAsked = null
+        premieresMade.update { it + 1 }
+        Out.i("daily: the premieres, ${list.services.size} on the household's services (${list.services.count { it.library != null }} the library has too) " +
+            "of ${series.size} series asked, ${list.cinema.size} films to the cinemas; ${asked.told.size} requests, $had of them before a stop")
+    }
+
+    /** What TMDb said for the [day]'s premieres while they are made, for [keys]: what was asked before a stop is not asked again. */
+    private class PremieresAsked(val day: Long, val keys: Set<String>) {
+        val told = HashMap<String, Any>()
+
+        /** TMDb's answer to one request, after a pause, or the one it gave; null where it did not answer. */
+        @Suppress("UNCHECKED_CAST")
+        suspend fun <T : Any> once(what: String, ask: suspend () -> T?): T? = (told[what] as T?) ?: run {
+            pause()
+            ask()?.also { told[what] = it }
+        }
+    }
+
+    @Volatile
+    private var premieresAsked: PremieresAsked? = null
+
     /** The series the Trakt account has watched (trakt/titles.json, as its last look read it), by TMDb id; none without one. */
     private fun traktSeries(context: Context): Set<Int> {
         val trakt = NocteApp.of(context).trakt
@@ -877,12 +957,12 @@ object DailyKeeper {
     }
 
     /**
-     * Elegidas para ti, the carousel's reasons and the themed rows (ai/DailyAi; Kodyfin's daily AI pass), with
+     * Elegidas para ti and the themed rows (ai/DailyAi; Kodyfin's daily AI pass), with
      * a Gemini key, once a day: the household's history (what they played, began, liked or saved, and what
      * Kodyfin rated, as the server says it now) and the library's films and series never played, the children's
      * libraries left out, a request at a time after a pause; then one request to Gemini, in its turn among the
-     * recaps'. Neither Top 10's titles nor a saga's (Termina la saga offers the next), Recomendado para ti's, De tus
-     * géneros' nor the carousel's picks are Elegidas para ti's. The reads are the day's ([readTaste]), shared with them. What the answer made shows [AiRows.KEEP_DAYS] days, so a day with none shows the last;
+     * recaps'. Neither Top 10's titles nor a saga's (Termina la saga offers the next), Recomendado para ti's nor
+     * De tus géneros' are Elegidas para ti's. The reads are the day's ([readTaste]), shared with them. What the answer made shows [AiRows.KEEP_DAYS] days, so a day with none shows the last;
      * [AiRows.TRIES] tries a day at most, none after Google refuses the key or the day's quota is spent. The log
      * counts; it never names a title.
      */
@@ -911,7 +991,6 @@ object DailyKeeper {
                 "${made.history.size} of the history, ${made.watching.size} series under way")
         }
         if (!rowsDue) return
-        val picks = ask { server.carouselPicks(today) }
         val skip = HashSet<UUID>(kids)
         skip += top10(context)
         sagas(context)?.let { skip += it.next + it.rest }
@@ -925,9 +1004,9 @@ object DailyKeeper {
         }
         val year = LocalDate.now(ZoneId.systemDefault()).year
         val input = DailyAi.input(today, year, history, library.filter { it.id !in kids }, outside,
-            picks.map { AiEntry.of(it) }, AiRows.avoid(record), skip)
+            AiRows.avoid(record), skip)
         val counts = "${history.titles.size} titles in the history, ${input.candidates.size} candidates, " +
-            "${input.more.size} more for the themes, ${input.picks.size} picks; $requests requests to the server in " +
+            "${input.more.size} more for the themes; $requests requests to the server in " +
             "${(SystemClock.uptimeMillis() - started) / 1000} s"
         if (!DailyAi.worthAsking(input)) {
             withContext(Dispatchers.IO) { write(context, AiRows.FILE, AiRows.write(AiRows.failed(record, today, final = true))) }
@@ -945,11 +1024,10 @@ object DailyKeeper {
         } ?: return
         val (result, answer) = answered
         val next = if (result.empty) AiRows.failed(record, today, final = true)
-            else AiRows.succeeded(record, AiMade(today, result.chosen, result.reasons, result.themes, result.tonight))
+            else AiRows.succeeded(record, AiMade(today, result.chosen, result.themes, result.tonight))
         withContext(Dispatchers.IO) { write(context, AiRows.FILE, AiRows.write(next)) }
         Out.i("daily: the AI rows, ${result.chosen.size} for Elegidas para ti, ${if (result.tonight != null) 1 else 0} for " +
-            "Para esta noche, reasons for ${result.reasons.size} of the " +
-            "carousel's ${input.picks.size}, ${result.themes.size} themed rows of " +
+            "Para esta noche, ${result.themes.size} themed rows of " +
             "${result.themes.map { it.ids.size + it.cards.size }.joinToString("+")} titles ($counts); Gemini: " +
             "${answer.usage.prompt}+${answer.usage.output} tokens, ${answer.tries} tries, ${"%.1f".format(answer.seconds)} s")
     }

@@ -1,12 +1,13 @@
 package com.nocte.tv.ui
 
+import com.nocte.tv.ui.look.pageFade
+import com.nocte.tv.ui.look.FailedState
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -25,8 +26,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +39,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -56,8 +54,17 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.Animatable
+import com.nocte.tv.ui.look.ActionPill
+import com.nocte.tv.ui.look.BrisaGround
+import com.nocte.tv.ui.look.CornerRise
+import com.nocte.tv.ui.look.MoreLink
+import com.nocte.tv.ui.look.PersonHead
+import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.SEEN_IN
+import com.nocte.tv.ui.look.SEPARATOR
+import com.nocte.tv.ui.look.rememberRowPivot
 import com.nocte.tv.Out
 import com.nocte.tv.R
 import com.nocte.tv.NocteApp
@@ -83,43 +90,31 @@ import com.nocte.tv.services.Services
 import com.nocte.tv.tmdb.CareerCredit
 import com.nocte.tv.tmdb.Tmdb
 import com.nocte.tv.tmdb.TmdbRef
-import com.nocte.tv.ui.look.RowPivot
-import com.nocte.tv.ui.look.Space
-import com.nocte.tv.ui.look.ArtUnder
-import com.nocte.tv.ui.look.BackPill
 import com.nocte.tv.ui.look.Icons
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nocte.tv.ui.look.Gaps
 import com.nocte.tv.ui.look.Page
-import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.CAPTION_ROOM
 import com.nocte.tv.ui.look.CardPage
 import com.nocte.tv.ui.look.CardShape
-import com.nocte.tv.ui.look.Cinema
 import com.nocte.tv.ui.look.DetailsPage
-import com.nocte.tv.ui.look.EmptyState
-import com.nocte.tv.ui.look.Hairline
 import com.nocte.tv.ui.look.LightRow
 import com.nocte.tv.ui.look.LoadingMark
 import com.nocte.tv.ui.look.LocalCovered
-import com.nocte.tv.ui.look.LocalFrost
-import com.nocte.tv.ui.look.LocalLook
+import com.nocte.tv.ui.look.LocalPageOpening
 import com.nocte.tv.ui.look.glass
 import com.nocte.tv.ui.look.Motion
 import com.nocte.tv.ui.look.PEEK_LEAST
 import com.nocte.tv.ui.look.POSTER_CARD_H
 import com.nocte.tv.ui.look.PagePart
-import com.nocte.tv.ui.look.PersonPhoto
 import com.nocte.tv.ui.look.PosterCard
 import com.nocte.tv.ui.look.ROW_HEADING_H
 import com.nocte.tv.ui.look.SELECT_H
 import com.nocte.tv.ui.look.SelectChip
-import com.nocte.tv.ui.look.Type
 import com.nocte.tv.ui.look.cinemaFocus
 import com.nocte.tv.ui.look.glideTo
 import com.nocte.tv.ui.look.peekUnder
 import com.nocte.tv.ui.look.rememberLoadingShown
-import com.nocte.tv.ui.look.rememberPageShade
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -128,43 +123,21 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.geometry.Offset
+import com.nocte.tv.ui.look.seenMark
+import com.nocte.tv.ui.look.Moves
+import androidx.compose.ui.draw.drawBehind
 
 /*
- * Someone's page in Nocte's language (the household's sketches, 28 December 2026): the whole screen over the artwork of
- * the title it came from (the household, 13 December 2026: a card in the middle «se come espacio útil»), their round
- * photo, their name with Volver at its right, what they do and where they come from under it as a title's facts sit
- * under its name, two lines of their bio, then their rows from edge to edge.
+ * Someone's page, a page with a head (Brisa's stage 1; native/docs/brisa): on the plain ground, Volver on the status corner's
+ * line, their round photo with what they do, their name, their facts beside it, and their life at the right ([PersonHead]);
+ * then their rows of posters from edge to edge. No artwork (the household, 30 December 2026).
  */
-/** The round photo: someone in a row's (CardShape.PERSON, 180), on their own page too. */
-private const val PHOTO = 180
-// Its rows' posters are the standard poster card (look.md: 288x432, their names and lines under them), and the page's
-// first view holds the head and Para ver whole: Volver on its own line, the name's line, the facts' line under it; the
-// bio in two lines (Leer más for the rest); Para ver right under the head (the household, 13 December 2026: «mucho
-// espacio muerto»)
-/** The page's top, Volver's line over the photo and the name: the page's grid's first line ([PageGrid.TOP]). */
-private const val PAGE_TOP = PageGrid.TOP
-/** From the photo to the name, the facts and the bio. */
-private const val INFO_GAP = Space.S32
-/** The bio's lines, beside the photo: they end where a title's plot does, within the page's shade (pageShade). */
-private const val BIO_W = DetailsPage.WORDS_END - DetailsPage.PAD_X - PHOTO - INFO_GAP
-/**
- * From Volver, on its own line at the page's top, to the photo and the name: a section's gap (the household, 29 December
- * 2026), so the photo's round light has its room under the pill and is never cut.
- */
-private const val BACK_GAP = PageGrid.SHELF_GAP
-/** The facts' own line ([Type.facts]'s). */
-private const val FACTS_LINE = 34
-/** The facts' line under the name, its gap over it included: kept while the page is unknown, so the bio never moves. */
-private const val FACTS_H = PageGrid.LINE_GAP + FACTS_LINE
-/** The bio's lines in the page's first view: one under a name in two. */
-private const val BIO_LINES = 2
-/** The head's divider: its margin over it and under it. */
-private const val DIVIDER_TOP = Space.S16
-private const val DIVIDER_BOTTOM = Space.S16
+/** Para ver's posters' top on the page: the row whole over the foot's caption, with chips by its name or not. */
+private const val POSTERS_AT = 512
 /**
  * Para ver's posters under its heading's top: as a row's under its name (CardShape.POSTER's titleToCards, the kit's lift
  * in it), lower beside the filters' chips by as far as the chips reach under a heading's title line, so a focused poster
@@ -199,9 +172,8 @@ private class ToWatch(val key: String, val kind: Kind, val name: String, val yea
 }
 
 /**
- * Someone's page, over the title's page it was opened from, the whole screen. Their photo, their name and "← Volver a"
- * the title at its right, what they do, when and where they were born under it, and two lines of their bio (Leer más);
- * then Para ver:
+ * Someone's page, over the title's page it was opened from, the whole screen. "Volver a" the title; their
+ * photo, what they do, their name, when and where they were born and two lines of their life (Leer más); then Para ver:
  * their films and series in the library, the newest first, then those on the household's services with the service's
  * logo (OK opens its app); and under the page's first view También en su carrera, what else they did, the newest first.
  * Todo, Películas and Series apart when they have both. TMDb's part comes a moment after the library's, kept six hours.
@@ -216,11 +188,12 @@ fun PersonaScreen(person: Person, from: Title?, refresh: Int, onOpen: (Title) ->
     var askingCareer by remember(person.id) { mutableStateOf(false) }
     // Jellyfin did not answer: a sentence where Para ver would be, never a blank
     var failed by remember(person.id) { mutableStateOf(false) }
-    LaunchedEffect(person.id, refresh) {
+    var asked by remember(person.id) { mutableIntStateOf(0) }
+    LaunchedEffect(person.id, refresh, asked) {
         val server = NocteApp.of(context).server() ?: return@LaunchedEffect
         val started = SystemClock.uptimeMillis()
         asking = true
-        runCatching { withContext(Dispatchers.IO) { server.persona(person.id) } }
+        runCatching { withContext(Dispatchers.IO) { server.persona(person.id) }.also { Moves.calm() } }
             .onSuccess {
                 page = it
                 failed = false
@@ -264,7 +237,8 @@ fun PersonaScreen(person: Person, from: Title?, refresh: Int, onOpen: (Title) ->
         if (isActive) askingCareer = false
     }
     PersonaContent(person, from, page, career, onOpen, onPlace, onHome, onBack, onPlay,
-        loading = asking && page == null, careerLoading = askingCareer && career == null, failed = failed && page == null)
+        loading = asking && page == null, careerLoading = askingCareer && career == null, failed = failed && page == null,
+        onRetry = { asked++ })
 }
 
 /**
@@ -276,34 +250,26 @@ fun PersonaScreen(person: Person, from: Title?, refresh: Int, onOpen: (Title) ->
 internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, career: PersonCareer?, onOpen: (Title) -> Unit,
                            onPlace: (Place) -> Boolean, onHome: () -> Unit, onBack: () -> Unit,
                            onPlay: (UUID, Int) -> Unit = { _, _ -> }, loading: Boolean = false, careerLoading: Boolean = false,
-                           failed: Boolean = false) {
+                           failed: Boolean = false, onRetry: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val look = LocalLook.current
     val density = LocalDensity.current
     val covered = LocalCovered.current
     val root = remember { FocusRequester() }
     val back = remember { FocusRequester() }
     val bio = remember { FocusRequester() }
     val scroll = rememberScrollState()
-    // The artwork on the screen as the page opens (the title's page's, from under it): the page's own fades in over it,
-    // never over the bare ground
-    val frost = LocalFrost.current
-    val startArt = remember(person.id) { frost?.art }
-    // The page's shade, baked once a theme: the page draws nothing until it is there, never its artwork without it
-    val shade = rememberPageShade(look)
-    // Its words show once Jellyfin has answered for them, or after a moment with what the face that opened it knew (a
-    // title's page's wait), or once Jellyfin has failed: never a name over a blank, its facts and bio popping in
-    var waited by remember(person.id) { mutableStateOf(false) }
-    LaunchedEffect(person.id) {
-        delay(OPEN_WAIT_MS)
-        waited = true
-    }
-    val ready = page != null || waited || failed
-    // The words have shown (DetailsPageFrame): what comes after them fades in where it stands ([PagePart])
-    var wordsShown by remember(person.id) { mutableStateOf(false) }
-    LaunchedEffect(ready) { if (ready) wordsShown = true }
+    // The page comes in at once with what the face that opened it knew, its photo and its name, the places of the rest kept:
+    // Jellyfin takes a second or two over someone (the TV, 31 December 2026). What it says fades in where it stands ([PagePart])
+    val landed = LocalPageOpening.current.landed
     var filter by remember { mutableStateOf(Filter.ALL) }
+    // A filter's titles are here already: they take the others' place at once, never a blank with a fade over it
+    var filtered by remember(person.id) { mutableStateOf(false) }
+    fun choose(each: Filter) {
+        if (each == filter) return
+        filtered = true
+        filter = each
+    }
     val menus = LocalCardMenus.current
     // What No me interesa put aside leaves Para ver at once (PutAside); what the household has seen (Ya la he visto, Trakt's
     // history) stays, with its tick: someone's page is their work, not a suggestion (the household, 13 December 2026:
@@ -332,8 +298,9 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
     var inPosters by remember { mutableStateOf(false) }
     var inCareer by remember { mutableStateOf(false) }
     var inBio by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf<ToWatch?>(null) }
+    var inBack by remember { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<CareerCredit?>(null) }
+    val sheetShown = remember { Animatable(0f) }
     // The sheet gone, the focus back on the title it was opened from, once the sheet has left the page (its focus kept in it)
     var sheetBack by remember { mutableStateOf(false) }
     val name = page?.name?.takeIf { it.isNotEmpty() } ?: person.name
@@ -394,15 +361,15 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
     // The page itself holding the focus (its words not there yet)
     var onRoot by remember { mutableStateOf(false) }
     var placed by remember(person.id) { mutableStateOf(false) }
-    val rail = LocalRail.current
-    LaunchedEffect(ready) {
-        if (!ready || placed) return@LaunchedEffect
+    val away = focusAway()
+    LaunchedEffect(landed) {
+        if (!landed || placed) return@LaunchedEffect
         placed = true
         if (shown.isEmpty() && shownCareer.isEmpty()) return@LaunchedEffect
         repeat(3) {
             awaitFrame()
-            // Not once the household has moved on from Volver themselves, to the bio, the filters or the rail
-            if (reading || inBio || inFilters || rail?.holds == true) return@LaunchedEffect
+            // Not once the household has moved on from Volver themselves, to the bio, the filters or the corner
+            if (reading || inBio || inFilters || away) return@LaunchedEffect
             if (postersFocus.restore() || careerFocus.restore()) return@LaunchedEffect
         }
     }
@@ -422,7 +389,7 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
 
     // The page's column moves only here: its first view while the focus is in it (Para ver whole in it, by the page's top
     // margin where a name in two lines needs it); with the focus under it, up until the rest of the career shows whole,
-    // Para ver's divider then at the page's top if they fit, else its own heading there, as a row lands on Inicio
+    // Para ver's heading then at the page's top if they fit, else its own heading there, as a row lands on Inicio
     var headHeight by remember { mutableIntStateOf(0) }
     var rowsHeight by remember { mutableIntStateOf(0) }
     var underHeight by remember { mutableIntStateOf(0) }
@@ -435,7 +402,7 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
         val top = DetailsPage.PAD_TOP.dp.toPx()
         val bottom = DetailsPage.PAD_BOTTOM.dp.toPx()
         val card = DetailsPage.H.dp.toPx()
-        val divider = if (rowsHeight > 0) headHeight - bottom - rowsHeight + DIVIDER_TOP.dp.toPx() else headHeight.toFloat()
+        val divider = if (rowsHeight > 0) headHeight - bottom - rowsHeight else headHeight.toFloat()
         when {
             inUnder && underHeight > 0 -> {
                 val need = underAt + underHeight + bottom - card
@@ -461,12 +428,11 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
 
     Box(Modifier
         .fillMaxSize()
-        // Covered, nothing of it draws, its ground included; nor before its shade is baked
-        .drawWithContent { if (!covered && shade != null) drawContent() }
-        .background(look.ground)
+        // Covered, nothing of it draws, its ground included
+        .drawWithContent { if (!covered) drawContent() }
         .onPreviewKeyEvent { event ->
             // Before the page shows, OK picks nothing on it: a second OK from the face would close it unseen
-            if (!ready && (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter)) {
+            if (!landed && (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter)) {
                 return@onPreviewKeyEvent true
             }
             // The sheet over the page takes its own keys
@@ -476,28 +442,47 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
                 if (event.key == Key.Back) closeReading()
                 return@onPreviewKeyEvent event.key == Key.Back
             }
-            if (event.key == Key.Back) {
-                onBack()
-                true
-            } else false
+            // Leer más stands at the right, over nothing of the rows': Up from the first of them and Down from Volver go to it,
+            // where there is one, and Down from it to the filters or the row's start
+            when (event.key) {
+                Key.Back -> {
+                    onBack()
+                    true
+                }
+                Key.DirectionDown -> if (inBack) runCatching { bio.requestFocus() }.getOrDefault(false)
+                    else inBio && (if (filters.isNotEmpty()) filterFocus else if (careerFirst) careerFocus else postersFocus).home()
+                Key.DirectionUp -> {
+                    val row = when {
+                        inFilters -> filterFocus
+                        filters.isNotEmpty() -> null
+                        careerFirst && inCareer -> careerFocus
+                        inPosters -> postersFocus
+                        else -> null
+                    }
+                    row != null && runCatching { bio.requestFocus() }.getOrDefault(false).also { if (it) row.backToStart() }
+                }
+                else -> false
+            }
         }
         .onFocusChanged { onRoot = it.isFocused }
         .focusRequester(root)
         .focusable()
     ) {
-        // The artwork of the title it came from full screen (else what lay under it), the page over it the whole screen on
-        // the kit's scaffold (the household, 13 December 2026): Inicio's shade, the ground deeper as the page moves down to
-        // the career
-        Page(canvas = { if (from != null) HeroBackdrop(from.backdrop, standIn = from.art, start = startArt) else ArtUnder(0f) },
-            moved = { scroll.value }, ready = ready) {
-            // Composed late (its shade baked after it opened), its words take the focus from the page itself, on Volver
+        // Someone's page stands on the plain ground, their photo its only picture (the household, 30 December 2026: «me sobra
+        // el arte en la esquina superior derecha pero del todo»)
+        BrisaGround()
+        // Under a title's sheet, a page of its own, the corner comes back as the sheet fades in
+        val rise = remember(scroll) { { scroll.value * (1f - sheetShown.value) } }
+        CornerRise.follow(!covered, rise)
+        Page(shade = false, moved = { scroll.value }) {
+            // Composed late, its words take the focus from the page itself, on Volver
             LaunchedEffect(Unit) {
                 awaitFrame()
                 if (onRoot) runCatching { back.requestFocus() }
             }
             // The column scrolls only where the page moves it, never to bring a piece into view itself
             CompositionLocalProvider(LocalBringIntoViewSpec provides NoScroll) {
-                CardPage(scroll, UNDER_TOP.dp, underAlpha = { underShown }, head = {
+                CardPage(scroll, { target }, UNDER_TOP.dp, underAlpha = { underShown }, head = {
                     Column(Modifier
                         .fillMaxWidth()
                         .onSizeChanged { headHeight = it.height }
@@ -505,47 +490,28 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
                             alpha = headShown
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                         }
-                        .padding(top = PAGE_TOP.dp, bottom = DetailsPage.PAD_BOTTOM.dp)) {
-                        // Volver on the page's own line at its top, at the gutter with the page's words: clear of the time
-                        // at the top right, Left from it the rail's
-                        val label = from?.let { stringResource(R.string.back_to, backTo(it.name, it.year, name)) }
-                            ?: stringResource(R.string.sheet_close)
-                        BackPill(label, onClick = onBack,
-                            modifier = Modifier.padding(start = DetailsPage.PAD_X.dp, bottom = BACK_GAP.dp).focusRequester(back))
-                        Row(Modifier.padding(horizontal = DetailsPage.PAD_X.dp)) {
-                            Photo(person.photoLarge ?: page?.photo, name)
-                            Column(Modifier.weight(1f).padding(start = INFO_GAP.dp)) {
-                                // As a title's name on its page, two lines at most
-                                var nameLines by remember(name) { mutableIntStateOf(1) }
-                                BasicText(name, style = Type.placeTitle.copy(shadow = Cinema.shadow), maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis, onTextLayout = { nameLines = it.lineCount })
-                                // What they do, when and where they were born, under the name as a title's facts are: their
-                                // line kept while the page is unknown, gone only once it says there is nothing to tell
-                                val facts = factsOf(page)
-                                if (facts != null || page == null) {
-                                    Box(Modifier.height(FACTS_H.dp), contentAlignment = Alignment.BottomStart) {
-                                        if (facts != null) PagePart(wordsShown) {
-                                            BasicText(facts, style = Type.facts.copy(shadow = Cinema.shadow), maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                                // Cut, it ends in "… Leer más" and takes the focus (PlotPanel); its lines run on as one paragraph
-                                overview?.let { text ->
-                                    PagePart(wordsShown) {
-                                        PagePlot(text.lines().filter { it.isNotBlank() }.joinToString(" ") { it.trim() }, Type.plot,
-                                            maxLines = if (nameLines > 1) 1 else BIO_LINES, width = BIO_W.dp,
-                                            onRead = { reading = true }, requester = bio,
-                                            modifier = Modifier.padding(top = PageGrid.HEAD_GAP.dp).onFocusChanged { inBio = it.isFocused })
-                                    }
-                                }
+                        .padding(bottom = DetailsPage.PAD_BOTTOM.dp)) {
+                        Box(Modifier.fillMaxWidth()) {
+                            // Volver, the kit's button, on the status corner's line, at the gutter with the page's words: Left
+                            // from it the rail's
+                            val label = from?.let { stringResource(R.string.back_to, backTo(it.name, it.year, name)) }
+                                ?: stringResource(R.string.sheet_close)
+                            ActionPill(label, Icons.arrowLeft, onClick = onBack,
+                                modifier = Modifier.padding(start = DetailsPage.PAD_X.dp, top = PersonHead.BACK_TOP.dp).focusRequester(back)
+                                    .onFocusChanged { inBack = it.isFocused })
+                            // Cut, their life offers Leer más: the whole of it over the page (PlotPanel); its lines run on as one
+                            PersonHead(name, person.photo ?: page?.photo, Server.PHOTO, partOf(page), factsOf(page), stringResource(R.string.person_life),
+                                overview?.let { text -> text.lines().filter { it.isNotBlank() }.joinToString(" ") { it.trim() } },
+                                waiting = page == null, shown = landed) {
+                                MoreLink(stringResource(R.string.plot_more), onClick = { reading = true },
+                                    modifier = Modifier.focusRequester(bio).onFocusChanged { inBio = it.isFocused })
                             }
                         }
                         // Para ver right under the head (as a title's rows), the loading mark in its place until it comes
+                        val postersTop = if (filters.isNotEmpty()) POSTERS_TOP_FILTERED else POSTERS_TOP
+                        Spacer(Modifier.height((POSTERS_AT - postersTop - PersonHead.FOOT).dp))
                         if (loading || careerLoading || shown.isNotEmpty() || shownCareer.isNotEmpty()) {
                             Column(Modifier.fillMaxWidth().onSizeChanged { rowsHeight = it.height }) {
-                                Hairline(Modifier.padding(start = DetailsPage.PAD_X.dp, end = DetailsPage.PAD_X.dp, top = DIVIDER_TOP.dp,
-                                    bottom = DIVIDER_BOTTOM.dp))
                                 // The row's heading as every row's, its filters by it; else its count and, while the row
                                 // has the focus, where the focus stands in it
                                 val rowFocus = if (careerFirst) careerFocus else postersFocus
@@ -555,9 +521,10 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
                                     verticalAlignment = Alignment.CenterVertically) {
                                     val heading = stringResource(if (careerFirst) R.string.also_career else R.string.to_watch)
                                     if (filters.isNotEmpty()) {
-                                        ChipsHeading(heading)
-                                        // The focus on a filter applies it
-                                        Row(filterFocus.row(Modifier.padding(start = Gaps.PIECES.dp).onFocusChanged { inFilters = it.hasFocus }),
+                                        // The filters first and the row's name after them: it changes with what a filter
+                                        // finds, and before them it moved them under the focus (the household, 30 December
+                                        // 2026: «errática y flashy»). The focus on a filter applies it
+                                        Row(filterFocus.row(Modifier.padding(end = Space.S24.dp).onFocusChanged { inFilters = it.hasFocus }),
                                             horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp), verticalAlignment = Alignment.CenterVertically) {
                                             filters.forEachIndexed { index, each ->
                                                 val label = when (each) {
@@ -565,11 +532,14 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
                                                     Filter.MOVIES -> stringResource(R.string.filter_movies, movies)
                                                     Filter.SERIES -> stringResource(R.string.filter_series, series)
                                                 }
-                                                SelectChip(label, on = each == filter, onClick = { filter = each },
+                                                SelectChip(label, on = each == filter, onClick = { choose(each) },
                                                     modifier = filterFocus.card(index, filters.size), icon = filterIcon(each),
-                                                    onFocused = { if (it) filter = each })
+                                                    onFocused = { if (it) choose(each) })
                                             }
                                         }
+                                        // One name over the other while they change: side by side, the new one stood
+                                        // away from the filters until the old had gone
+                                        Box(contentAlignment = Alignment.CenterStart) { FadeSwap(heading) { ChipsHeading(it) } }
                                     } else {
                                         PageRowHeading(heading, rowFocus, rowCount, rowFocused,
                                             note = if (careerFirst) stringResource(R.string.also_career_note) else countNote(shown))
@@ -577,19 +547,17 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
                                 }
                                 // The posters as a row's under its name (Buscar's, Inicio's), room over them for the focus's zoom;
                                 // until they come, glass in their places with the loading mark over them
-                                val postersTop = if (filters.isNotEmpty()) POSTERS_TOP_FILTERED else POSTERS_TOP
                                 Box(Modifier.fillMaxWidth().padding(top = (postersTop - ROW_HEADING_H).dp)
                                     .heightIn(min = POSTER_CARD_H.dp)) {
                                     val waiting = loading || (careerLoading && shown.isEmpty() && shownCareer.isEmpty())
                                     PosterPlaces(waiting)
                                     LoadingMark(waiting, Modifier.fillMaxWidth().height(CardShape.POSTER.h.dp))
-                                    // Come after the page's words (Jellyfin slow, TMDb's part, a filter), they fade in where
+                                    // Come after the page's words (Jellyfin slow, TMDb's part), they fade in where
                                     // they stand
                                     key(filter) {
-                                        if (shown.isNotEmpty()) PagePart(wordsShown) {
+                                        if (shown.isNotEmpty()) PagePart(landed && !filtered) {
                                             ToWatchRow(shown, logos, seenAside, postersFocus,
                                                 Modifier.onFocusChanged { inPosters = it.hasFocus },
-                                                onFocused = { focused = it },
                                                 onOpen = { item ->
                                                     item.credit?.let { onOpen(it.title) } ?: item.outside?.let(::openOutside)
                                                 },
@@ -598,38 +566,42 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
                                                     val title = item.credit?.title ?: item.outside?.let { serviceTitle(it, logos) }
                                                     title?.let { menus.title(context, it, MenuAt.ROW, actions, focusBack = { focusBack() }) }
                                                 })
-                                        } else if (shownCareer.isNotEmpty()) PagePart(wordsShown) {
+                                        } else if (shownCareer.isNotEmpty()) PagePart(landed && !filtered) {
                                             CareerRow(shownCareer, career?.today.orEmpty(), careerFocus,
-                                                Modifier.onFocusChanged { inCareer = it.hasFocus }, onOpen = { sheet = it })
+                                                Modifier.onFocusChanged { inCareer = it.hasFocus },
+                                                onOpen = { sheet = it })
                                         }
                                     }
                                 }
                             }
                         } else {
                             LaunchedEffect(Unit) { rowsHeight = 0 }
-                            // Jellyfin silent: under the head's divider, a sentence where Para ver would be
+                            // Jellyfin silent: a sentence where Para ver would be
                             if (failed) {
-                                PagePart(wordsShown) {
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Hairline(Modifier.padding(start = DetailsPage.PAD_X.dp, end = DetailsPage.PAD_X.dp,
-                                            top = DIVIDER_TOP.dp, bottom = DIVIDER_BOTTOM.dp))
-                                        EmptyState(stringResource(R.string.shelf_failed), Modifier.padding(start = DetailsPage.PAD_X.dp),
-                                            line = stringResource(R.string.person_failed_note))
-                                    }
+                                // The one thing to do there takes the focus from Cerrar
+                                val retry = remember { FocusRequester() }
+                                LaunchedEffect(Unit) {
+                                    awaitFrame()
+                                    runCatching { retry.requestFocus() }
+                                }
+                                PagePart(landed) {
+                                    FailedState(stringResource(R.string.shelf_failed), onRetry, Modifier.padding(start = DetailsPage.PAD_X.dp),
+                                        Modifier.focusRequester(retry))
                                 }
                             }
                         }
                     }
                 }, under = {
                     // Under the page's first view: the rest of their career, from the newest
-                    if (under) PagePart(wordsShown) {
+                    if (under) PagePart(landed && !filtered) {
                         Column(Modifier.fillMaxWidth().onSizeChanged { underHeight = it.height }) {
                             PageRowHeading(stringResource(R.string.also_career), careerFocus, shownCareer.size, inCareer,
                                 Modifier.padding(horizontal = DetailsPage.PAD_X.dp), note = stringResource(R.string.also_career_note))
                             key(filter) {
                                 CareerRow(shownCareer, career?.today.orEmpty(), careerFocus,
                                     Modifier.padding(top = (CardShape.POSTER.titleToCards - ROW_HEADING_H).dp)
-                                        .onFocusChanged { inCareer = it.hasFocus }, onOpen = { sheet = it })
+                                        .onFocusChanged { inCareer = it.hasFocus },
+                                                onOpen = { sheet = it })
                             }
                         }
                     } else {
@@ -647,7 +619,10 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
                 val below by animateFloatAsState(if (inUnder || reading || !room) 0f else 1f, Motion.fade(), label = "below")
                 MoreBelow(stringResource(R.string.also_career), Modifier
                     .align(Alignment.BottomCenter)
-                    .graphicsLayer { alpha = below })
+                    .graphicsLayer {
+                        alpha = below
+                        compositingStrategy = pageFade
+                    })
             }
             AnimatedVisibility(reading, enter = fadeIn(Motion.fade()), exit = fadeOut(Motion.fade())) {
                 FullText(name, overview.orEmpty(), first = readFirst, onClose = { closeReading() })
@@ -655,7 +630,7 @@ internal fun PersonaContent(person: Person, from: Title?, page: PersonPage?, car
         }
         sheet?.let { open ->
             key(open.ref) {
-                CareerSheet(open, name, page?.part, career?.today.orEmpty(),
+                CareerSheet(open, name, page?.part, career?.today.orEmpty(), sheetShown,
                     onClose = {
                         sheet = null
                         sheetBack = true
@@ -684,33 +659,27 @@ internal fun backTo(prev: String, year: Int?, now: String?): String {
 /** The longest a title runs whole in Volver's words. */
 private const val BACK_LONGEST = 20
 
-/**
- * The round photo: the face framed in its circle, as Buscar's people are, no ring round it; where there is no photo, their
- * monogram on the night's disc (the kit's PersonPhoto), as everywhere someone shows. The name stands beside it.
- */
+/** What they do most, over their name: "Interpretación". */
 @Composable
-private fun Photo(photo: String?, name: String) {
-    PersonPhoto(photo, name, Server.PERSON_PHOTO, Server.PERSON_PHOTO, Modifier.size(PHOTO.dp).clip(CircleShape))
+private fun partOf(page: PersonPage?): String? = when (page?.part) {
+    Part.ACTING -> stringResource(R.string.part_acting)
+    Part.DIRECTING -> stringResource(R.string.part_directing)
+    Part.WRITING -> stringResource(R.string.part_writing)
+    Part.PRODUCTION -> stringResource(R.string.part_production)
+    Part.MUSIC -> stringResource(R.string.part_music)
+    Part.OTHER, null -> null
 }
 
-/** "Interpretación · Nació en 1984 · Bilbao, España": what they do most, when and where they were born, their facts. */
+/** "Nació en 1984 · Bilbao, España": when and where they were born, under their name. */
 @Composable
 private fun factsOf(page: PersonPage?): String? {
     page ?: return null
-    val part = when (page.part) {
-        Part.ACTING -> stringResource(R.string.part_acting)
-        Part.DIRECTING -> stringResource(R.string.part_directing)
-        Part.WRITING -> stringResource(R.string.part_writing)
-        Part.PRODUCTION -> stringResource(R.string.part_production)
-        Part.MUSIC -> stringResource(R.string.part_music)
-        Part.OTHER, null -> null
-    }
     val life = when {
         page.born != null && page.died != null -> "${page.born} – ${page.died}"
         page.born != null -> stringResource(R.string.person_born, page.born)
         else -> null
     }
-    return listOfNotNull(part, life, page.place?.takeIf { it.isNotBlank() }).joinToString("  ·  ").ifEmpty { null }
+    return listOfNotNull(life, page.place?.takeIf { it.isNotBlank() }).joinToString(SEPARATOR).ifEmpty { null }
 }
 
 /** "5 en Nocte · 2 en tus servicios": where Para ver's titles are, when no filters say how many. */
@@ -752,7 +721,10 @@ private fun PosterPlaces(waiting: Boolean) {
     val visible by remember { derivedStateOf { shown.value > 0f } }
     if (!visible) return
     Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).padding(start = DetailsPage.PAD_X.dp)
-        .graphicsLayer { alpha = shown.value }, horizontalArrangement = Arrangement.spacedBy(CardShape.POSTER.gap.dp)) {
+        .graphicsLayer {
+            alpha = shown.value
+            compositingStrategy = pageFade
+        }, horizontalArrangement = Arrangement.spacedBy(CardShape.POSTER.gap.dp)) {
         repeat(PLACES) {
             Spacer(Modifier.size(CardShape.POSTER.w.dp, CardShape.POSTER.h.dp).glass(CardShape.POSTER.radius.dp))
         }
@@ -761,20 +733,22 @@ private fun PosterPlaces(waiting: Boolean) {
 
 /**
  * A row of the standard poster cards from the screen's edge to the other, which cut it (look.md, rule 4); its focused
- * poster kept where the page's words begin, those before it gone past the screen's edge.
+ * poster kept where the page's words begin, those before it leaving by the screen's edge.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun <T> PosterRow(items: List<T>, keyOf: (T) -> String, focus: RowFocus, modifier: Modifier,
-                          item: @Composable (index: Int, T, Modifier) -> Unit) {
-    val density = LocalDensity.current
-    val pivot = remember(density) { RowPivot(with(density) { DetailsPage.PAD_X.dp.toPx() }) }
+                          item: @Composable (index: Int, T, Modifier, card: Modifier) -> Unit) {
+    val pivot = rememberRowPivot(DetailsPage.PAD_X.dp)
     val state = rememberLazyListState()
     CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
         LightRow(state = state, modifier = focus.row(modifier.fillMaxWidth(), state),
             contentPadding = PaddingValues(horizontal = DetailsPage.PAD_X.dp),
             horizontalArrangement = Arrangement.spacedBy(CardShape.POSTER.gap.dp)) {
-            itemsIndexed(items, key = { _, each -> keyOf(each) }) { index, each -> item(index, each, focus.card(index, items.size)) }
+            itemsIndexed(items, key = { _, each -> keyOf(each) }) { index, each ->
+                // Past the gutter it goes to the screen's edge, as Inicio's cards
+                item(index, each, Modifier.leavingFade(state, index, CardShape.POSTER.gap.dp), focus.card(index, items.size))
+            }
         }
     }
 }
@@ -786,32 +760,33 @@ private fun <T> PosterRow(items: List<T>, keyOf: (T) -> String, focus: RowFocus,
  */
 @Composable
 private fun ToWatchRow(shown: List<ToWatch>, logos: Map<Int, String>, seen: Set<TmdbRef>, focus: RowFocus, modifier: Modifier,
-                       onFocused: (ToWatch) -> Unit, onOpen: (ToWatch) -> Unit, onMenu: (ToWatch) -> Unit) {
+                       onOpen: (ToWatch) -> Unit, onMenu: (ToWatch) -> Unit) {
     var lit by remember { mutableIntStateOf(-1) }
-    PosterRow(shown, { it.key }, focus, modifier) { index, item, card ->
+    PosterRow(shown, { it.key }, focus, modifier) { index, item, leaving, card ->
         val credit = item.credit
         val outside = item.outside
         val line = posterLine(item.year, credit?.title?.rating)
-        PosterCard(item.name, if (lit == index) focusedLine(item) ?: line else line, onClick = { onOpen(item) }, card = card,
+        PosterCard(item.name, if (lit == index) focusedLine(item) ?: line else line, onClick = { onOpen(item) }, leaving, card = card,
             onLongClick = { onMenu(item) },
             onFocused = {
                 if (it) {
                     lit = index
                     focus.moved(index)
-                    onFocused(item)
                 } else if (lit == index) lit = -1
             }) {
             if (credit != null) {
                 Picture(credit.title.art, Server.POSTER_W, Server.POSTER_H, Modifier.matchParentSize(), coverOf(credit.title))
                 // Its tick as its page says it: as this device last set it (a card's menu, a page's button), else in any copy
-                if (Seen.of(credit.title)) SeenCorner(26)
+                if (Seen.of(credit.title)) SeenCorner()
             } else if (outside != null) {
                 Picture(outside.credit.poster?.let { Tmdb.picture(it, 342) }, Server.POSTER_W, Server.POSTER_H, Modifier.matchParentSize(),
                     coverOf(outside.credit.name, outside.credit.ref.kind, outside.credit.date.take(4).toIntOrNull(),
                         "tmdb:${outside.credit.ref.kind}:${outside.credit.ref.id}"))
-                ServiceMark(Services.logoOf(outside.service, logos), outside.service.name,
-                    Modifier.padding(start = CARD_MARK_IN.dp, top = CARD_MARK_IN.dp))
-                if (outside.credit.ref in seen) SeenCorner(26)
+                CardServiceMark(Services.logoOf(outside.service, logos), outside.service.name)
+                // Watched too: its tick at the top left, the service's logo keeping the corner
+                if (outside.credit.ref in seen) Spacer(Modifier.matchParentSize().drawBehind {
+                    seenMark(Offset(SEEN_IN.dp.toPx(), SEEN_IN.dp.toPx()))
+                })
             }
         }
     }
@@ -833,30 +808,34 @@ private fun serviceTitle(on: OnService, logos: Map<Int, String>) = Title(
  * Próximamente on it and its date. OK opens its sheet (PersonaFicha).
  */
 @Composable
-private fun CareerRow(titles: List<CareerCredit>, today: String, focus: RowFocus, modifier: Modifier, onOpen: (CareerCredit) -> Unit) {
+private fun CareerRow(titles: List<CareerCredit>, today: String, focus: RowFocus, modifier: Modifier,
+                      onOpen: (CareerCredit) -> Unit) {
     val locale = LocalContext.current.resources.configuration.locales[0]
     val pattern = stringResource(R.string.short_date_pattern)
     val format = remember(pattern, locale) { DateTimeFormatter.ofPattern(pattern, locale) }
     val upcomingWord = stringResource(R.string.chip_upcoming)
     var lit by remember { mutableIntStateOf(-1) }
-    PosterRow(titles, { "${it.ref.kind}:${it.ref.id}" }, focus, modifier) { index, credit, card ->
+    PosterRow(titles, { "${it.ref.kind}:${it.ref.id}" }, focus, modifier) { index, credit, leaving, card ->
         val upcoming = credit.date > today
         val sub = if (upcoming) runCatching { LocalDate.parse(credit.date).format(format).replace(".", "") }.getOrNull()
             else credit.date.take(4).ifEmpty { null }
         // Lit with the focus as the focus comes (its timing and easing)
         val p = cinemaFocus(lit == index)
-        PosterCard(credit.name, sub, onClick = { onOpen(credit) }, card = card,
+        PosterCard(credit.name, sub, onClick = { onOpen(credit) }, leaving, card = card,
             onFocused = {
                 if (it) {
                     lit = index
                     focus.moved(index)
                 } else if (lit == index) lit = -1
             }) {
-            Box(Modifier.matchParentSize().graphicsLayer { alpha = CAREER_DIM + (1f - CAREER_DIM) * p.value }) {
+            Box(Modifier.matchParentSize().graphicsLayer {
+                alpha = CAREER_DIM + (1f - CAREER_DIM) * p.value
+                compositingStrategy = pageFade
+            }) {
                 Picture(credit.poster?.let { Tmdb.picture(it, 342) }, Server.POSTER_W, Server.POSTER_H, Modifier.matchParentSize(),
                     coverOf(credit.name, credit.ref.kind, credit.date.take(4).toIntOrNull(), "tmdb:${credit.ref.kind}:${credit.ref.id}"))
             }
-            if (upcoming) ArtChip(upcomingWord, Modifier.align(Alignment.BottomCenter).padding(bottom = CARD_MARK_IN.dp))
+            if (upcoming) ArtChip(upcomingWord, Modifier.align(Alignment.TopStart).padding(CARD_MARK_IN.dp))
         }
     }
 }

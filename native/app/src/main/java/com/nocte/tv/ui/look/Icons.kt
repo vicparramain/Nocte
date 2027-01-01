@@ -52,11 +52,8 @@ object Icons {
     val spark = fill(Glyphs.spark)
     val star = fill(Glyphs.star)
     val restart = fill(Glyphs.restart)
-    /** Ajustes on Nocte's menu: two sliders, their knobs apart (the sketches' own). */
-    val tune = fill(Glyphs.tune)
     val sliders = fill(Glyphs.sliders)
     /** Visto's tick (i-check), and its path for the cards' watched mark, drawn rather than composed (Ficha's seenMark). */
-    const val CHECK = "M20 6 9 17l-5-5"
     val check = fill(Glyphs.check)
     /** The tick on a watched title's disc. */
     val seen = fill(Glyphs.seen)
@@ -65,6 +62,12 @@ object Icons {
     val reorder = fill(Glyphs.reorder)
     val layers = fill(Glyphs.layers)
     val eye = fill(Glyphs.eye)
+    /** Ocultar a channel (Editar canales). */
+    val hidden = fill(Glyphs.hidden)
+    /** Editar canales. */
+    val edit = fill(Glyphs.edit)
+    /** How many channels the guide shows at once. */
+    val rows = fill(Glyphs.rows)
     val palette = fill(Glyphs.palette)
     val mic = fill(Glyphs.mic)
     val erase = fill(Glyphs.erase)
@@ -82,13 +85,14 @@ object Icons {
     // Episodios' season pill and Info's rows (docs/redesign: i-chev, i-audio, i-clock)
     val chevronDown = fill(Glyphs.chevronDown)
     val chevronLeft = fill(Glyphs.chevronLeft)
-    /** The remote's arrows: a key hint's ([HintWords]) and the way back's ([BackPill]). */
+    /** The remote's arrows: a key hint's ([KeyCaps]) and the way back's ([BackPill]). */
     val arrowLeft = fill(Glyphs.arrowLeft)
     val arrowRight = fill(Glyphs.arrowRight)
     val arrowUp = fill(Glyphs.arrowUp)
     val arrowDown = fill(Glyphs.arrowDown)
     val audio = fill(Glyphs.audio)
     val clock = fill(Glyphs.clock)
+    val tick = fill(Glyphs.tick)
     /** Próximamente's day (docs/redesign: InicioProximamente, i-cal). */
     val calendar = fill(Glyphs.calendar)
     /** Te avisamos (docs/redesign: InicioProximamente, i-bell). */
@@ -127,6 +131,11 @@ object Icons {
     /** Racha (Tu resumen's days in a row) and Apagar; Partidas is Juegos' save, above. */
     val flame = fill(Glyphs.flame)
     val power = fill(Glyphs.power)
+    /** What is connected (Panel rápido): some headphones, and a battery by how full it is. */
+    val headphones = fill(Glyphs.headphones)
+    val battery = fill(Glyphs.battery)
+    val batteryHalf = fill(Glyphs.batteryHalf)
+    val batteryLow = fill(Glyphs.batteryLow)
     /** Privado, Privacidad, Lugar, Compartir. */
     val lock = fill(Glyphs.lock)
     val shield = fill(Glyphs.shield)
@@ -142,8 +151,35 @@ object Icons {
     val drizzle = fill(Glyphs.drizzle)
     val rain = fill(Glyphs.rain)
     val heavyRain = fill(Glyphs.heavyRain)
+    /** El tiempo's mini app: the wind, the humidity, the sun's rise; and Mi lista's «Elige por mí». */
+    val wind = fill(Glyphs.wind)
+    val drop = fill(Glyphs.drop)
+    val dice = fill(Glyphs.dice)
     val snow = fill(Glyphs.snow)
     val storm = fill(Glyphs.storm)
+    /** What each genre is told by ([GenreArt]). */
+    val ghost = fill(Glyphs.ghost)
+    val saucer = fill(Glyphs.saucer)
+    val compass = fill(Glyphs.compass)
+    val brush = fill(Glyphs.brush)
+    val medal = fill(Glyphs.medal)
+    val maskHappy = fill(Glyphs.maskHappy)
+    val maskSad = fill(Glyphs.maskSad)
+    val trophy = fill(Glyphs.trophy)
+    val fingerprint = fill(Glyphs.fingerprint)
+    val binoculars = fill(Glyphs.binoculars)
+    val chats = fill(Glyphs.chats)
+    val family = fill(Glyphs.family)
+    val wand = fill(Glyphs.wand)
+    val castle = fill(Glyphs.castle)
+    val detective = fill(Glyphs.detective)
+    val notes = fill(Glyphs.notes)
+    val newspaper = fill(Glyphs.newspaper)
+    val camera = fill(Glyphs.camera)
+    val eyes = fill(Glyphs.eyes)
+    val heartBreak = fill(Glyphs.heartBreak)
+    val hat = fill(Glyphs.hat)
+    val bolt = fill(Glyphs.bolt)
 
     /** A glyph's paths ([Glyphs], on Phosphor's 256 grid) filled white, 24 dp. */
     private fun fill(paths: String): ImageVector {

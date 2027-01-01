@@ -1,5 +1,7 @@
 package com.nocte.tv.setup
 
+import com.nocte.tv.Source
+import com.nocte.tv.Sources
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,7 +14,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.concurrent.atomic.AtomicInteger
 
 /** The wizard's steps, down its left side. */
-enum class Step { WELCOME, JELLYFIN, KEYS, TRAKT, PHONE, DONE }
+enum class Step { WELCOME, SOURCES, JELLYFIN, KEYS, TRAKT, PHONE, DONE }
 
 /** The Jellyfin the wizard reached: its address, as its redirects left it, and what it says of itself. */
 data class Reached(val base: String, val info: PublicInfo)
@@ -95,14 +97,17 @@ interface SetupHost {
 
 /**
  * The first-run wizard (docs/redesign Asistente): its steps and their states, the work each starts and what it saves.
- * Bienvenida (the look), Jellyfin (found on the home network or given, then Quick Connect's code, or the user name and
- * password where it is off), the keys (from the phone, each optional) and Listo. The config is saved the moment the
- * sign-in succeeds, the keys already there kept; until then the one there stays. [again]: Ajustes' Volver a configurar.
+ * Bienvenida (the look), Fuentes (what the household wants to watch: Sources, switched by the screen), Jellyfin (found on
+ * the home network or given, then Quick Connect's code, or the user name and password where it is off), the keys (from
+ * the phone, each optional), Trakt, the phone and Listo; with Jellyfin off in Fuentes, from Fuentes to the phone, the keys
+ * and Trakt being Jellyfin's ([jellyfinOn]). The config is saved the moment the sign-in succeeds, the keys already there
+ * kept; until then the one there stays. [again]: Ajustes' Volver a configurar.
  *
  * State changes come through [scope] (the screen's, on the main thread); the phone's page runs its replies on its own
  * thread and hands the state over the same way. Nothing it handles is logged: only states and counts.
  */
-class SetupModel(private val host: SetupHost, private val scope: CoroutineScope, val again: Boolean) {
+class SetupModel(private val host: SetupHost, private val scope: CoroutineScope, val again: Boolean,
+                 private val jellyfinOn: () -> Boolean = { Sources.on(Source.JELLYFIN) }) {
     var step by mutableStateOf(Step.WELCOME)
         private set
     var jellyfin by mutableStateOf<JellyfinState>(JellyfinState.Finding(emptyList(), searching = true))
@@ -141,7 +146,18 @@ class SetupModel(private val host: SetupHost, private val scope: CoroutineScope,
 
     fun now(): Long = host.now()
 
-    /** Bienvenida's Empezar: the Jellyfin step, at what Nocte already has on a run from Ajustes. */
+    /** Bienvenida's Empezar: Fuentes, what the household wants to watch. */
+    fun toSources() {
+        stop()
+        step = Step.SOURCES
+    }
+
+    /** Fuentes' Seguir: the Jellyfin step where Jellyfin is on; without it the phone, the keys and Trakt being Jellyfin's. */
+    fun fromSources() {
+        if (jellyfinOn()) begin() else toPhone()
+    }
+
+    /** Fuentes' Seguir with Jellyfin on: the Jellyfin step, at what Nocte already has on a run from Ajustes. */
     fun begin() {
         stop()
         step = Step.JELLYFIN
@@ -163,6 +179,12 @@ class SetupModel(private val host: SetupHost, private val scope: CoroutineScope,
             }
             show(JellyfinState.Finding(found, searching = false))
         }
+    }
+
+    /** No Jellyfin at home, its source just switched off: the phone, as Fuentes' Seguir without it. */
+    fun without() {
+        stop()
+        toPhone()
     }
 
     /** The address typed on the TV, with what was typed last. */
@@ -294,8 +316,10 @@ class SetupModel(private val host: SetupHost, private val scope: CoroutineScope,
     fun back(): Back {
         when (step) {
             Step.WELCOME -> return if (again) Back.CLOSE else Back.LEAVE
+            Step.SOURCES -> step = Step.WELCOME
             Step.DONE -> step = Step.PHONE
-            Step.PHONE -> step = Step.TRAKT
+            // Without Jellyfin the phone came straight from Fuentes
+            Step.PHONE -> step = if (jellyfinOn()) Step.TRAKT else Step.SOURCES
             Step.TRAKT -> keys()
             Step.KEYS -> {
                 closePage()
@@ -312,10 +336,10 @@ class SetupModel(private val host: SetupHost, private val scope: CoroutineScope,
                         show(JellyfinState.Current(Addresses.hostOf(current.server)))
                     } else {
                         stop()
-                        step = Step.WELCOME
+                        step = Step.SOURCES
                     }
                 }
-                is JellyfinState.Current -> step = Step.WELCOME
+                is JellyfinState.Current -> step = Step.SOURCES
                 is JellyfinState.Typing, is JellyfinState.Problem, is JellyfinState.Checking, is JellyfinState.Code ->
                     if (again && config != null && state !is JellyfinState.Typing) begin() else find()
                 is JellyfinState.Phone -> if (state.ask == PhoneAsk.ACCOUNT) password() else find()

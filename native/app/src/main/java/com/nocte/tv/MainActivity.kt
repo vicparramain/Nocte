@@ -1,5 +1,12 @@
 package com.nocte.tv
 
+import com.nocte.tv.ui.look.comesOver
+import com.nocte.tv.ui.look.BlackLeaves
+import com.nocte.tv.ui.look.Moves
+import com.nocte.tv.ui.look.Opens
+import com.nocte.tv.ui.look.OpensSky
+import com.nocte.tv.ui.look.setBack
+import com.nocte.tv.ui.look.cornerRise
 import com.nocte.tv.ui.look.LocalFrost
 import com.nocte.tv.ui.look.Frost
 import android.content.Intent
@@ -30,11 +37,8 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.SideEffect
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import com.nocte.tv.ui.look.pageFade
-import android.graphics.drawable.ColorDrawable
-import androidx.compose.animation.core.Animatable
+import com.nocte.tv.ui.look.Arrival
+import com.nocte.tv.ui.look.fadesWhole
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.withFrameNanos
 import com.nocte.tv.ui.look.Motion
@@ -57,16 +61,18 @@ import com.nocte.tv.ui.FichaScreen
 import com.nocte.tv.ui.PersonaScreen
 import com.nocte.tv.ui.Place
 import com.nocte.tv.ui.RejillaScreen
+import com.nocte.tv.ui.openedFromPlaying
 import com.nocte.tv.ui.shelf
 import com.nocte.tv.ui.place
 import com.nocte.tv.ui.LocalPlace
-import com.nocte.tv.ui.GlassScreen
 import com.nocte.tv.ui.InicioScreen
+import com.nocte.tv.ui.TuPerfilScreen
 import com.nocte.tv.ui.TuResumenScreen
 import com.nocte.tv.ui.NocteTheme
-import com.nocte.tv.ui.look.Theme
 import com.nocte.tv.ui.look.Board
 import com.nocte.tv.ui.look.LocalCovered
+import com.nocte.tv.ui.look.LocalInSight
+import com.nocte.tv.ui.look.LocalCardWay
 import com.nocte.tv.ui.look.LocalLook
 import com.nocte.tv.ui.look.Look
 import com.nocte.tv.ui.look.Looks
@@ -83,12 +89,13 @@ import com.nocte.tv.trailer.TrailerAsk
 import com.nocte.tv.trailer.TrailerRef
 import com.nocte.tv.phone.PhoneAsk
 import com.nocte.tv.phone.PhoneBridge
+import com.nocte.tv.phone.PhoneService
 import com.nocte.tv.phone.PhoneShowLayer
 import com.nocte.tv.trailer.TrailerScreen
 import com.nocte.tv.music.MusicHub
 import com.nocte.tv.ui.MusicaScreen
 import com.nocte.tv.ui.LocalNowPlaying
-import com.nocte.tv.ui.capsuleKeys
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -134,17 +141,12 @@ sealed interface Route {
         override val name = "inicio"
     }
 
-    data class Glass(val variant: String) : Route {
-        override val name get() = "glass/$variant"
-    }
-
     data class Player(val args: PlayerArgs) : Route {
         override val name get() = "player/${args.case}"
     }
 
     companion object {
         fun of(intent: Intent?): Route = when (intent?.getStringExtra("screen")) {
-            "glass" -> Glass(intent.getStringExtra("variant") ?: "plain")
             "player", "video", "live" -> Player(PlayerArgs.from(intent))
             else -> Inicio
         }
@@ -165,7 +167,7 @@ class MainActivity : ComponentActivity(), BenchHost {
     /** Nocte is the TV's home (its alias on): Back stays on Inicio however it was opened, even from the
      *  apps list or a bench's start, which run in a task of their own over whatever was there before. */
     private var isHome by mutableStateOf(false)
-    /** One more at each press of Home (Nocte as the TV's home): Inicio goes back to its top, on the first app. */
+    /** One more at each press of Home (Nocte as the TV's home): Inicio goes back to its top, on the dock's first piece. */
     private var homePresses by mutableIntStateOf(0)
     /** When Nocte last went out of sight (the TV asleep, another app in front), on Android's clock that counts sleep. */
     private var stoppedAt: Long? = null
@@ -181,7 +183,7 @@ class MainActivity : ComponentActivity(), BenchHost {
     /** The page a new one took the place of, whole under it until the new one is ([PageHost]). */
     private var held by mutableStateOf<Entry?>(null)
     /**
-     * Ajustes composed ahead while the focus rests on its button (AjustesOpening.near, look.md 13): over the stack, nothing of
+     * Ajustes composed ahead while the focus rests on its row of Panel rápido (AjustesOpening.near, look.md 13): over the stack, nothing of
      * it showing and the focus kept out, a piece of it composed in each frame's spare time; OK on the button opens it at once
      * ([goTo]). It goes as the focus leaves the button.
      */
@@ -190,22 +192,28 @@ class MainActivity : ComponentActivity(), BenchHost {
     private var entries = 0L
     /** Inicio's way in for the focus, when a page closing over it has kept it ([PageHost]). */
     private val inicioFocus = FocusRequester()
-    /** Inicio's part in Nocte's rail, drawn once over the screens (ui/TopMenu.kt); each page has its own ([Entry.bar]). */
-    private val inicioBar = com.nocte.tv.ui.BarSlot()
-    /** Nocte's rail: where the focus may come in, and what it goes back to (ui/TopMenu.kt). */
-    private val rail = com.nocte.tv.ui.RailState()
-    /** Left past a screen's left edge, from a piece by the gutter with no menu open: into the rail (Bump.kt's LocalLeftEdge). */
-    private val railDoor: () -> Boolean = { menus.shown == null && com.nocte.tv.ui.look.EdgeBump.atLeftEdge() && rail.focus() }
+    /** Up past a page's top, with no menu open: into the status corner (Bump.kt's LocalTopEdge). */
+    private val cornerDoor: () -> Boolean = { menus.shown == null && com.nocte.tv.ui.StatusCorner.door() }
     /** What plays over Inicio and the pages, if anything. */
     private var playing by mutableStateOf<PlayerArgs?>(null)
     /** Someone's page over the player, opened from its Reparto: the video waits under it, paused. */
     private var playerPerson by mutableStateOf<Layer.People?>(null)
+    /** The guide over the channel playing, which goes on under it. */
+    private var playerGuide by mutableStateOf<Layer.Guide?>(null)
+    /** Buscar listening over the player, one more each time the remote's microphone asks ([hear]): the video waits under it, paused. */
+    private var playerAsk by mutableIntStateOf(0)
     /** A trailer over everything but the cards' menus (trailer/TrailerScreen.kt); what it covers waits as it was. */
     private var trailer by mutableStateOf<TrailerAsk?>(null)
     /** A pódcast's episode watched (ui/EpisodeVideo.kt), over everything as a trailer is. */
     private var episodeVideo by mutableStateOf<EpisodeVideoAsk?>(null)
     /** A trailer or an episode's video over everything: what lies under it is covered, and the background work waits. */
     private val videoOver: Boolean get() = trailer != null || episodeVideo != null
+
+    /** Something that plays, or a game, has the whole screen. */
+    private val wholeOver: Boolean get() = playing != null || gaming != null || videoOver
+
+    /** It is on its way there, and what is under it still shows ([takeOver]). */
+    private var taking by mutableStateOf(false)
     /** A photo a phone sent, over everything (phone/PhoneShowLayer.kt): it covers what lies under it, and music plays on. */
     private val photoOver: Boolean get() = PhoneBridge.showing
     /** Whatever lies over the screens: a trailer, a pódcast's video or a phone's photo. */
@@ -232,7 +240,7 @@ class MainActivity : ComponentActivity(), BenchHost {
     private var setupAgain by mutableStateOf<Boolean?>(null)
     /** Inicio has shown whole once (its NOCTE_READY): Novedades may come over it. */
     private var inicioShown by mutableStateOf(false)
-    private var look by mutableStateOf(Look(Theme.PENUMBRA))
+    private var look by mutableStateOf(Look())
     private val handler = Handler(Looper.getMainLooper())
     private var playback: Playback? = null
         set(value) {
@@ -241,50 +249,85 @@ class MainActivity : ComponentActivity(), BenchHost {
             PhoneBridge.playback = value
         }
     private var rows = 5
+    /** The page the bench asked for ("place": peliculas, milista, buscar:<words>...), opened once Inicio is whole. */
+    private var benchPlace: String? = null
+    /** The page to come back to after a failure ([Rescue]), opened once Inicio is whole. */
+    private var rescued: Rescue.At? = null
     private val notes = JSONObject()
     private var benchStarted = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Rescue.showing = true
         // Android's splash (the night's ground, Nocte's mark rising on it where Android draws a splash's icon) fades
         // into Inicio's own cover of the same ground, which holds until its rows come (Startup); a bench's start at once
         Startup.begin(this, quick = intent?.hasExtra("screen") == true)
         recorder = FrameRecorder(window)
         take(intent)
+        // Up again after a failure: the page the household was on, once Inicio is whole (Rescue.kt)
+        if (intent?.hasExtra("screen") != true) rescued = Rescue.back(this)
         // No config yet (a first start, a reinstall): the wizard instead of an Inicio with nothing to show; after its Ahora
-        // no, Inicio with the apps alone until a config is saved (setup/AppsOnly)
+        // no, Inicio with the apps alone until a config is saved (setup/AppsOnly); with Jellyfin off (Ajustes › Fuentes, or
+        // the wizard's own Fuentes), Inicio without Jellyfin, as it was chosen
         val appsAlone = com.nocte.tv.setup.AppsOnly.load(this)
-        if (route == Route.Inicio && !appsAlone && com.nocte.tv.dev.ConfigStore.load(this) == null) setupAgain = false
+        if (route == Route.Inicio && !appsAlone && Sources.on(this, Source.JELLYFIN) &&
+            com.nocte.tv.dev.ConfigStore.load(this) == null) setupAgain = false
         look = Looks.load(this)
         // The weather beside the clock: what was kept shows at once; asked for only while Nocte is started
         WeatherKeeper.load(applicationContext)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { WeatherKeeper.run(applicationContext) }
+                // Según la hora (Ajustes › Pantalla y aspecto): Día from the morning's hour, Noche from the evening's, looked
+                // at every minute while Nocte is started, and at once as it comes back
+                launch {
+                    while (true) {
+                        look = Looks.at(look)
+                        kotlinx.coroutines.delay(LOOK_EVERY_MS)
+                    }
+                }
                 // The library's index and Top 10, once a day, while nobody presses a key and nothing plays; from the
                 // config's first moment on a first start (the wizard's)
                 launch {
                     com.nocte.tv.setup.SetupGate.configured(applicationContext)
                     DailyKeeper.run(applicationContext)
                 }
-                // En directo's channels and guide, by the same rules
-                launch { LiveKeeper.run(applicationContext) }
-                // Juegos' folder, its games' names and pictures, by the same rules
-                launch { GamesKeeper.run(applicationContext) }
+                // En directo's channels and guide, by the same rules, while Directo is on (Ajustes › Fuentes: Sources)
+                launch { whileOn(Source.LIVE) { LiveKeeper.run(applicationContext) } }
+                // Juegos' folder, its games' names and pictures, by the same rules, while Juegos is on
+                launch { whileOn(Source.GAMES) { GamesKeeper.run(applicationContext) } }
                 // Cast's credentials while Nocte is the home without Google TV: the boot's run, then a look every few minutes
                 if (Edition.HOME) launch { com.nocte.tv.apps.CastKeeper.watch(applicationContext) }
-                // What the old screensaver's scenes left in Nocte's own files, gone once (Inicio en reposo needs none)
+                // What Android would ask the household one by one, given at once
+                if (Edition.HOME) launch {
+                    com.nocte.tv.system.TvGrants.run(applicationContext)
+                    // Nocte's keyboard, where an update lost it its place
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.nocte.tv.keyboard.KeyboardSwitch.keep(applicationContext) }
+                }
+                // What the old screensaver's scenes left in Nocte's own files, gone once (the screensaver needs none)
                 launch(kotlinx.coroutines.Dispatchers.IO) { com.nocte.tv.dream.DreamStore.forgetOldScenes(applicationContext) }
                 // Trakt's lists, and with the household's switch what is watched both ways, by the same rules
                 launch { com.nocte.tv.trakt.TraktKeeper.run(applicationContext) }
+                // What the status corner tells by itself, of what is already known (notices/Notices.kt)
+                launch { com.nocte.tv.notices.NoticeKeeper.run(applicationContext) }
                 // The Sonos soundbar: found and read 20 s on, looked for again while none answers (sonos/Soundbar.kt)
                 if (Edition.SOUNDBAR) launch { NocteApp.of(applicationContext).soundbar.keep() }
             }
         }
+        // The screens at the display's own rate, a film's left to the player
+        val restRate = com.nocte.tv.player.RestRate(window)
+        lifecycleScope.launch { snapshotFlow { playing != null }.collect(restRate::set) }
+        // The page on the screen, kept for a start after a failure; not while one is still to come back
+        lifecycleScope.launch {
+            snapshotFlow { if (inicioShown) pages.map { it.layer } else null }.collect { stack ->
+                if (stack != null) Rescue.at(applicationContext, rescueOf(stack))
+            }
+        }
         // The background work waits while something plays
         lifecycleScope.launch {
-            snapshotFlow { playing != null || gaming != null || videoOver }.collect { busy ->
+            snapshotFlow { wholeOver }.collect { busy ->
                 Quiet.playing = busy
+                if (busy) com.nocte.tv.dream.Morning.giveUp()
                 // A phone's words and videos wait for it to end (phone/PhoneHostAndroid.kt)
                 PhoneBridge.busy = busy
                 // Music gives way to whatever plays, however it started (Seguir jugando's game too)
@@ -298,7 +341,7 @@ class MainActivity : ComponentActivity(), BenchHost {
         // Inicio's Seguir escuchando: YouTube Music's last played, OK playing (music/MusicShelf.kt)
         InicioShelves.listening = com.nocte.tv.music.MusicShelf
         // The shared Nocte may not hold the TV's sleep off for the music, as NocteOS does (Edition.TV_SETTINGS): Nocte's own
-        // window keeps the screen on while Música holds, its own Inicio en reposo at the TV's time (music/MusicRest.kt)
+        // window keeps the screen on while Música holds, its own the screensaver at the TV's time (music/MusicRest.kt)
         if (!Edition.TV_SETTINGS) lifecycleScope.launch {
             snapshotFlow { com.nocte.tv.music.MusicAwake.held }.collect { com.nocte.tv.music.MusicRest.keep(window, it) }
         }
@@ -307,7 +350,7 @@ class MainActivity : ComponentActivity(), BenchHost {
             override suspend fun recent(context: android.content.Context): List<ShelfItem> =
                 com.nocte.tv.games.RecentGames.recent(context).map { game ->
                     ShelfItem(key = game.id, title = game.name, subtitle = game.console, art = game.saved ?: game.cover,
-                        backdrop = game.cover ?: game.saved)
+                        backdrop = game.cover ?: game.saved, savedAt = game.lastPlayed.takeIf { game.saved != null && it > 0 })
                 }
 
             override fun open(context: android.content.Context, item: ShelfItem) {
@@ -345,21 +388,27 @@ class MainActivity : ComponentActivity(), BenchHost {
                 }
             }
         }
+        com.nocte.tv.ui.look.Opening.before(::screens)
+    }
+
+    /** Every screen, as the window's content. */
+    private fun screens() {
         setContent {
             // The window's own ground (the theme's, for Android's starting window) lay under Compose's, which covers every
             // pixel (Inicio's ground, or its artwork whole; Inicio's ground under whatever covers it): a full-screen fill the
-            // GPU drew each frame for nothing (the TV, 14 December 2026). It goes once Compose has drawn; the bench's "bare"
-            // off keeps it, to measure
+            // GPU drew each frame for nothing (the TV, 14 December 2026). It goes once Compose has drawn
             LaunchedEffect(opening) {
                 withFrameNanos {}
                 withFrameNanos {}
-                window.setBackgroundDrawable(if (Tuning.on("bare")) null else ColorDrawable(getColor(R.color.brand_night)))
+                window.setBackgroundDrawable(null)
             }
             val frost = remember { Frost() }
+            val settleSky = remember { com.nocte.tv.ui.look.SettleSky() }
             LaunchedEffect(Unit) { keepAjustesWarm() }
             NocteTheme {
                 // The household's theme: Ajustes changes it, and every screen follows at once; the glass's frost
-                CompositionLocalProvider(LocalLook provides look, LocalFrost provides frost) {
+                CompositionLocalProvider(LocalLook provides look, LocalFrost provides frost,
+                    com.nocte.tv.ui.look.LocalSettleSky provides settleSky) {
                 key(opening) {
                 when (val shown = route) {
                     Route.Inicio -> {
@@ -373,43 +422,51 @@ class MainActivity : ComponentActivity(), BenchHost {
                         CompositionLocalProvider(LocalCardMenus provides menus, LocalTrailers provides ::openTrailer,
                             LocalEpisodeVideo provides ::openEpisodeVideo,
                             LocalNowPlaying provides ::openNowPlaying,
-                            com.nocte.tv.ui.LocalAllApps provides { replacePages(Layer.AllApps) },
-                            com.nocte.tv.ui.LocalRail provides rail,
-                            com.nocte.tv.ui.look.LocalLeftEdge provides railDoor) {
-                        // The clock's capsule takes its keys first while it has the focus (ui/TopCapsule.kt); an arrow
-                        // no piece took and that finds nothing bumps the focused piece, on every screen (ui/look/Bump.kt)
+                            com.nocte.tv.ui.look.LocalTopEdge provides cornerDoor) {
+                        // An arrow no piece took and that finds nothing bumps the focused piece, on every screen (ui/look/Bump.kt)
                         // Whether anything of theirs holds the focus: a key that finds none gives it back (regainFocus)
                         val screensFocus = LocalFocusManager.current
                         SideEffect { rootFocus = screensFocus }
-                        Box(Modifier.fillMaxSize().onFocusChanged { composeFocused = it.hasFocus }.capsuleKeys().edgeBumps()) {
+                        Box(Modifier.fillMaxSize().onFocusChanged { composeFocused = it.hasFocus }.edgeBumps()) {
                             Board {
-                                Box(Modifier.fillMaxSize()) {
+                                // Under an app that opens out of its icon, or goes back into it
+                                Box(Modifier.fillMaxSize().setBack({ Opens.on }) { Opens.move }) {
                                     val over = playing != null || gaming != null || overAll || setupAgain != null
                                     // The focus only with no page over it; drawn until a page over it has come in whole (PageHost)
                                     val inicioCovered = pages.isNotEmpty() || over
                                     // What draws, bottom to top: the stack, the page a new one replaces under the new one
                                     // until it is whole, then the pages closing as they fade out
                                     val drawn = held?.takeIf { pages.isNotEmpty() }?.let { pages.dropLast(1) + it + pages.last() } ?: pages
-                                    val inicioHidden = over || drawn.any { it.opaque }
+                                    // What plays fades in over the screens, which show until it is whole
+                                    val overShown = over && !taking
+                                    val inicioHidden = overShown || drawn.any { it.hides }
+                                    // Under a widget's card it rests as under a page, and shows round it
+                                    val inicioAway = overShown || drawn.any { it.opaque }
                                     // While a page comes in over Inicio, or goes, Inicio is a layer of its own: drawn
                                     // once, then laid down under the page's fade, where it was drawn whole in every frame,
                                     // its words with it (the TV, 14 December 2026: Ajustes' rise at 20 to 30 frames a
-                                    // second). The bench's "iniciolayer" off draws it live
-                                    val inicioUnder = (pages.isNotEmpty() || leaving.isNotEmpty()) && !inicioHidden &&
-                                        Tuning.on("iniciolayer")
+                                    // second)
+                                    val inicioUnder = (pages.isNotEmpty() || leaving.isNotEmpty()) && !inicioHidden
+                                    // Under a widget's card, dimmed round it alone (setBack)
+                                    val card = (drawn + leaving).lastOrNull { it.way != null }?.way
                                     Box(Modifier
                                         .fillMaxSize()
-                                        .graphicsLayer {
-                                            compositingStrategy = if (inicioUnder) CompositingStrategy.Offscreen else CompositingStrategy.Auto
-                                        }
+                                        .setBack({ inicioUnder }) { card }
                                         .focusRequester(inicioFocus)
                                         .coverable(inicioCovered)) {
-                                        CompositionLocalProvider(LocalCovered provides inicioHidden,
-                                            com.nocte.tv.ui.LocalBarSlot provides inicioBar) {
+                                        CompositionLocalProvider(LocalCovered provides inicioAway, LocalInSight provides (inicioAway && !inicioHidden)) {
                                             InicioScreen(focusStart, refresh, home = homePresses, onPlay = ::play, onOpen = ::open,
                                                 onPlace = ::goTo, onReady = {
                                                     inicioShown = true
                                                     Out.ready("inicio")
+                                                    rescued?.let { page ->
+                                                        rescued = null
+                                                        comeBack(page)
+                                                    }
+                                                    benchPlace?.let { place ->
+                                                        benchPlace = null
+                                                        openBenchPlace(place)
+                                                    }
                                                 },
                                                 // A tile's grid (a library's, a genre's) over Inicio; a channel of Ahora en directo
                                                 onGrid = { shelf -> push(Layer.Grid(shelf)) },
@@ -417,7 +474,9 @@ class MainActivity : ComponentActivity(), BenchHost {
                                                 // ¿Qué vemos?: Buscar, listening as it opens
                                                 onAsk = { replacePages(Layer.Ask) },
                                                 // The dock's Apps: Todas las apps
-                                                onAllApps = { replacePages(Layer.AllApps) })
+                                                onAllApps = { replacePages(Layer.AllApps) },
+                                                // A widget's mini app over the desktop, and where one of them leads
+                                                ways = miniWays)
                                         }
                                     }
                                     // Each page's glass has a frost of its own, from the screen's under it until its own
@@ -432,30 +491,29 @@ class MainActivity : ComponentActivity(), BenchHost {
                                             val going = entry in leaving
                                             // The focus only on the page on top; drawn until a page over it has come in whole
                                             val covered = going || entry !== pages.lastOrNull() || over
-                                            val hidden = over || (!going && drawn.drop(index + 1).any { it.opaque })
+                                            val hidden = overShown || (!going && drawn.drop(index + 1).any { it.hides })
                                             val pageFrost = remember { under.over() }
                                             under = pageFrost
                                             PageHost(entry, going, Modifier.fillMaxSize().coverable(covered)) {
                                                 CompositionLocalProvider(LocalCovered provides hidden, LocalPlace provides placeOf(pages),
-                                                    LocalFrost provides pageFrost, LocalPageOpening provides entry.opening,
-                                                    com.nocte.tv.ui.LocalBarSlot provides entry.bar) {
+                                                    LocalFrost provides pageFrost, LocalPageOpening provides entry.opening) {
                                                     when (val page = entry.layer) {
                                                         is Layer.Page -> FichaScreen(page.title, refresh, onPlay = ::play,
                                                             onOpen = ::open,
                                                             onPerson = { person, from -> push(Layer.People(person, from)) },
                                                             onPlace = ::goTo,
                                                             onHome = { closePages() },
-                                                            onBack = { back(entry) })
+                                                            onBack = { pop() })
                                                         is Layer.People -> PersonaScreen(page.person, page.from, refresh,
                                                             onOpen = ::open,
                                                             onPlay = ::play,
                                                             onPlace = ::goTo,
                                                             onHome = { closePages() },
-                                                            onBack = { back(entry) })
+                                                            onBack = { pop() })
                                                         is Layer.Grid -> RejillaScreen(page.shelf, refresh, onOpen = ::open,
                                                             onPlay = ::play,
                                                             onPlace = ::goTo,
-                                                            onBack = { back(entry) })
+                                                            onBack = { pop() })
                                                         Layer.Settings -> AjustesScreen(
                                                             onLook = { chosen ->
                                                                 look = chosen
@@ -463,63 +521,65 @@ class MainActivity : ComponentActivity(), BenchHost {
                                                             },
                                                             onPlace = ::goTo,
                                                             onResumen = { key -> push(Layer.Resumen(key)) },
+                                                            onPerfil = { push(Layer.Perfil) },
                                                             onSetup = { setupAgain = true },
-                                                            onBack = { back(entry) })
+                                                            onEditChannels = { push(Layer.EditChannels) },
+                                                            onBack = { pop() })
+                                                        Layer.Perfil -> TuPerfilScreen(onOpen = ::open,
+                                                            onPerson = { person -> push(Layer.People(person, null)) },
+                                                            onBack = { pop() })
                                                         is Layer.Resumen -> TuResumenScreen(page.key,
-                                                            onBack = { back(entry) })
+                                                            onBack = { pop() })
                                                         Layer.MyList -> MiListaScreen(refresh, onOpen = ::open,
                                                             onPlay = ::play,
                                                             onPlace = ::goTo,
-                                                            onBack = { back(entry) },
+                                                            onBack = { pop() },
                                                             // A card of its music: its page of Música over it, Back to the card
                                                             onMusic = { item ->
-                                                                musicView(item)?.let { push(Layer.Music(alone = true, opening = it)) }
+                                                                musicView(item)?.let(::openMusic)
                                                             })
                                                         Layer.Search, Layer.Ask -> BuscarScreen(onOpen = ::open,
                                                             onPerson = { person -> push(Layer.People(person, null)) },
                                                             onPlace = ::goTo,
-                                                            onBack = { back(entry) }, listen = page == Layer.Ask, onPlay = ::play)
+                                                            onBack = { pop() }, listen = page == Layer.Ask, onPlay = ::play,
+                                                            onWatch = ::watchLive, onMusic = ::openMusic, onGame = ::openGame)
                                                         is Layer.Typed -> BuscarScreen(onOpen = ::open,
                                                             onPerson = { person -> push(Layer.People(person, null)) },
                                                             onPlace = ::goTo,
-                                                            onBack = { back(entry) }, initial = page.words, onPlay = ::play)
+                                                            onBack = { pop() }, initial = page.words, onPlay = ::play,
+                                                            onWatch = ::watchLive, onMusic = ::openMusic, onGame = ::openGame)
                                                         Layer.Live -> DirectoScreen(onWatch = ::watchLive,
                                                             onGuide = { channel -> push(Layer.Guide(channel?.key)) },
-                                                            onPlace = ::goTo,
-                                                            onBack = { back(entry) })
+                                                            onBack = { pop() },
+                                                            onEdit = { push(Layer.EditChannels) })
+                                                        Layer.EditChannels -> com.nocte.tv.ui.EditarCanalesScreen(
+                                                            onBack = { pop() })
                                                         is Layer.Guide -> GuiaScreen(page.start, onWatch = ::watchLive,
-                                                            onPlace = ::goTo,
-                                                            onBack = { back(entry) })
-                                                        is Layer.Music -> MusicaScreen(page.nowPlaying, onPlace = ::goTo,
-                                                            onBack = { back(entry) }, opening = page.opening,
-                                                            alone = page.alone)
-                                                        Layer.AllApps -> TodasLasAppsScreen(onBack = { back(entry) })
-                                                        Layer.Games -> JuegosScreen(gamesRefresh, onPlay = {
-                                                                // Music gives way to a game as to a video
-                                                                quietMusic()
-                                                                gaming = it
-                                                            },
-                                                            onPlace = ::goTo,
-                                                            onBack = { back(entry) })
+                                                            onBack = { pop() })
+                                                        is Layer.Music -> MusicaScreen(page.nowPlaying,
+                                                            onBack = { pop() }, opening = page.opening,
+                                                            alone = page.alone, onView = ::openMusic)
+                                                        is Layer.Mini -> com.nocte.tv.ui.MiniScreen(page.kind, page.feed, onBack = { pop() })
+                                                        Layer.AllApps -> TodasLasAppsScreen(onBack = { pop() })
+                                                        Layer.Games -> JuegosScreen(gamesRefresh, onPlay = ::openGame,
+                                                            onBack = { pop() })
                                                     }
                                                 }
                                             }
                                         }
                                     }
-                                    // Nocte's rail, drawn once over the screens: the screen on top's (its TopButtons), still as
-                                    // screens change; out of sight under what covers them. Right from it, where neither the
-                                    // piece the focus came from nor the screen's own way back takes it: the screen on top
-                                    val railSlot = pages.lastOrNull()?.bar ?: inicioBar
-                                    com.nocte.tv.ui.RailLayer(rail, railSlot, hidden = over, current = placeOf(pages),
-                                        onPlace = { goTo(it) }, onChosen = ::fromRail,
-                                        onRight = { runCatching { (pages.lastOrNull()?.focus ?: inicioFocus).requestFocus() }.getOrDefault(false) })
-                                    // The status corner at the top right, where the rail is: Inicio's ¿Qué vemos?, the music
-                                    // and the time over the weather, on one strip of glass; never over the screensaver shown
-                                    // inside Nocte (Ver ahora), which tells the time itself (dream/Reposo.kt)
+                                    // The status corner at the top right of every page (Entry.corner) and of the desktop; never over the
+                                    // screensaver shown inside Nocte (Ver ahora), which tells the time itself (dream/Reposo.kt)
+                                    val corner = pages.lastOrNull()?.corner ?: true
                                     if (!com.nocte.tv.dream.RestPreview.shown) {
-                                        com.nocte.tv.ui.StatusCornerLayer(hidden = over || !(railSlot.wanted || railSlot.shown),
-                                            onMusic = ::openNowPlaying)
+                                        // Rising with the page on top's head as it glides to its rows (CornerRise)
+                                        androidx.compose.foundation.layout.Box(Modifier.cornerRise()) {
+                                            com.nocte.tv.ui.StatusCornerLayer(hidden = overShown || !corner,
+                                                onMusic = ::openNowPlaying, notices = inicioShown && menus.shown == null, onNotice = ::openNotice)
+                                        }
                                     }
+                                    // The small hour over the desktop at rest
+                                    with(com.nocte.tv.dream.DeskRest) { Sky() }
                                 }
                             }
                             playing?.let { args ->
@@ -527,14 +587,17 @@ class MainActivity : ComponentActivity(), BenchHost {
                                     // The player takes the focus as it opens, on its controls' resting place
                                     // (PlayerScreen asks for it): left on the page under it, Back closed the
                                     // page and the film went on playing
-                                    val personShown = playerPerson != null || overAll
-                                    Box(Modifier.fillMaxSize().coverable(personShown)) {
+                                    val personShown = playerPerson != null || playerGuide != null || playerAsk > 0 || overAll
+                                    Box(Modifier.fillMaxSize().coverable(personShown).takesOver()) {
                                         PlayerScreen(this@MainActivity, args, playerStart,
                                             onPlayback = { playback = it },
                                             onBack = ::leavePlayer,
                                             onReady = { Out.ready(it) },
-                                            covered = personShown,
-                                            onPerson = { person, from -> playerPerson = Layer.People(person, from) },
+                                            covered = personShown, waits = playerAsk > 0,
+                                            onPerson = { person, from ->
+                                                playerPerson = Layer.People(person, from)
+                                            },
+                                            onGuide = { channel -> playerGuide = Layer.Guide(channel) },
                                             // The end panel's card: its page over where the film was started from
                                             onOpen = { title ->
                                                 leavePlayer()
@@ -551,7 +614,7 @@ class MainActivity : ComponentActivity(), BenchHost {
                                     val pageFrost = remember { Frost() }
                                     Board { Box(Modifier.fillMaxSize().coverable(overAll)) {
                                         CompositionLocalProvider(LocalCovered provides (overAll),
-                                            LocalPlace provides placeOf(pages),
+                                            LocalPlace provides placeOf(pages), 
                                             LocalFrost provides pageFrost) {
                                             PersonaScreen(layer.person, layer.from, refresh,
                                                 onOpen = { title ->
@@ -574,24 +637,83 @@ class MainActivity : ComponentActivity(), BenchHost {
                                     } }
                                 }
                             }
+                            // The guide over the channel playing, whose sound goes on: Back goes back to it, OK puts another on in its place
+                            playerGuide?.let { layer ->
+                                key(layer) {
+                                    val pageFrost = remember { Frost() }
+                                    Board { Box(Modifier.fillMaxSize().coverable(overAll)) {
+                                        CompositionLocalProvider(LocalCovered provides overAll, LocalPlace provides Place.LIVE, LocalFrost provides pageFrost) {
+                                            GuiaScreen(layer.start, onWatch = { channel ->
+                                                playerGuide = null
+                                                playback?.tune(channel) ?: watchLive(channel)
+                                            }, onBack = { playerGuide = null })
+                                        }
+                                    } }
+                                }
+                            }
+                            // Buscar over the player, listening: Back goes back to the video; what is picked there leaves it
+                            if (playerAsk > 0) key(playerAsk) {
+                                val pageFrost = remember { Frost() }
+                                Board { Box(Modifier.fillMaxSize().coverable(overAll)) {
+                                    CompositionLocalProvider(LocalCovered provides overAll, LocalPlace provides Place.SEARCH, LocalFrost provides pageFrost) {
+                                        BuscarScreen(
+                                            onOpen = { title ->
+                                                leavePlayer()
+                                                open(title)
+                                            },
+                                            onPerson = { person ->
+                                                leavePlayer()
+                                                push(Layer.People(person, null))
+                                            },
+                                            onPlace = { place -> goTo(place).also { if (it) leavePlayer() } },
+                                            onBack = { playerAsk = 0 }, listen = true,
+                                            onPlay = { id, start ->
+                                                leavePlayer()
+                                                play(id, start)
+                                            },
+                                            onWatch = { channel ->
+                                                leavePlayer()
+                                                watchLive(channel)
+                                            },
+                                            onMusic = { view ->
+                                                leavePlayer()
+                                                openMusic(view)
+                                            },
+                                            onGame = { launch ->
+                                                leavePlayer()
+                                                openGame(launch)
+                                            })
+                                    }
+                                } }
+                            }
                             // A game over everything, at the device's size: LibretroDroid's picture, Nocte's pause over it
                             gaming?.let { launch ->
                                 key(launch) {
-                                    JugarScreen(launch, onLeave = {
-                                        gaming = null
-                                        gamesRefresh++
-                                    })
+                                    Box(Modifier.fillMaxSize().takesOver()) {
+                                        JugarScreen(launch, onLeave = {
+                                            gaming = null
+                                            gamesRefresh++
+                                        })
+                                    }
                                 }
                             }
                             // A trailer over all of it: Back closes it, and the screen under it gives its focus back
-                            trailer?.let { ask -> key(ask) { Board { TrailerScreen(ask, onClose = { trailer = null }) } } }
+                            trailer?.let { ask -> key(ask) { Box(Modifier.fillMaxSize().takesOver()) { Board { TrailerScreen(ask, onClose = {
+                                trailer = null
+                            }) } } } }
                             // A pódcast's episode watched, over all of it as a trailer is
-                            episodeVideo?.let { ask -> key(ask) { Board { EpisodeVideoScreen(ask, onClose = { episodeVideo = null }) } } }
+                            episodeVideo?.let { ask -> key(ask) { Box(Modifier.fillMaxSize().takesOver()) { Board { EpisodeVideoScreen(ask, onClose = {
+                                episodeVideo = null
+                            }) } } } }
+                            // What played gives way to the screen under it: its black fades
+                            BlackLeaves(wholeOver)
                             // A card's menu over whatever it was opened on, the player and a person's page over it too
                             Board { CardMenuHost(menus) }
+                            // An app on its way out of its icon, or back into it, over whatever shows it
+                            Board { OpensSky() }
                             // A reminder's notice (Avísame cuando empiece) over all of it, in a window of its own
-                            ReminderHost(onVideo = playing != null || gaming != null || videoOver, watching = { playback?.channel?.key },
-                                onWatch = { answer(ReminderTargets.of(it)) })
+                            ReminderHost(watching = { playback?.channel?.key },
+                                corner = playing == null && gaming == null && !overAll, onWatch = { answer(ReminderTargets.of(it)) })
                             // Novedades after an update, over Inicio alone once it is whole (update/Updater.kt)
                             com.nocte.tv.ui.NovedadesHost(free = inicioShown && pages.isEmpty() && playing == null &&
                                 gaming == null && !overAll && setupAgain == null)
@@ -620,18 +742,18 @@ class MainActivity : ComponentActivity(), BenchHost {
                                     }
                                 }
                             }
+                            // The dialogs, the menus and the sheets, over the screens that sink under them (ui/look/Settles.kt)
+                            Board { com.nocte.tv.ui.look.SettlesSky(settleSky) }
                             // A photo a phone sent, over all of it at the device's size, until a key
                             PhoneShowLayer()
-                            // The shared Nocte's Inicio en reposo while music keeps its screen on, never over a video, a game,
+                            // The shared Nocte's screensaver while music keeps its screen on, never over a video, a game,
                             // a photo or the wizard (music/MusicRest.kt)
-                            if (!Edition.TV_SETTINGS) {
-                                com.nocte.tv.music.MusicRest.Layer(busy = playing != null || gaming != null || overAll || setupAgain != null)
-                            }
+                            com.nocte.tv.music.MusicRest.Layer(busy = playing != null || gaming != null || overAll || setupAgain != null)
+                            // Noche cálida over all of it but a video, a game or a photo (ui/look/Warmth.kt)
+                            com.nocte.tv.ui.look.WarmLight(free = playing == null && gaming == null && !overAll)
                         }
                         }
                     }
-                    is Route.Glass -> GlassScreen(shown.variant, focusStart,
-                        onNote = { key, value -> notes.put(key, value) }, onReady = { Out.ready(it) })
                     is Route.Player -> PlayerScreen(this, shown.args, focusStart,
                         onPlayback = { playback = it },
                         onBack = { route = Route.Inicio },
@@ -644,15 +766,26 @@ class MainActivity : ComponentActivity(), BenchHost {
     }
 
     /** Every key, the remote's and the bench's: the background work waits for a moment without any. */
+    /** The keys that found a dialog on its way out. */
+    private val heldKeys = com.nocte.tv.ui.look.HeldKeys { dispatchKeyEvent(it) }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         Quiet.touch()
+        // What moves by itself is over as soon as a key comes, which then does what it does (ui/look/Moves.kt)
+        if (heldKeys.takes(event)) return true
         // Someone is there, wherever the key goes while a video lives (a person's page over it too): ¿Sigues ahí? starts
         // its count again (StillThere)
         if (event.action == KeyEvent.ACTION_DOWN) playback?.present()
-        // The shared Nocte's Inicio en reposo for the music takes the key that closes it (music/MusicRest.kt)
-        if (!Edition.TV_SETTINGS && com.nocte.tv.music.MusicRest.key(event)) return true
+        // The Temporizador's last seconds take a phone's key too, which comes here (quick/GoodNight.kt)
+        if (Edition.HOME && com.nocte.tv.quick.GoodNight.key(this, event)) return true
+        // The shared Nocte's screensaver for the music takes the key that closes it (music/MusicRest.kt)
+        if (com.nocte.tv.music.MusicRest.key(event)) return true
+        // The desktop at rest: the key that calls its pieces back does nothing else (dream/DeskRest.kt)
+        if (com.nocte.tv.dream.DeskRest.key(event)) return true
         // A game playing takes its keys first: its pause is Compose's, as any screen
         if (gaming != null && GameKeys.key(event)) return true
+        // The note at the foot with something to take back («OK Deshacer») takes OK while it shows; it never has the focus
+        if (gaming == null && menus.takes(event)) return true
         // A key that finds no focus on the screens (what had it left them: a card marked as seen, a row a film's end
         // changed) gives it back to the screen on top and does nothing else, its release with it. Compose's window kept
         // Android's focus, so the remote moved nothing until Home (the household, 28 December 2026)
@@ -676,6 +809,10 @@ class MainActivity : ComponentActivity(), BenchHost {
             keyTaken = event.keyCode
             return true
         }
+        // The key's sound (ui/look/Sounds.kt): none for a Back on the desktop, which goes nowhere
+        com.nocte.tv.ui.look.Sounds.key(event) {
+            pages.isNotEmpty() || menus.shown != null || setupAgain != null || !com.nocte.tv.ui.DeskCover.whole()
+        }
         return super.dispatchKeyEvent(event)
     }
 
@@ -685,8 +822,11 @@ class MainActivity : ComponentActivity(), BenchHost {
      */
     private fun regainFocus(): Boolean {
         if (composeFocused || gaming != null || overAll || menus.shown != null) return false
+        // A bench's screen (the player or the glass a tool opened by name) lies outside the screens' box, whose focus this
+        // follows: its arrows went to Inicio under it (the emulator, 29 December 2026: Left over live TV did nothing)
+        if (route != Route.Inicio) return false
         val top = when {
-            playing != null || playerPerson != null || setupAgain != null -> null
+            playing != null || playerPerson != null || playerGuide != null || playerAsk > 0 || setupAgain != null -> null
             pages.isNotEmpty() -> pages.last().focus
             else -> inicioFocus
         }
@@ -705,6 +845,10 @@ class MainActivity : ComponentActivity(), BenchHost {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        com.nocte.tv.dream.DeskRest.call()
+        Quiet.touch()
+        // Nocte comes back for something else than its desktop: the app it left does not go back into its icon
+        if (!intent.hasCategory(Intent.CATEGORY_HOME)) Opens.rest()
         // Brought in front for what a phone asked (phone/PhoneHostAndroid.kt): the screen takes it, as it was left
         if (intent.getBooleanExtra(PHONE, false)) return
         setIntent(intent)
@@ -726,6 +870,8 @@ class MainActivity : ComponentActivity(), BenchHost {
             closePages()
             playing = null
             playerPerson = null
+            playerGuide = null
+            playerAsk = 0
             trailer = null
             episodeVideo = null
             PhoneBridge.drop()
@@ -736,16 +882,39 @@ class MainActivity : ComponentActivity(), BenchHost {
         if (intent?.getStringExtra(com.nocte.tv.quick.QuickLaunch.EXTRA_OPEN) == com.nocte.tv.quick.QuickLaunch.OPEN_SETTINGS) {
             playing = null
             playerPerson = null
+            playerGuide = null
+            playerAsk = 0
             trailer = null
             episodeVideo = null
             if (gaming != null) GameKeys.leave()
             goTo(Place.SETTINGS)
         }
+        // Panel rápido's Reposo: the screensaver over the page there was
+        if (intent?.getStringExtra(com.nocte.tv.quick.QuickLaunch.EXTRA_OPEN) == com.nocte.tv.quick.QuickLaunch.OPEN_REST &&
+            !com.nocte.tv.dream.DeskRest.ask(this)) com.nocte.tv.music.MusicRest.open()
         intent?.getIntExtra("rows", 0)?.takeIf { it > 0 }?.let { rows = it }
+        // The bench's page (tools/tvspike.py fluidity): opened over Inicio once it is whole
+        benchPlace = intent?.getStringExtra("place")?.takeIf { intent.hasExtra("screen") }
         Out.i("screen: ${route.name}${if (openedAsHome) " (home)" else ""}" +
             if (Tuning.off.isEmpty()) "" else " without ${Tuning.off.sorted().joinToString(",")}")
         // Ver ahora on Android's notification of a reminder
         ReminderTargets.of(intent)?.let { answer(it) }
+        if (Edition.HOME && intent?.action == Intent.ACTION_ASSIST) hear()
+    }
+
+    /**
+     * The remote's microphone (keys/MicSwitch.kt), from anywhere on the TV: Buscar, listening, as ¿Qué vemos? opens it; over a film
+     * or a channel it waits under it, and nothing said goes back to it. The wizard and a game keep the screen.
+     */
+    private fun hear() {
+        // Asked once: Android making the screen anew does not ask again
+        setIntent(Intent(Intent.ACTION_MAIN))
+        Out.i("mic: the remote's${if (setupAgain != null || gaming != null) ", kept off the screen there is" else ""}")
+        if (setupAgain != null || gaming != null) return
+        menus.shown?.let(menus::closed)
+        trailer = null
+        episodeVideo = null
+        if (playing != null) playerAsk++ else replacePages(Layer.Ask)
     }
 
     /**
@@ -768,15 +937,29 @@ class MainActivity : ComponentActivity(), BenchHost {
                 is ReminderTargets.Target.Series -> {
                     val episode = reminderEpisode(this@MainActivity, target.id)
                     if (episode != null) play(episode.id, episode.resumeSeconds)
-                    else runCatching { UUID.fromString(target.id) }.getOrNull()?.let { open(Title(it, Kind.SERIES, target.name)) }
+                    else runCatching { UUID.fromString(target.id) }.getOrNull()?.let { push(Layer.Page(Title(it, Kind.SERIES, target.name))) }
                 }
             }
         }
     }
 
+    /** OK on one of the status corner's notices: its channel on, its series' page, or Ajustes › Actualizaciones. */
+    private fun openNotice(goes: com.nocte.tv.notices.NoticeGoes) {
+        when (goes) {
+            is com.nocte.tv.notices.NoticeGoes.Channel -> answer(ReminderTargets.Target.Watch(goes.key))
+            is com.nocte.tv.notices.NoticeGoes.Series ->
+                runCatching { UUID.fromString(goes.id) }.getOrNull()?.let { open(Title(it, Kind.SERIES, goes.name)) }
+            com.nocte.tv.notices.NoticeGoes.Updates -> {
+                AjustesOpening.onUpdates()
+                goTo(Place.SETTINGS)
+            }
+            is com.nocte.tv.notices.NoticeGoes.App -> com.nocte.tv.apps.AppCatalog.launch(this, goes.name)
+        }
+    }
+
     /**
-     * Sonando ahora over whatever shows, from the status corner's music (any place's top): Back comes back there. Música
-     * opens it inside itself instead (MusicaScreen gives its own).
+     * Sonando ahora over whatever shows, from the status corner's music (any place's top): Back comes back there. In Música
+     * itself it is [openMusic]'s.
      */
     private fun openNowPlaying() {
         push(Layer.Music(nowPlaying = true, alone = true))
@@ -805,20 +988,53 @@ class MainActivity : ComponentActivity(), BenchHost {
         MusicHub.pause()
     }
 
+    /** A game over whatever shows; music gives way to it as to a video. */
+    private fun openGame(launch: Launch) {
+        takeOver()
+        quietMusic()
+        gaming = launch
+    }
+
+    /**
+     * A page of Música, or what plays, over the page it was opened from (Música's own, Buscar, Mi lista): the cover pressed
+     * becomes it, and Back goes back to its card. A name in what plays that is the page under it goes back to that one
+     * ([openedFromPlaying]), so the two never pile up.
+     */
+    private fun openMusic(view: MusicView) {
+        val last = pages.takeLast(2).map { entry -> (entry.layer as? Layer.Music)?.view }
+        val (under, top) = last.takeIf { it.size == 2 } ?: listOf(null, null)
+        if (under != null && top != null && openedFromPlaying(listOf(under, top), view).size == 1) pop()
+        else push(if (view == MusicView.Playing) Layer.Music(nowPlaying = true, alone = true) else Layer.Music(alone = true, opening = view))
+    }
+
     /** A trailer over whatever shows; music that plays gives way to it (its own audio focus). */
     private fun openTrailer(ask: TrailerAsk) {
+        takeOver()
         quietMusic()
         trailer = ask
     }
 
     /** A pódcast's episode watched over whatever shows: what plays gives way to it (its own sound too, Ver vídeo's). */
     private fun openEpisodeVideo(ask: EpisodeVideoAsk) {
+        takeOver()
         quietMusic()
         trailer = null
         episodeVideo = ask
     }
 
+    /**
+     * What plays, or a game, is about to take the whole screen: it fades in over what shows, which draws until it is whole
+     * ([takesOver]); in the place of something that already had it, at once.
+     */
+    private fun takeOver() {
+        taking = !wholeOver
+    }
+
+    /** The whole screen's, as it comes ([takeOver]). */
+    private fun Modifier.takesOver(): Modifier = comesOver(taking) { taking = false }
+
     private fun play(id: UUID, start: Int) {
+        takeOver()
         // Its watched mark is Jellyfin's again once it plays, not one a card's menu set before
         Marked.forgetPlayed(id)
         // Music gives way to a video (its audio focus would stop it; this stops it before the video's first frame), and
@@ -831,6 +1047,7 @@ class MainActivity : ComponentActivity(), BenchHost {
 
     /** A channel of En directo put on (one of a broadcaster's app opens in it before this: ui/LiveParts.kt's openApp). */
     private fun watchLive(channel: Channel) {
+        takeOver()
         quietMusic()
         trailer = null
         episodeVideo = null
@@ -840,30 +1057,60 @@ class MainActivity : ComponentActivity(), BenchHost {
     /** The player closes: Inicio and the pages load again (progress, Seguir viendo). */
     private fun leavePlayer() {
         playerPerson = null
+        playerGuide = null
+        playerAsk = 0
         playing = null
         playback = null
         refresh++
     }
 
-    /** The rail's place over the pages: the bottom layer's, Inicio's under a page opened from Inicio. */
+    /** [work] while [source] is on (Ajustes › Fuentes), stopped as it is switched off and started again as it comes back. */
+    private suspend fun whileOn(source: Source, work: suspend () -> Unit) {
+        snapshotFlow { Sources.on(source) }.collectLatest { on -> if (on) work() }
+    }
+
+    /** The place a page belongs to: the bottom layer's, Inicio's under a page opened from Inicio. */
     private fun placeOf(layer: Layer): Place = when (layer) {
         Layer.Search, Layer.Ask, is Layer.Typed -> Place.SEARCH
         Layer.MyList -> Place.MY_LIST
         Layer.Settings -> Place.SETTINGS
         is Layer.Grid -> layer.shelf.place()
-        Layer.Live, is Layer.Guide -> Place.LIVE
+        Layer.Live, is Layer.Guide, Layer.EditChannels -> Place.LIVE
         is Layer.Music -> Place.MUSIC
         Layer.Games -> Place.GAMES
-        is Layer.Page, is Layer.People, Layer.AllApps -> Place.HOME
-        is Layer.Resumen -> Place.SETTINGS
+        is Layer.Page, is Layer.People, is Layer.Mini, Layer.AllApps -> Place.HOME
+        is Layer.Resumen, Layer.Perfil -> Place.SETTINGS
     }
 
     private fun open(title: Title) {
         push(Layer.Page(title))
     }
 
+    /** What a widget opens and where its mini app leads: each over it, so Back comes back to it. */
+    private val miniWays = com.nocte.tv.ui.MiniWays(show = { kind, feed -> push(Layer.Mini(kind, feed)) }, voice = { push(Layer.Ask) },
+        ask = { words -> push(Layer.Typed(words, ++phoneSearches)) }, guide = { channel -> push(Layer.Guide(channel)) })
+
+    /** What of [stack] a start after a failure opens again: its place, and a title of Jellyfin's over it. */
+    private fun rescueOf(stack: List<Layer>): Rescue.At? {
+        val place = stack.map(::placeOf).lastOrNull { it != Place.HOME }
+        val title = (stack.lastOrNull() as? Layer.Page)?.title?.id
+        return if (place == null && title == null) null else Rescue.At(place?.name, title)
+    }
+
+    /** Up again after a failure ([Rescue]): the page the household was on, unless they have already opened another. */
+    private fun comeBack(page: Rescue.At) {
+        if (pages.isNotEmpty() || playing != null || gaming != null || setupAgain != null) return
+        page.place?.let { name -> Place.entries.firstOrNull { it.name == name } }?.let { goTo(it) }
+        val id = page.title ?: return
+        val under = pages
+        lifecycleScope.launch {
+            val title = runCatching { NocteApp.of(this@MainActivity).server()?.titles(listOf(id))?.firstOrNull() }.getOrNull()
+            if (title != null && pages === under && playing == null && gaming == null) push(Layer.Page(title))
+        }
+    }
+
     /**
-     * A place of the rail: Inicio closes what is over it; any other opens over Inicio, in place of whatever
+     * A place of the dock: Inicio closes what is over it; any other opens over Inicio, in place of whatever
      * was open. False for the places not built yet.
      */
     private fun goTo(place: Place): Boolean {
@@ -871,7 +1118,8 @@ class MainActivity : ComponentActivity(), BenchHost {
             closePages()
             return true
         }
-        // A place of the rail is a screen of the rail's: Back there goes to the rail (back)
+        // A place whose source is off (Ajustes › Fuentes) is no place: nothing opens (Sources)
+        if (!Sources.placeOn(place) || place == Place.SEARCH && !com.nocte.tv.ui.searchOn()) return false
         val layer = when (place) {
             Place.SEARCH -> Layer.Search
             Place.MY_LIST -> Layer.MyList
@@ -885,7 +1133,8 @@ class MainActivity : ComponentActivity(), BenchHost {
         // what was over it closing. Ajustes composed ahead opens at once, unless it is to open on Aplicaciones or on a
         // place's libraries (a grid's Bibliotecas)
         val at = pages.indexOfFirst { it.layer == layer }
-        val ready = warm?.takeIf { layer == Layer.Settings && !AjustesOpening.forApps && !AjustesOpening.forLibraries }
+        val ready = warm?.takeIf { layer == Layer.Settings && !AjustesOpening.forApps && !AjustesOpening.forLibraries &&
+            !AjustesOpening.forCity && !AjustesOpening.forUpdates && !AjustesOpening.forEntry }
         warm = null
         when {
             at >= 0 -> changePages(pages.take(at + 1))
@@ -893,43 +1142,20 @@ class MainActivity : ComponentActivity(), BenchHost {
                 ready.opening.warm = false
                 changePages(pages + ready)
             }
-            else -> changePages(pages + entry(layer, top = true))
+            else -> changePages(pages + entry(layer))
         }
         return true
     }
 
     /**
-     * A place chosen with OK in the rail, [open] its way of opening it: the place's screen takes the focus on its own first
-     * element, as it does opening cold (the household, 29 December 2026: the focus left in the open rail «es totalmente
-     * erróneo»). The place on show, or one open under a page, opens anew so; Inicio as Home leaves it, on its first element
-     * with its rows at their first card.
-     */
-    private fun fromRail(place: Place, open: () -> Unit) {
-        if (place == Place.HOME) homePresses++
-        val before = pages
-        open()
-        val top = pages.lastOrNull() ?: return
-        if (top in before && placeOf(top.layer) == place) changePages(pages.dropLast(1) + entry(top.layer, top = true))
-    }
-
-    /**
-     * Back on [entry]'s screen, once the screen has nothing more of its own to close: a screen of the rail's (a place it
-     * opened) gives the focus to the rail, on its place (the household, 28 December 2026); any other page closes.
-     */
-    private fun back(entry: Entry) {
-        if (entry.top && entry.bar.wanted && entry === pages.lastOrNull() && rail.focus()) return
-        pop()
-    }
-
-    /**
      * Ajustes composed ahead while the focus rests on its button (look.md 13), unless it is open already; dropped as the
-     * focus leaves it. The bench's "aheadpage" off composes it as it opens, as before 17 December 2026.
+     * focus leaves it.
      */
     private suspend fun keepAjustesWarm() {
         // Not while an Ajustes closing is still fading out: going, it forgets what Ajustes read as it opened (the apps'
         // banners), which the one composed ahead has just read
         snapshotFlow {
-            AjustesOpening.near && Tuning.on("aheadpage") && pages.none { it.layer == Layer.Settings } &&
+            AjustesOpening.near && pages.none { it.layer == Layer.Settings } &&
                 leaving.none { it.layer == Layer.Settings }
         }.collect { wanted ->
             warm = if (wanted) warm ?: entry(Layer.Settings).also { it.opening.warm = true } else null
@@ -937,24 +1163,30 @@ class MainActivity : ComponentActivity(), BenchHost {
     }
 
     /** A page as the stack holds it: its own [id] (the same title may open twice), how much of it shows, its focus. */
-    private class Entry(val id: Long, val layer: Layer, val top: Boolean = false) {
-        /** 0 before it has come in, 1 whole, back to 0 as it closes ([PageHost]). */
-        val shown = Animatable(0f)
-        /** Whole on the screen: what lies under it no longer draws. */
+    private class Entry(val id: Long, val layer: Layer) {
+        /** Its coming in, and its going as it closes ([PageHost]). */
+        val arrival = Arrival()
+        /** Whole on the screen: what lies under it no longer draws ([hides]), or rests. */
         var opaque by mutableStateOf(false)
         /** The focus is somewhere in it. */
         var focused by mutableStateOf(false)
         val focus = FocusRequester()
-        /** Ajustes composes itself ahead and comes in once whole (PageOpening); the other pages as they are composed. */
-        val opening = PageOpening(ahead = layer == Layer.Settings)
         /**
-         * Its part in Nocte's rail (ui/TopMenu.kt): over every page but Tu resumen, tucked away past the screen's left edge
-         * under Ajustes, where Left on its sections brings it in. [top]: opened by the rail.
+         * Ajustes composes itself ahead and comes in once whole (PageOpening), and Juegos once it knows its first game;
+         * the other pages as they are composed.
          */
-        val bar = com.nocte.tv.ui.BarSlot(wanted = layer !is Layer.Resumen, tucked = layer == Layer.Settings)
+        val opening = PageOpening(ahead = layer == Layer.Settings || layer == Layer.Games, landed = false)
+        /** A widget's mini app, a card that stretches out of its widget and goes back into it ([CardWay]); none for a page. */
+        val way = (layer as? Layer.Mini)?.let { mini -> mini.feed.way(mini.kind) }
+        /** Nothing under it shows: a card has the desktop round it. */
+        val hides: Boolean get() = opaque && way == null
+        /** Whether the status corner shows over it: not over Tu resumen, nor over Ajustes' sheet and a widget's card, which stand alone. */
+        val corner = layer !is Layer.Resumen && layer != Layer.Settings && way == null
+        /** The bench's name for it, when the bench opened it: it says so once whole (NOCTE_READY place/...). */
+        var bench: String? = null
     }
 
-    private fun entry(layer: Layer, top: Boolean = false) = Entry(++entries, layer, top)
+    private fun entry(layer: Layer) = Entry(++entries, layer)
 
     /**
      * The stack becomes [next] ([PageHost]). Of the pages that leave it, the one that was on top is all that shows: it
@@ -963,10 +1195,12 @@ class MainActivity : ComponentActivity(), BenchHost {
      * evening of pages over pages never piles up on the TV's memory.
      */
     private fun changePages(next: List<Entry>) {
+        if (next.isNotEmpty()) com.nocte.tv.dream.Morning.giveUp()
         val kept = next.takeLast(MOST_PAGES)
         val coming = kept.lastOrNull()?.takeIf { it !in pages }
         val top = pages.drop(pages.indexOfLast { it in kept } + 1).lastOrNull()
         held = null
+        if (kept != pages) com.nocte.tv.ui.StatusCorner.pageChanged()
         if (top != null) {
             if (coming != null) held = top else leaving = leaving + top
         }
@@ -995,8 +1229,8 @@ class MainActivity : ComponentActivity(), BenchHost {
         stack.lastOrNull { placeOf(it.layer) != Place.HOME }?.let { placeOf(it.layer) } ?: Place.HOME
 
     /**
-     * A page as it comes and goes (look.md, rule 9), never a cut: it fades in over [Motion.PAGE_IN_MS] over what showed,
-     * which goes on drawing until it is whole ([Entry.opaque]); closed ([going]), it fades out over [Motion.PAGE_OUT_MS]
+     * A page as it comes and goes ([Arrival]), never a cut: it fades in over [Motion.PAGE_IN_MS] over what showed, landing,
+     * and that goes on drawing until it is whole ([Entry.opaque]); closed ([going]), it fades out over [Motion.PAGE_OUT_MS]
      * over the page under it, which draws again and takes the focus back at once, and then leaves the composition.
      */
     @Composable
@@ -1004,16 +1238,22 @@ class MainActivity : ComponentActivity(), BenchHost {
         LaunchedEffect(going) {
             if (going) {
                 entry.opaque = false
-                entry.shown.animateTo(0f, Motion.fade(Motion.PAGE_OUT_MS))
+                entry.way?.go() ?: entry.arrival.go()
                 leaving = leaving - entry
             } else {
                 // A page composed ahead comes in once opened and whole (PageOpening): Ajustes at once where it was whole
                 // before OK, else a moment after it, and never later than WHOLE_WAIT_MS
                 snapshotFlow { entry.opening.warm }.first { !it }
                 withTimeoutOrNull(WHOLE_WAIT_MS) { snapshotFlow { entry.opening.whole }.first { it } }
-                entry.shown.animateTo(1f, Motion.fade(Motion.PAGE_IN_MS))
-                entry.opaque = true
-                whole(entry)
+                Moves.quietly {
+                    val done = {
+                        entry.opaque = true
+                        whole(entry)
+                    }
+                    entry.way?.come(done) ?: entry.arrival.come(done)
+                }
+                entry.opening.landed = true
+                entry.bench?.let { Out.ready("place/$it") }
             }
         }
         // A closing page hands the focus to the one under it: the screens ask for it themselves as they show again
@@ -1024,18 +1264,17 @@ class MainActivity : ComponentActivity(), BenchHost {
             withFrameNanos {}
             if (entry.focused) runCatching { (pages.lastOrNull()?.focus ?: inicioFocus).requestFocus() }
         }
-        // The fade on the page's own draws, never a full-screen buffer it is drawn into each frame of the fade (pageFade)
+        // One picture of the page, over Inicio's own (inicioUnder): nothing of it shows through itself (fadesWhole)
         Box(Modifier
             .focusRequester(entry.focus)
             .onFocusChanged { entry.focused = it.hasFocus }
             .then(modifier)
-            .graphicsLayer {
-                alpha = entry.shown.value
-                compositingStrategy = pageFade
-            }) { content() }
+            .then(if (entry.way == null) Modifier.fadesWhole(entry.arrival) else Modifier)) {
+            if (entry.way == null) content() else CompositionLocalProvider(LocalCardWay provides entry.way, content = content)
+        }
     }
 
-    /** What opens over Inicio: Buscar, Mi lista, Ajustes, one of the rail's grids, a title's page, or someone's. */
+    /** What opens over Inicio: Buscar, Mi lista, Ajustes, one of the library's grids, a title's page, or someone's. */
     private sealed interface Layer {
         data object Search : Layer
         /** ¿Qué vemos? (Inicio's pill): Buscar, listening as it opens. */
@@ -1054,24 +1293,42 @@ class MainActivity : ComponentActivity(), BenchHost {
         /** Todas las apps (Inicio's Apps tile): every app on the TV in its section (ui/TodasLasApps.kt). */
         data object AllApps : Layer
         data class Guide(val start: String?) : Layer
+        /** A widget's mini app, over the desktop, on what Inicio feeds it. */
+        data class Mini(val kind: com.nocte.tv.ui.WidgetKind, val feed: com.nocte.tv.ui.MiniFeed) : Layer
+        /** Editar canales: the household's order (the numbers), hidden channels and groups, from Directo or Ajustes › Directo. */
+        data object EditChannels : Layer
         /** Tu resumen of a month or a year (its key, "2026-11"), opened from Ajustes › Inicio. */
         data class Resumen(val key: String) : Layer
+        /** Tu perfil: what the household watches, the last days or always; opened from Ajustes › Inicio. */
+        data object Perfil : Layer
         /**
          * Música (YouTube Music), opened on Sonando ahora with [nowPlaying]; [alone], Sonando ahora alone (the capsule's mark),
          * or the page [opening] alone (a card of Mi lista's music).
          */
-        data class Music(val nowPlaying: Boolean = false, val alone: Boolean = false, val opening: MusicView? = null) : Layer
+        data class Music(val nowPlaying: Boolean = false, val alone: Boolean = false, val opening: MusicView? = null) : Layer {
+            /** The one view it is: its tabs, a page of theirs, or what plays. */
+            val view: MusicView get() = opening ?: if (nowPlaying) MusicView.Playing else MusicView.Tabs
+        }
     }
 
     override fun onStart() {
         super.onStart()
+        // HOME never comes in as a key: back from another app, however long it was, the desktop's rest counts from now
+        Quiet.touch()
+        Rescue.showing = true
+        AjustesOpening.underPanel = { !wholeOver && !overAll && setupAgain == null && goTo(Place.SETTINGS) }
         playback?.foreground()
         freshAfterHours()
+        // The first time in the morning: Buenos días, where the desktop alone is to show (dream/Morning.kt)
+        com.nocte.tv.dream.Morning.start(this, free = route == Route.Inicio && pages.isEmpty() && playing == null && gaming == null &&
+            !overAll && setupAgain == null && rescued == null && benchPlace == null && intent?.hasExtra("screen") != true)
+        // In front again (the TV awake): the phone's page opened if Android kept the network from it till now
+        PhoneService.check()
     }
 
     /**
      * Back after four hours or more away (the TV asleep, another app in front), as Netflix does and Kodyfin did (Fresh
-     * after hours asleep): Inicio from its top, the focus on the first app as a press of Home leaves it, and its rows
+     * after hours asleep): Inicio from its top, the focus on the dock's first piece as a press of Home leaves it, and its rows
      * loaded again, Seguir viendo first. Never over what plays or waits paused, a game, a trailer or a pódcast's video,
      * nor over a first start's wizard.
      */
@@ -1079,7 +1336,7 @@ class MainActivity : ComponentActivity(), BenchHost {
         val since = stoppedAt ?: return
         stoppedAt = null
         val away = SystemClock.elapsedRealtime() - since
-        if (away < FRESH_AFTER_MS || playing != null || gaming != null || videoOver || setupAgain == false) return
+        if (away < FRESH_AFTER_MS || wholeOver || setupAgain == false) return
         Out.i("inicio: fresh after ${away / 3_600_000} h away")
         if (setupAgain == true) setupAgain = null
         closePages()
@@ -1093,8 +1350,12 @@ class MainActivity : ComponentActivity(), BenchHost {
      * on in the soundbar goes at once (sonos/Soundbar.kt).
      */
     override fun onStop() {
+        Rescue.showing = false
+        AjustesOpening.underPanel = null
         stoppedAt = SystemClock.elapsedRealtime()
+        com.nocte.tv.dream.Morning.left(this)
         playback?.background()
+        Opens.covered()
         if (Edition.SOUNDBAR) NocteApp.of(this).soundbar.left()
         super.onStop()
     }
@@ -1103,8 +1364,10 @@ class MainActivity : ComponentActivity(), BenchHost {
         super.onResume()
         isHome = Edition.HOME && com.nocte.tv.dev.DevProvider.homeEnabled(packageManager, packageName)
         NocteApp.of(this).bench.host = this
+        if (com.nocte.tv.dream.Morning.waiting) Opens.rest() else Opens.back()
         // A phone's keys come in as the remote's while Nocte is in front
         PhoneBridge.resumed(this)
+        if (Edition.HOME) lifecycleScope.launch { com.nocte.tv.system.AppFalls.look(applicationContext) }
     }
 
     override fun onPause() {
@@ -1130,37 +1393,73 @@ class MainActivity : ComponentActivity(), BenchHost {
 
         /** The longest a page composed ahead keeps the screen waiting once opened, whole or not (PageHost). */
         private const val WHOLE_WAIT_MS = 1_000L
+
+        /** The pages the bench may open by name ([openBenchPlace]). */
+        private val BENCH_PLACES = mapOf(
+            "peliculas" to Place.MOVIES, "series" to Place.SERIES, "anime" to Place.ANIME, "milista" to Place.MY_LIST,
+            "directo" to Place.LIVE, "ajustes" to Place.SETTINGS, "juegos" to Place.GAMES, "musica" to Place.MUSIC,
+            "buscar" to Place.SEARCH,
+        )
     }
 
     override fun onDestroy() {
         autopilot.cancel()
         recorder.release()
         com.nocte.tv.quick.QuickHooks.release(this)
+        com.nocte.tv.ui.look.Opening.drop(this)
         super.onDestroy()
     }
 
-    private fun vsyncNs(): Long = (1e9 / (display?.refreshRate ?: 60f)).toLong()
+    private fun refreshHz(unknown: Float): Float = Older.display(this)?.refreshRate ?: unknown
+
+    private fun vsyncNs(): Long = (1e9 / refreshHz(60f)).toLong()
+
+    /**
+     * The bench's page over Inicio, as the dock opens it (Buscar with words, as a phone's): what a page plan walks
+     * (tools/tvspike.py fluidity). It says NOCTE_READY place/<name> once whole (PageHost).
+     */
+    private fun openBenchPlace(name: String) {
+        if (name.startsWith("buscar:")) {
+            replacePages(Layer.Typed(name.removePrefix("buscar:"), ++phoneSearches))
+        } else if (name == "guia") {
+            // The guide over Directo, as its Guía opens it on the first channel
+            if (!goTo(Place.LIVE)) return
+            push(Layer.Guide(null))
+        } else {
+            val place = BENCH_PLACES[name] ?: run {
+                Out.w("bench: no place $name")
+                return
+            }
+            if (!goTo(place)) return
+        }
+        pages.lastOrNull()?.bench = name
+    }
 
     /** "walk:<plan>:<ms>:<tap|hold>": the walk from the screen's first focusable item, frames recorded. */
     override fun run(plan: String): Boolean {
         if (autopilot.running) return false
         val parsed = Plan.parse(plan, rows) ?: return false
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        runCatching { focusStart.requestFocus() }
+        // Inicio's walks start from its first item; a page's (the bench's place) from where its focus stands
+        if (pages.isEmpty()) runCatching { focusStart.requestFocus() }
         handler.postDelayed({
             val video = playback?.player?.videoDecoderCounters?.also { it.ensureUpdated() }
             val renderedBefore = video?.renderedOutputBufferCount ?: 0
             val droppedBefore = video?.droppedBufferCount ?: 0
             recorder.start()
+            com.nocte.tv.bench.Work.start(parsed.count)
             benchStarted = System.currentTimeMillis()
             Out.i("bench: ${route.name} $plan started")
-            autopilot.run(parsed) { keys, ms ->
+            autopilot.run(parsed, onKey = com.nocte.tv.bench.Work::key) { keys, ms ->
                 val frames = recorder.stop(vsyncNs())
+                val work = com.nocte.tv.bench.Work.stop(keys)
                 val result = JSONObject()
                     .put("screen", route.name).put("plan", parsed.name).put("interval_ms", parsed.intervalMs)
                     .put("hold", parsed.hold).put("keys", keys).put("ms", ms)
+                    .put("place", pages.lastOrNull()?.bench ?: "inicio")
                     .put("frames", frames.toJson())
-                    .put("refresh_hz", (display?.refreshRate ?: 0f).toDouble())
+                    .put("work", work)
+                    .put("refresh_hz", refreshHz(0f).toDouble())
                     .put("pss_kb", Debug.getPss())
                     .put("notes", JSONObject(notes.toString()))
                 playback?.player?.videoDecoderCounters?.let { counters ->
@@ -1188,7 +1487,7 @@ class MainActivity : ComponentActivity(), BenchHost {
             val frames = recorder.stop(vsyncNs())
             val result = JSONObject().put("screen", route.name).put("plan", "remote")
                 .put("ms", System.currentTimeMillis() - benchStarted).put("frames", frames.toJson())
-                .put("refresh_hz", (display?.refreshRate ?: 0f).toDouble()).put("pss_kb", Debug.getPss())
+                .put("refresh_hz", refreshHz(0f).toDouble()).put("pss_kb", Debug.getPss())
             Out.result(this, "bench", result)
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             "frames ${frames.count}"
@@ -1196,3 +1495,6 @@ class MainActivity : ComponentActivity(), BenchHost {
         else -> "unknown"
     }
 }
+
+/** How often Según la hora's variant is looked at again. */
+private const val LOOK_EVERY_MS = 60_000L

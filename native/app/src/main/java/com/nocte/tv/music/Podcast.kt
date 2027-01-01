@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -179,10 +178,6 @@ sealed interface EpisodeDay {
                 else -> Day(day.dayOfMonth, day.monthValue, day.year.takeIf { it != today.year })
             }
         }
-
-        /** A day's start in [zone] (ms), for the shots and the tests. */
-        internal fun start(year: Int, month: Int, day: Int, zone: ZoneId): Long =
-            LocalDate.of(year, month, day).atStartOfDay(zone).toInstant().toEpochMilli()
     }
 }
 

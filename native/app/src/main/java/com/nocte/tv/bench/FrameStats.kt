@@ -1,5 +1,6 @@
 package com.nocte.tv.bench
 
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.FrameMetrics
@@ -25,6 +26,7 @@ class FrameSummary(frames: List<FrameSample>, private val vsyncNs: Long) {
     val count = frames.size
     private val totals = frames.map { it.total }.sorted()
     private val ui = frames.map { it.ui }.sorted()
+    private val renderThread = frames.map { it.renderThread }.sorted()
     private val gpu = frames.map { it.gpu }.filter { it > 0 }.sorted()
     val janky = frames.count { it.deadline > 0 && it.total > it.deadline }
     val spanMs: Double = if (frames.size < 2) 0.0 else (frames.last().intendedVsync - frames.first().intendedVsync) / 1e6
@@ -47,6 +49,8 @@ class FrameSummary(frames: List<FrameSample>, private val vsyncNs: Long) {
         .put("total_max", ms(totals.lastOrNull() ?: 0))
         .put("ui_p50", ms(percentile(ui, 50.0)))
         .put("ui_p95", ms(percentile(ui, 95.0)))
+        .put("rt_p50", ms(percentile(renderThread, 50.0)))
+        .put("rt_p95", ms(percentile(renderThread, 95.0)))
         .put("gpu_p50", ms(percentile(gpu, 50.0)))
         .put("gpu_p95", ms(percentile(gpu, 95.0)))
         .put("janky", janky)
@@ -93,10 +97,11 @@ class FrameRecorder(private val window: Window) {
         val sample = FrameSample(
             intendedVsync = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP),
             total = metrics.getMetric(FrameMetrics.TOTAL_DURATION),
-            deadline = metrics.getMetric(FrameMetrics.DEADLINE),
+            // Android tells a frame's deadline and its GPU's time from Android 12 on
+            deadline = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) metrics.getMetric(FrameMetrics.DEADLINE) else 0L,
             ui = ui,
             renderThread = render,
-            gpu = metrics.getMetric(FrameMetrics.GPU_DURATION),
+            gpu = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) metrics.getMetric(FrameMetrics.GPU_DURATION) else 0L,
         )
         synchronized(lock) { frames.add(sample) }
     }

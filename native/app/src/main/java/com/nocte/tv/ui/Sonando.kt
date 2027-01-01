@@ -1,32 +1,25 @@
 package com.nocte.tv.ui
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,17 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -53,7 +41,6 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nocte.tv.R
@@ -65,53 +52,60 @@ import com.nocte.tv.music.Lyrics
 import com.nocte.tv.music.MusicHub
 import com.nocte.tv.music.MusicLikes
 import com.nocte.tv.music.Song
-import com.nocte.tv.ui.look.Cinema
-import com.nocte.tv.ui.look.EmptyState
+import com.nocte.tv.ui.look.CoverFrame
+import com.nocte.tv.ui.look.GLASS_RADIUS
 import com.nocte.tv.ui.look.Gaps
-import com.nocte.tv.ui.look.IconAction
+import com.nocte.tv.ui.look.CoverStrip
+import com.nocte.tv.ui.look.GroupButton
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.nocte.tv.ui.look.Icons
+import com.nocte.tv.ui.look.LYRIC_GAP
+import com.nocte.tv.ui.look.LYRIC_AT
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import com.nocte.tv.ui.look.LoadingMark
 import com.nocte.tv.ui.look.LocalCovered
-import com.nocte.tv.ui.look.LocalLook
 import com.nocte.tv.ui.look.Look
+import com.nocte.tv.ui.look.Lyric
+import com.nocte.tv.ui.look.LyricLine
+import com.nocte.tv.ui.look.LyricRoom
 import com.nocte.tv.ui.look.MarkSize
 import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.MusicGrid
+import com.nocte.tv.ui.look.NothingState
 import com.nocte.tv.ui.look.Page
-import com.nocte.tv.ui.look.PageEmpty
 import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.PageHead
+import com.nocte.tv.ui.look.STATES_TOP
 import com.nocte.tv.ui.look.SelectChip
+import com.nocte.tv.ui.look.SoundingName
+import com.nocte.tv.ui.look.Space
 import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.cinemaFocus
 import com.nocte.tv.ui.look.cinemaSurface
-import com.nocte.tv.ui.look.GLASS_RADIUS
-import com.nocte.tv.ui.look.rememberListPivot
-import com.nocte.tv.ui.look.rememberPageShade
+import com.nocte.tv.ui.look.fadingEdges
+import com.nocte.tv.ui.look.rememberFocusGlide
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
 
-private enum class SonandoPane(val label: Int) { LYRICS(R.string.music_lyrics), QUEUE(R.string.music_queue) }
+private enum class SonandoPane(val label: Int, val icon: ImageVector) {
+    LYRICS(R.string.music_lyrics, MusicIcons.lyrics), QUEUE(R.string.music_queue, Icons.rows)
+}
 
-// Sonando ahora's places, in board pixels: the column of what plays at the left, at the gutter (its picture as wide as
-// it, the bar and the buttons spread under it from end to end), its panel at the right ([PagePanel])
-internal const val SONANDO_SIDE = 440
-/** A YouTube episode's column (its picture 16:9): wider, so its six buttons keep their room. */
+// Sonando ahora's places are the kit's (MusicGrid, board 25): what plays in its column at the left, and beside it, straight
+// on the ground, what goes with it
+/** A YouTube episode's column (its picture 16:9): wider, so its six controls have their room. */
 internal const val SONANDO_WIDE = 520
-/** From the column to the panel: the panel where an album's page has it ([MUSIC_PANEL_X]). */
-internal const val SONANDO_PANEL_GAP = MUSIC_PANEL_X - GUTTER - SONANDO_SIDE
-/** The column under the picture: the bar the grid's gap under it, its times under the bar, the buttons under them. */
-internal const val SONANDO_BAR_GAP = PageGrid.CONTENT_GAP
-internal const val SONANDO_TIMES_GAP = Gaps.KEYS
-internal const val SONANDO_BUTTONS_GAP = Gaps.CARDS
-/** A line of the lyrics, centred: a sheet's title, read from the sofa. */
-private val LYRIC = Type.sheetTitle.copy(textAlign = TextAlign.Center)
 
 /**
- * Sonando ahora: the song (a station's, an episode's their own: ui/MusicaRadio.kt, ui/MusicaPodcast.kt) on its cover's
- * light, the rail at the left; its cover, its name, its artists and album (each with a page of its own a link: Up from
- * the controls, OK opens it through [onOpen], the music going on), the bar and its times, and Anterior, Pausa, Siguiente,
- * Detener and, signed in, Me gusta; at the right on a glass panel the lyrics (synced ones follow the song, the line that
- * plays lit) or what comes next (OK plays it). Back goes back where it was opened; the music goes on.
+ * Sonando ahora (board 25): the song (a station's, an episode's their own: ui/MusicaRadio.kt, ui/MusicaPodcast.kt) in its
+ * column at the left, its cover's light on the ground round it: its cover, its name with the bars of what plays, its
+ * artists and album (each with a page of its own a link: Up from the bar, OK opens it through [onOpen], the music going
+ * on), the bar and its times, and Detener, Anterior, Pausa, Siguiente and, signed in, Me gusta; beside it, straight on the
+ * ground, the lyrics (synced ones follow the song, the line that plays large) or what comes next (OK plays it). Back goes
+ * back where it was opened; the music goes on.
  */
 @Composable
 internal fun SonandoScreen(onBack: () -> Unit, onOpen: (MusicView) -> Unit = {}) {
@@ -125,34 +119,49 @@ internal fun SonandoScreen(onBack: () -> Unit, onOpen: (MusicView) -> Unit = {})
 }
 
 /**
- * Sonando ahora's page (a song's, a station's, an episode's), in Nocte's matte glass, on the scaffold's [Page]: [cover]'s
- * light full screen under the page's shade, its frost the glass of the panel, the controls' discs and the bar's groove;
- * [keys] on every key pressed. Its head is [MusicPageHead], its column and panel under it. The rail and the corner's
- * clock are drawn once over every screen, never here.
+ * Sonando ahora's page (a song's, a station's, an episode's), on the scaffold's [Page]: the plain ground with [cover]'s
+ * light ([MusicGround], its [seed] where it has no picture); [keys] on every key pressed; the focus on [first] (Pausa) as
+ * the page comes. Its column is [SonandoColumn], what goes with it [Beside] it. The rail and the corner's clock are drawn
+ * once over every screen, never here.
  */
 @Composable
-internal fun SonandoCanvas(cover: String?, outside: Boolean, first: FocusRequester, keys: (KeyEvent) -> Boolean,
+internal fun SonandoCanvas(cover: String?, outside: Boolean, seed: String?, first: FocusRequester, keys: (KeyEvent) -> Boolean,
                            content: @Composable BoxScope.() -> Unit) {
-    val look = LocalLook.current
     val covered = LocalCovered.current
-    // The page's shade (the scaffold's): the page draws once it is there, never a frame bright before it
-    val shade = rememberPageShade(look)
-    // Whether the page's content has come: Page composes it once its shade is made (a few frames late at a cold start)
-    var there by remember { mutableStateOf(false) }
     // The focus on [first] (Pausa) as the page comes, and again as what covered it closes
-    LaunchedEffect(covered, there) {
-        if (covered || !there) return@LaunchedEffect
+    LaunchedEffect(covered) {
+        if (covered) return@LaunchedEffect
         awaitFrame()
         runCatching { first.requestFocus() }
     }
-    Page(Modifier
-        .drawWithContent { if (shade != null) drawContent() }
-        .background(look.ground)
-        .onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && keys(event) },
-        canvas = { MusicLight(cover, outside) }) {
-        // The page's content has come (Page composes it once its shade is made): the first focus can land
-        LaunchedEffect(Unit) { there = true }
-        content()
+    Page(Modifier.onPreviewKeyEvent { event -> event.type == KeyEventType.KeyDown && keys(event) },
+        canvas = { MusicGround(cover, outside, seed) }, shade = false, content = content)
+}
+
+/**
+ * What plays, at the page's left (board 25): its [picture], [w] by [h], the loader over it while its sound is fetched
+ * ([loading]); under it its [name] after its moving bars, in [lines] lines at most, and its [line]; then its [bar] with its
+ * times (a station's, that it is live), and its [buttons], one strip ([CoverStrip]): Up from them goes to
+ * [up], Right from the last to [right].
+ */
+@Composable
+internal fun SonandoColumn(name: String, loading: Boolean, picture: @Composable BoxScope.() -> Unit, line: @Composable () -> Unit,
+                           bar: @Composable () -> Unit, buttons: List<GroupButton>, w: Int = MusicGrid.COVER, h: Int = w, lines: Int = 1,
+                           up: FocusRequester? = null, right: FocusRequester? = null) {
+    Column(Modifier.offset(GUTTER.dp, MusicGrid.TOP.dp).width(w.dp)) {
+        CoverFrame(w, h = h) {
+            picture()
+            LoadingMark(loading, Modifier.matchParentSize(), MarkSize.LARGE, halo = Look.Player.knobShadow)
+        }
+        Spacer(Modifier.height(MusicGrid.NAME_GAP.dp))
+        SoundingName(name, MusicHub.playing, lines = lines)
+        // Clear of the name's feet, for the ring round a link in it
+        Spacer(Modifier.height(MusicGrid.LINE_GAP.dp))
+        line()
+        Spacer(Modifier.height(MusicGrid.BAR_GAP.dp))
+        bar()
+        Spacer(Modifier.height(MusicGrid.BUTTONS_GAP.dp))
+        CoverStrip(buttons, up, right)
     }
 }
 
@@ -182,7 +191,7 @@ private fun SonandoContent(onBack: () -> Unit, onOpen: (MusicView) -> Unit) {
         // The song's Me gusta where no answer said it (the lyrics' own says it, when they are asked rather than kept)
         MusicLikes.read(context, now.id)
     }
-    SonandoCanvas(song?.cover, outside = false, first = playButton, keys = { event ->
+    SonandoCanvas(song?.cover, outside = false, seed = song?.key, first = playButton, keys = { event ->
         when (event.key) {
             Key.Back -> {
                 onBack()
@@ -196,75 +205,50 @@ private fun SonandoContent(onBack: () -> Unit, onOpen: (MusicView) -> Unit) {
     }) {
         if (song == null) {
             PageHead(stringResource(R.string.music_now_playing))
-            PageEmpty(stringResource(R.string.music_nothing_playing), icon = MusicIcons.note)
+            NothingState(MusicIcons.note, stringResource(R.string.music_nothing_playing), Modifier.offset(GUTTER.dp, STATES_TOP.dp))
             return@SonandoCanvas
         }
-        // Its name at the head, its artists and album under it: those with a page of their own open it (the household's
-        // "entrar al artista"), on the head's line
+        // Its artists and album under its name: those with a page of their own open it (the household's "entrar al artista")
         val parts = remember(song) { songParts(song) { view -> open(view) } }
-        MusicPageHead(stringResource(R.string.music_now_playing), song.title,
-            listOfNotNull(song.byline.takeIf { it.isNotEmpty() }, song.album?.name).joinToString(" · "),
-            links = if (parts.none { it.open != null }) null else ({
-                LinkLine(parts, Type.pageLine, PageGrid.HEAD_W, linkFocus, onFirst = { linkThere = it }, lines = 1)
-            }))
-        Column(Modifier.offset(GUTTER.dp, MUSIC_PAGE_TOP.dp).width(SONANDO_SIDE.dp)) {
-            Box(Modifier.size(SONANDO_SIDE.dp)) {
-                MusicCover(song.cover, PAGE_COVER_ASK, Modifier.size(SONANDO_SIDE.dp).clip(RoundedCornerShape(MUSIC_COVER_RADIUS.dp)),
-                    seed = song.key)
-                // The song being fetched (its sound resolved, the first bytes): the mark over its cover
-                LoadingMark(MusicHub.loading, Modifier.size(SONANDO_SIDE.dp), MarkSize.LARGE, Cinema.text, halo = Look.Player.knobShadow)
-            }
-            Spacer(Modifier.height(SONANDO_BAR_GAP.dp))
-            // The bar (the track, the accent played): Left and Right on it go back and on, Up to the first name that opens
-            // a page (the artist's, where they have one), Down to Pausa
+        SonandoColumn(song.title, MusicHub.loading, picture = {
+            MusicCover(song.cover, PAGE_COVER_ASK, Modifier.matchParentSize(), seed = song.key)
+        }, line = {
+            if (MusicHub.songFailed) BasicText(stringResource(R.string.music_failed), style = Type.cardLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else LinkLine(parts, MusicGrid.COVER, linkFocus, onFirst = { linkThere = it })
+        }, bar = {
+            // Left and Right on it go back and on, Up to the first name that opens a page (the artist's, where they have
+            // one), Down to Pausa
             MusicBar(time, bar, up = linkFocus.takeIf { linkThere }, down = playButton)
-            Spacer(Modifier.height(SONANDO_TIMES_GAP.dp))
-            MusicTimes(time)
-            Spacer(Modifier.height(SONANDO_BUTTONS_GAP.dp))
-            // The buttons spread under the bar from end to end (the household, 10 December 2026: the bar «no cubre todos
-            // los botones de abajo quedando el like fuera»): Anterior, Pausa, Siguiente, Detener and Me gusta. Pausa is one
-            // button for Pausa and Reproducir, as the video player's, so nothing moves as it pauses (the
-            // household's photo, 9 December 2026: a pill with the word grew with Reproducir and pressed Detener narrow).
-            // Up from any of them goes to the bar.
-            val toBar = Modifier.focusProperties { up = bar }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                IconAction(stringResource(R.string.music_previous), MusicIcons.previous, onClick = { MusicHub.previous() },
-                    modifier = Modifier.focusProperties { left = FocusRequester.Cancel }.then(toBar), first = true)
-                IconAction(stringResource(if (MusicHub.playing) R.string.music_pause else R.string.music_play),
-                    if (MusicHub.playing) Icons.pause else Icons.play, onClick = { MusicHub.toggle() },
-                    modifier = Modifier.focusRequester(playButton).then(toBar))
-                IconAction(stringResource(R.string.music_next), Icons.skip, onClick = { MusicHub.next() }, modifier = toBar)
-                IconAction(stringResource(R.string.music_stop), MusicIcons.stop, onClick = {
-                    MusicHub.stop()
-                    onBack()
-                }, modifier = toBar)
-                // Me gusta last; signed in alone (a station's screen has none). It comes with the row, or fades in where the
-                // account was read after the row came, its place kept meanwhile so nothing moves; signed out, the four
-                // others spread over its place
-                val canLike = MusicLikes.account == true
-                val likeShown by animateFloatAsState(if (canLike) 1f else 0f, Motion.fade(), label = "like")
-                if (canLike || likeShown > .01f) LikeButton(song.id, Modifier.graphicsLayer {
-                    alpha = likeShown
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }.then(toBar))
-                else if (MusicLikes.account == null) Spacer(Modifier.size(MUSIC_ICON.dp))
-            }
-        }
-        // The panel: Letra and A continuación, a choice of two (SelectChip), each focused shows its pane
-        PagePanel({
+        }, up = bar, buttons = listOfNotNull(
+            // Detener, Anterior, Pausa, Siguiente and Me gusta, Pausa in the middle. Pausa is one button for Pausa and Reproducir, as the video
+            // player's, so nothing moves as it pauses. Up from any of them goes to the bar.
+            GroupButton(MusicIcons.stop, stringResource(R.string.music_stop)) {
+                MusicHub.stop()
+                onBack()
+            },
+            GroupButton(MusicIcons.previous, stringResource(R.string.music_previous)) { MusicHub.previous() },
+            pauseButton(MusicHub.on, playButton),
+            GroupButton(Icons.skip, stringResource(R.string.music_next)) { MusicHub.next() },
+            // Me gusta last, signed in alone; there while the account is still being read, so nothing moves as it comes
+            likeButton(song.id).takeIf { MusicLikes.account != false },
+        ))
+        // Beside it, Letra and A continuación, a choice of two (SelectChip), each focused shows its pane; Left from the
+        // first goes back to Pausa
+        Beside({
             Row(horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-                SonandoPane.entries.forEach { each ->
-                    SelectChip(stringResource(each.label), on = each == pane, onClick = { pane = each },
-                        onFocused = { if (it) pane = each })
+                SonandoPane.entries.forEachIndexed { index, each ->
+                    SelectChip(stringResource(each.label), on = each == pane, tab = true, onClick = { pane = each },
+                        modifier = if (index == 0) Modifier.focusProperties { left = playButton } else Modifier,
+                        onFocused = { if (it) pane = each }, icon = each.icon)
                 }
             }
         }) {
             when (pane) {
-                SonandoPane.LYRICS -> LyricsPane(lyrics, lyricsHeard, time.position)
+                SonandoPane.LYRICS -> LyricsPane(lyrics, lyricsHeard, time)
                 SonandoPane.QUEUE -> QueuePane()
             }
         }
-        LikeNote()
+        SayLikes()
     }
 }
 
@@ -283,16 +267,22 @@ private fun songParts(song: Song, open: (MusicView) -> Unit): List<LinePart> =
         })
     })
 
+/** Pausa, or Reproducir where it is not [on]: one button for both, a song's, a station's and an episode's, the page's first focus. */
+@Composable
+internal fun pauseButton(on: Boolean, focus: FocusRequester): GroupButton =
+    GroupButton(if (on) Icons.pause else Icons.play, stringResource(if (on) R.string.music_pause else R.string.music_play),
+        Modifier.focusRequester(focus)) { MusicHub.toggle() }
+
 /**
- * Me gusta (YouTube Music's, music/MusicLikes.kt), an icon button as its neighbours: the kit's thumb, lit while the song
- * is in «Canciones que te gustan» (a mark given is told by its light); OK puts it there or takes it out at once.
+ * Me gusta (YouTube Music's, music/MusicLikes.kt): the heart, full while the song is in «Canciones que te gustan»; OK puts it
+ * there or takes it out at once.
  */
 @Composable
-private fun LikeButton(id: String, modifier: Modifier) {
+private fun likeButton(id: String): GroupButton {
     val context = LocalContext.current
     val liked = MusicLikes.liked(id)
-    IconAction(stringResource(if (liked) R.string.music_like_remove else R.string.music_like_add),
-        Icons.thumb, onClick = { MusicLikes.toggle(context, id) }, modifier = modifier, on = liked)
+    return GroupButton(if (liked) Icons.heartFull else Icons.heart, stringResource(if (liked) R.string.music_like_given else R.string.music_like_add),
+        on = liked) { if (MusicLikes.account == true) MusicLikes.toggle(context, id) }
 }
 
 /**
@@ -300,7 +290,7 @@ private fun LikeButton(id: String, modifier: Modifier) {
  * ([CardMenus.say]), gone by itself.
  */
 @Composable
-private fun LikeNote() {
+private fun SayLikes() {
     val menus = LocalCardMenus.current
     val words = stringResource(R.string.music_like_failed)
     val refusals = MusicLikes.refusals
@@ -314,86 +304,98 @@ private fun LikeNote() {
 }
 
 /**
- * The lyrics: synced ones line by line, the one that plays lit and kept a third of the way down as the song goes (the
- * song moves them: the household's way to sing along; at once with Menos animaciones); plain ones whole, Up and Down
- * along them in the app's glide, the pane's surface and ring while it has the focus. While they are asked ([heard] not
- * yet), the loading mark; where there are none, a sentence. Whose they are at the foot.
+ * The lyrics, straight on the ground, in the middle of their column (the kit's [LyricLine]): synced ones line by line, the one
+ * that plays large and always in the same place, the middle of the screen, those sung going up from it and those to come under
+ * it as the song goes (the song moves them: the household's way to sing along; at once with Menos animaciones); plain ones
+ * whole, Up and Down along them in the app's glide, in a row's
+ * light while they have the focus. While they are asked ([heard] not yet), the loading mark; where there are none, a
+ * sentence. Whose they are under their last line.
  */
 @Composable
-private fun BoxScope.LyricsPane(lyrics: Lyrics?, heard: Boolean, position: Long) {
-    val list = rememberLazyListState()
+private fun LyricsPane(lyrics: Lyrics?, heard: Boolean, time: MusicTime) {
     if (lyrics == null) {
-        if (heard) EmptyState(stringResource(R.string.music_no_lyrics_title), onGlass = false, line = stringResource(R.string.music_no_lyrics),
-            icon = MusicIcons.lyrics)
-        else LoadingMark(true, Modifier.matchParentSize())
+        val at = Modifier.padding(top = LYRICS_TOP.dp)
+        if (heard) NothingState(MusicIcons.lyrics, stringResource(R.string.music_no_lyrics_title), at,
+            line = stringResource(R.string.music_no_lyrics))
+        else LoadingMark(true, Modifier.fillMaxSize())
         return
     }
-    val playing = if (lyrics.synced) Lrc.at(lyrics.lines, position) else -1
+    val list = rememberLazyListState()
+    val room = remember(lyrics) { LyricRoom() }
+    // The line that plays, read four times a second: the pane composes again only as the line changes
+    val playing by remember(lyrics, time) {
+        derivedStateOf { if (lyrics.synced) Lrc.at(lyrics.lines, time.position) else -1 }
+    }
     LaunchedEffect(playing) {
         if (playing < 0) return@LaunchedEffect
-        val at = (playing - 3).coerceAtLeast(0)
-        if (Motion.less) list.scrollToItem(at) else list.animateScrollToItem(at)
+        // The lines never change height, so the way there is exact, one of two lines by its middle too; one out of sight (the
+        // pane opening mid-song, a jump along the bar) is simply there
+        fun line() = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == playing }
+        val seen = line()
+        if (seen == null) list.scrollToItem(playing)
+        val now = seen ?: snapshotFlow { line() }.filterNotNull().first()
+        val way = now.offset + now.size / 2f
+        if (seen == null || Motion.less) list.scrollBy(way) else list.animateScrollBy(way, Motion.turn())
     }
     val scope = rememberCoroutineScope()
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    Column(Modifier.fillMaxSize()) {
-        // Plain lyrics take the focus, and Up and Down go along them; at their top Up goes back to the chips
-        LazyColumn(state = list,
-            modifier = Modifier.fillMaxWidth().weight(1f)
-                .then(if (lyrics.synced) Modifier else Modifier
-                    .onFocusChanged { focused = it.isFocused }
-                    .drawBehind { cinemaSurface(GLASS_RADIUS.dp.toPx(), p.value) }
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (event.key) {
-                            Key.DirectionDown -> {
-                                scope.launch { list.animateScrollBy(240f, Motion.glide()) }
-                                true
-                            }
-                            Key.DirectionUp -> {
-                                if (!list.canScrollBackward) return@onPreviewKeyEvent false
-                                scope.launch { list.animateScrollBy(-240f, Motion.glide()) }
-                                true
-                            }
-                            else -> false
-                        }
-                    }
-                    .focusable())
-                .panelFade(list),
-            contentPadding = PaddingValues(start = 18.dp, top = 10.dp, end = 18.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-            itemsIndexed(lyrics.lines) { index, line ->
-                val now = index == playing
-                val past = lyrics.synced && index < playing
-                // The line that plays comes up whole (its opacity alone, a fade's time); the rest stay quieter
-                val alpha by animateFloatAsState(if (now || !lyrics.synced) 1f else if (past) .38f else .6f, Motion.fade(), label = "line")
-                // Each line wraps inside the panel, centred in it
-                BasicText(line.text.ifEmpty { "♪" }, style = LYRIC, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillParentMaxWidth().graphicsLayer { this.alpha = alpha })
+    val p = rememberFocusGlide()
+    // Plain lyrics take the focus, and Up and Down go along them; at their top Up goes back to the chips
+    val reading = if (lyrics.synced) Modifier else Modifier
+        .onFocusChanged { p.focus(it.isFocused) }
+        .drawBehind { cinemaSurface(GLASS_RADIUS.dp.toPx(), p.value) }
+        .onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (event.key) {
+                Key.DirectionDown -> {
+                    scope.launch { list.animateScrollBy(READ_STEP, Motion.glide()) }
+                    true
+                }
+                Key.DirectionUp -> {
+                    if (!list.canScrollBackward) return@onPreviewKeyEvent false
+                    scope.launch { list.animateScrollBy(-READ_STEP, Motion.glide()) }
+                    true
+                }
+                else -> false
             }
         }
-        lyrics.source?.let {
-            Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-            BasicText(it, style = Type.note.copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = MUSIC_LIST_PAD.dp))
+        .focusable()
+    // Synced ones run down to the screen's foot; plain ones stand in a row's light, clear of its foot
+    val foot = if (lyrics.synced) 0 else PageGrid.BOTTOM
+    // The synced ones' first and last lines reach the middle too
+    LazyColumn(state = list, modifier = Modifier.padding(top = LYRICS_TOP.dp, bottom = foot.dp).then(reading).fillMaxSize()
+        .fadingEdges(list, LYRICS_FADE.dp),
+        contentPadding = PaddingValues(start = LYRICS_SIDE.dp, top = (if (lyrics.synced) LYRIC_AT else LYRICS_SIDE).dp, end = LYRICS_SIDE.dp,
+            bottom = (if (lyrics.synced) PageGrid.H / 2 else PageGrid.BOTTOM).dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(LYRIC_GAP.dp)) {
+        itemsIndexed(lyrics.lines) { index, line ->
+            LyricLine(line.text.ifEmpty { "♪" }, when {
+                !lyrics.synced -> Lyric.PLAIN
+                index == playing -> Lyric.NOW
+                index < playing -> Lyric.SUNG
+                else -> Lyric.COMING
+            }, room, Modifier.fillParentMaxWidth())
+        }
+        lyrics.source?.let { source ->
+            item { BasicText(source, Modifier.padding(top = Space.S16.dp), style = Type.note, maxLines = 1) }
         }
     }
 }
+
+/** The lyrics under their chips, how far they fade into their ends, their air at the sides, and a press along plain ones (board pixels). */
+private const val LYRICS_TOP = Space.S32
+private const val LYRICS_FADE = 140
+private const val LYRICS_SIDE = Space.S48
+private const val READ_STEP = 240f
 
 /** What comes next: the queue from the song that plays on, OK plays one. */
 @Composable
 private fun QueuePane() {
     val queue = MusicHub.queue
-    val at = MusicHub.index
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = at.coerceAtLeast(0))
-    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberListPivot(96.dp, list = list)) {
-        LazyColumn(state = list, modifier = Modifier.fillMaxSize().panelFade(list),
-            contentPadding = PaddingValues(horizontal = MUSIC_LIST_PAD.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-            itemsIndexed(queue, key = { index, song -> "${song.id}#$index" }) { index, song ->
-                SongLine(song, null, Modifier, showCover = true, onClick = { MusicHub.skipTo(index) })
-            }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = MusicHub.index.coerceAtLeast(0))
+    BesideList(list, Modifier.padding(top = MUSIC_LIST_TOP.dp)) {
+        itemsIndexed(queue, key = { index, song -> "${song.id}#$index" }) { index, song ->
+            SongRow(song, null, onClick = { MusicHub.skipTo(index) })
         }
     }
 }

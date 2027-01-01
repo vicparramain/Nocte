@@ -97,6 +97,23 @@
     button.addEventListener('contextmenu', (event) => event.preventDefault());
   });
 
+  // Mando's two pads in one place: the arrows' and the numbers' (Directo's channels), the one last chosen kept
+  const pads = Array.from(document.querySelectorAll('[data-pad]'));
+  const padsShown = Array.from(document.querySelectorAll('[data-pad-of]'));
+  function pad(name) {
+    pads.forEach((button) => {
+      const on = button.dataset.pad === name;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    padsShown.forEach((shown) => { shown.hidden = shown.dataset.padOf !== name; });
+    try { localStorage.setItem('nocte.pad', name); } catch (e) { /* private mode */ }
+  }
+  pads.forEach((button) => button.addEventListener('click', () => pad(button.dataset.pad)));
+  let firstPad = 'arrows';
+  try { firstPad = localStorage.getItem('nocte.pad') || 'arrows'; } catch (e) { /* private mode */ }
+  pad(pads.some((button) => button.dataset.pad === firstPad) ? firstPad : 'arrows');
+
   // Escribir: words go to Buscar; a YouTube link offers its video and its name
   const shared = $('shared');
   function card(kind, title, buttons) {
@@ -384,6 +401,25 @@
     progress.hidden = true;
     if (kept === files.length && kept > 1) sendNote.textContent = W.sentGames.replace('%d', `${kept}`);
     else if (kept === files.length && kept === 1) sendNote.textContent = W.sentGame.replace('%s', last);
+  });
+
+  // A list for Directo: its address as pasted (a line's end taken out), its name and its guide's address, kept on the
+  // TV, which reads it at once; the fields emptied once it is there
+  const LISTED = { done: 'listAdded', address: 'listAddress', guide: 'listGuide', twice: 'listTwice', full: 'listFull' };
+  $('listForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const bare = (id) => $(id).value.replace(/[\r\n\t]+/g, '').trim();
+    const address = bare('listAddress');
+    if (!address) return;
+    const said = $('listSaid');
+    said.textContent = W.listSending;
+    try {
+      const answer = await api('/api/list', { address, name: $('listName').value.trim(), guide: bare('listGuide') });
+      said.textContent = W[LISTED[answer.list]] || W.failed;
+      if (answer.list === 'done') ['listAddress', 'listName', 'listGuide'].forEach((id) => { $(id).value = ''; });
+    } catch (e) {
+      said.textContent = ''; // said
+    }
   });
 
   let first = 'remote';

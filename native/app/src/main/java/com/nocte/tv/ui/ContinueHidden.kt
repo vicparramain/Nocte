@@ -51,9 +51,11 @@ internal object ContinueHidden {
     }
 
     /** Taken off now, at once for what is on show, in the file a moment later. */
-    fun hide(context: Context, title: Title, now: Long = System.currentTimeMillis() / 1000) {
+    fun hide(context: Context, title: Title, now: Long = System.currentTimeMillis() / 1000) = keep(context, Mark(keyOf(title), markerOf(title), now))
+
+    private fun keep(context: Context, mark: Mark) {
         val app = context.applicationContext
-        val next = synchronized(this) { hidden(load(app), Mark(keyOf(title), markerOf(title), now)).also { cards = it } }
+        val next = synchronized(this) { hidden(load(app), mark).also { cards = it } }
         version++
         writes.launch {
             runCatching {
@@ -75,6 +77,17 @@ internal object ContinueHidden {
 
     /** The tests' own: the next read is the file's. */
     internal fun forget() = synchronized(this) { cards = null }
+
+    /**
+     * «Sigue donde estabas»'s plate of music, of a channel or of a game, each the one left last of its [part] (a row's key): off the
+     * desktop until something of that part is played again, so no older one comes in its place.
+     */
+    fun hidePart(context: Context, part: String, now: Long = System.currentTimeMillis() / 1000) = keep(context, Mark(PART + part, "", now))
+
+    /** Whether [part]'s plate shows: never taken off, or something of it played since ([lastAt], in seconds). */
+    fun showsPart(cards: List<Mark>, part: String, lastAt: Long): Boolean = cards.none { it.key == PART + part && it.at >= lastAt }
+
+    private const val PART = "part:"
 
     /** The card's title: an episode's series (its next episode is the same card), a service's title by TMDb's id. */
     fun keyOf(title: Title): String {

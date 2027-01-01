@@ -1,8 +1,6 @@
 package com.nocte.tv.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,49 +14,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListPrefetchStrategy
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.nocte.tv.R
 import com.nocte.tv.Tuning
 import com.nocte.tv.daily.ComingDay
 import com.nocte.tv.daily.Upcoming
+import com.nocte.tv.jellyfin.Shelf
 import com.nocte.tv.jellyfin.AppCard
 import com.nocte.tv.jellyfin.Coming
 import com.nocte.tv.jellyfin.InicioRows
@@ -69,38 +48,48 @@ import com.nocte.tv.jellyfin.RowShape
 import com.nocte.tv.jellyfin.Server
 import com.nocte.tv.jellyfin.ShelfMark
 import com.nocte.tv.jellyfin.TileMark
+import com.nocte.tv.jellyfin.VideoMark
 import com.nocte.tv.jellyfin.Title
 import com.nocte.tv.jellyfin.spokenMinutes
 import com.nocte.tv.live.Channel
 import com.nocte.tv.live.LibraryArt
 import com.nocte.tv.live.Programme
 import com.nocte.tv.live.Schedule
-import com.nocte.tv.ui.look.Baked
+import com.nocte.tv.ui.look.givesWay
+import com.nocte.tv.ui.look.seenMark
+import com.nocte.tv.ui.look.RANKED_POSTER_H
+import com.nocte.tv.ui.look.RankedPoster
+import com.nocte.tv.ui.look.picture
 import com.nocte.tv.ui.look.CardBar
 import com.nocte.tv.ui.look.CardShape
 import com.nocte.tv.ui.look.CardWords
 import com.nocte.tv.ui.look.Cinema
+import com.nocte.tv.ui.look.CARD_WORDS_GAP
 import com.nocte.tv.ui.look.ContinueCard
+import com.nocte.tv.ui.look.StillCard
+import com.nocte.tv.ui.look.CardNumber
+import com.nocte.tv.ui.look.LineWays
+import com.nocte.tv.ui.look.cardRest
+import com.nocte.tv.ui.look.cardRim
+import com.nocte.tv.ui.look.footDrop
+import com.nocte.tv.ui.look.stillCardHeight
+import com.nocte.tv.ui.look.GenreArt
 import com.nocte.tv.ui.look.Grow
 import com.nocte.tv.ui.look.Home
-import com.nocte.tv.ui.look.Icons
-import com.nocte.tv.ui.look.Ink
 import com.nocte.tv.ui.look.LightRow
 import com.nocte.tv.ui.look.LocalLook
 import com.nocte.tv.ui.look.Look
 import com.nocte.tv.ui.look.MadeCover
-import com.nocte.tv.ui.look.Motion
 import com.nocte.tv.ui.look.RowHeading
 import com.nocte.tv.ui.look.RowPivot
 import com.nocte.tv.ui.look.ServiceTile
+import com.nocte.tv.ui.look.CARD_RADIUS
 import com.nocte.tv.ui.look.Space
-import com.nocte.tv.ui.look.TitleCard
-import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.cinemaFocus
 import com.nocte.tv.ui.look.cinemaRing
 import com.nocte.tv.ui.look.focusRise
 import com.nocte.tv.ui.look.nudge
 import com.nocte.tv.ui.look.pressed
+import com.nocte.tv.ui.look.rememberFocusGlide
 import java.time.LocalDate
 
 /**
@@ -127,21 +116,35 @@ internal fun shelfKind(row: MediaRowData): ShelfKind = when {
 private val POSTER = CardShape.POSTER
 /** A square cover of the shelves (Seguir escuchando): Música's covers (CardShape.MUSIC), their size and corners. */
 private val COVER = CardShape.MUSIC
-/** A cover's words under it, as every card's with words (PosterCard's): 20 under its picture, its name and its line. */
-private const val COVER_WORDS_GAP = 20
+/** A cover's words under it, as every card's with words (PosterCard's): 18 under its picture, its name and its line. */
+private const val COVER_WORDS_GAP = CARD_WORDS_GAP
 private const val COVER_WORDS_H = 28 + 26
 
-/** A shelf's cards' height: the continue cards', else the cards' frames (their picture and 6 px round it), a cover's words. */
-private fun cardsHeight(kind: ShelfKind) = when (kind) {
-    ShelfKind.CONTINUE -> Cinema.CW_H
-    ShelfKind.POSTERS -> POSTER.h + 2 * Cinema.PAD
+/**
+ * A shelf's cards' height: the cards' frames (their picture and 6 px round it), and the words under a landscape card
+ * ([stillCardHeight]), a cover and a [ranked] poster.
+ */
+private fun cardsHeight(kind: ShelfKind, ranked: Boolean) = when (kind) {
+    ShelfKind.CONTINUE -> Cinema.CW_H + 2 * Cinema.PAD
+    ShelfKind.TITLES -> stillCardHeight(Cinema.TILE_W) + Cinema.PAD
+    ShelfKind.POSTERS -> (if (ranked) RANKED_POSTER_H else POSTER.h + Cinema.PAD) + Cinema.PAD
     ShelfKind.COVERS -> COVER.h + Cinema.PAD + COVER_WORDS_GAP + COVER_WORDS_H
     else -> Cinema.TILE_H + 2 * Cinema.PAD
 }
 
 /** A shelf from its heading to the next one's; none for a row still waiting to be filled, which takes no room. */
 internal fun shelfHeight(row: MediaRowData): Int =
-    if (row.pending) 0 else Home.HEADING_H + Home.ROW_TOP + cardsHeight(shelfKind(row)) + Home.ROW_BOTTOM + Home.SHELF_TAIL
+    if (row.pending) 0 else Home.HEADING_H + rowTop(shelfKind(row)) + cardsHeight(shelfKind(row), row.ranked) + Home.ROW_BOTTOM + Home.SHELF_TAIL
+
+/**
+ * The room between a shelf's heading and its cards' frames: the boards' heading-to-picture ([CardShape.titleToCards]) less
+ * the heading's box and the frame's own room round the picture ([Cinema.PAD]): 16:9 cards 58 under the heading's top.
+ */
+private fun rowTop(kind: ShelfKind): Int = when (kind) {
+    ShelfKind.CONTINUE, ShelfKind.TITLES, ShelfKind.TILES -> CardShape.LAND.titleToCards - Home.HEADING_H - Cinema.PAD
+    ShelfKind.COVERS -> CardShape.COVER.titleToCards - Home.HEADING_H - Cinema.PAD
+    else -> Home.ROW_TOP
+}
 
 /**
  * A title's picture on a 16:9 card: a landscape row's own; on a poster row its backdrop at the card's size (Jellyfin's
@@ -161,6 +164,9 @@ internal fun cardBackdrop(url: String): String = when {
 
 private val TMDB_SIZE = Regex("/t/p/[a-z0-9]+/")
 
+/** A row's cards composed ahead as the column brings it near: those in sight, a poster row's six and one more. */
+private const val ROW_AHEAD = 7
+
 /**
  * One of Inicio's shelves (HomeActivity's rows of the shelves box): its heading, every row's ([RowHeading]), with its
  * note and while it holds the focus where it stands ("2 de 5", read where it is drawn: a move along the row recomposes
@@ -178,25 +184,28 @@ internal fun HomeShelf(row: MediaRowData, focus: RowFocus, at: () -> Int?, open:
     val kind = shelfKind(row)
     Column(modifier.fillMaxWidth().height(shelfHeight(row).dp)) {
         ShelfHeading(row, at)
-        Spacer(Modifier.height(Home.ROW_TOP.dp))
-        val rowState = rememberLazyListState()
+        Spacer(Modifier.height(rowTop(kind).dp))
+        // As the column brings a row near, its cards in sight are composed ahead with it, between frames, rather than in
+        // the frame it comes into sight (Compose's own: the first two)
+        val rowState = rememberLazyListState(prefetchStrategy = remember { LazyListPrefetchStrategy(ROW_AHEAD) })
         HomeReset(home, rowState)
-        // The title cards' frames hold 6 px of room round their picture: the pictures start at the shelves' edge
-        val lead = if (kind == ShelfKind.CONTINUE) Cinema.EDGE else Cinema.EDGE - Cinema.PAD
-        val gap = (if (kind == ShelfKind.CONTINUE) Cinema.GAP else Cinema.GAP - 2 * Cinema.PAD).dp
+        // The cards' frames hold 6 px of room round their picture: the pictures start at the shelves' edge, Seguir viendo's
+        // the boards' 32 apart
+        val lead = Cinema.EDGE - Cinema.PAD
+        val gap = ((if (kind == ShelfKind.CONTINUE) Cinema.CW_GAP else Cinema.GAP) - 2 * Cinema.PAD).dp
         val density = LocalDensity.current
         val pivot = remember(lead, density) { RowPivot(with(density) { lead.dp.toPx() }) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
             LightRow(state = rowState,
-                modifier = Modifier.fillMaxWidth().height(cardsHeight(kind).dp).then(focus.row(list = rowState)),
+                modifier = Modifier.fillMaxWidth().height(cardsHeight(kind, row.ranked).dp).then(focus.row(list = rowState)),
                 contentPadding = PaddingValues(start = lead.dp, end = lead.dp),
                 horizontalArrangement = Arrangement.spacedBy(gap),
-                verticalAlignment = Alignment.CenterVertically) {
+                verticalAlignment = Alignment.Top) {
                 itemsIndexed(row.titles, key = { _, title -> title.id }) { index, title ->
                     // Where the card stands: taken off by its menu it fades out there, the rest closing up along a glide
                     // (Motion's); before the focused one it fades as it slides past the shelves' edge
                     val place = Modifier
-                        .animateItem(fadeInSpec = null, placementSpec = Motion.glide(), fadeOutSpec = Motion.fade())
+                        .then(givesWay())
                         .leavingFade(rowState, index, gap)
                     val focusing = focus.card(index, row.titles.size)
                         .focusProperties { canFocus = open() }
@@ -211,15 +220,16 @@ internal fun HomeShelf(row: MediaRowData, focus: RowFocus, at: () -> Int?, open:
                         ShelfKind.CONTINUE -> ContinueShelfCard(title, card, held, focused) { onClick(title) }
                         ShelfKind.TILES -> ServiceTile(title.name, (title.special as? TileMark)?.let { tileCount(it) },
                             onClick = { onClick(title) }, modifier = card, onFocused = focused,
-                            art = title.art?.takeIf { Tuning.on("pictures") }?.let { url ->
+                            art = genreOf(title)?.let { genre -> { GenreArt(genre, Modifier.matchParentSize(), tile = true) } } ?: title.art?.takeIf { Tuning.on("pictures") }?.let { url ->
                                 { ShelfPicture(url, Server.TILE_W, Server.TILE_H, Modifier.matchParentSize()) }
                             })
                         ShelfKind.COVERS -> CoverCard(title.name, (title.special as? ShelfMark)?.subtitle, onClick = { onClick(title) },
                             modifier = place, focus = focusing, onLongClick = held, onFocused = focused) {
                             ShelfPicture(title.art, COVER_REQUEST, COVER_REQUEST, Modifier.matchParentSize(), plainCoverOf(title))
                         }
-                        // Top 10 as Netflix shows it: the place in large figures before each poster
-                        ShelfKind.POSTERS -> if (row.ranked) RankedShelfCard(index + 1, title, card, held, focused) { onClick(title) }
+                        // Top 10: each poster with its place under it (Brisa's board 17)
+                        ShelfKind.POSTERS -> if (row.ranked) RankedTitleCard(index + 1, title, card, onLongClick = held,
+                                onFocused = focused) { onClick(title) }
                             else PosterShelfCard(row, title, card, held, focused) { onClick(title) }
                         ShelfKind.TITLES -> TitleShelfCard(row, title, live, now, card, held, focused) { onClick(title) }
                     }
@@ -228,6 +238,9 @@ internal fun HomeShelf(row: MediaRowData, focus: RowFocus, at: () -> Int?, open:
         }
     }
 }
+
+/** The genre a tile of Explorar por género opens; null for any other card. */
+internal fun genreOf(title: Title?): String? = ((title?.special as? TileMark)?.shelf as? Shelf.Genre)?.name
 
 /** A cover's picture is asked for at Música's cards' size, as the preload does (CardShape.COVER). */
 private const val COVER_REQUEST = 360
@@ -239,16 +252,19 @@ private const val COVER_REQUEST = 360
  */
 @Composable
 private fun ShelfHeading(row: MediaRowData, at: () -> Int?) {
-    val index = at()
-    val note = listOfNotNull(row.note,
-        index?.takeIf { row.titles.size > 1 }?.let { stringResource(R.string.shelf_position, it + 1, row.titles.size) },
-        row.caption?.takeIf { index != null }).joinToString("  ·  ")
-    RowHeading(row.title, Modifier.padding(horizontal = Cinema.EDGE.dp), note = note, spark = row.spark)
+    // The note is made where it composes (RowHeading's note): a press along the row composes that note alone, never the
+    // heading round it
+    val resources = LocalContext.current.resources
+    val count = row.titles.size
+    RowHeading(row.title, Modifier.padding(horizontal = Cinema.EDGE.dp), spark = row.spark, at = at, of = count, note = {
+        listOfNotNull(row.note, row.caption?.takeIf { at() != null }).joinToString("  ·  ")
+    })
 }
 
 /**
- * Seguir viendo's card (HomeActivity.fillContinue): its picture and how far along, its name and where the household is;
- * a service's card keeps its service's logo on its picture, and its picture (Watch Next's, its title in it).
+ * Seguir viendo's card: the kit's plate ([ContinueCard]), its picture and how far along, at its right
+ * its name and where the household is; a service's card keeps its service's logo on its picture, and its picture (Watch
+ * Next's, its title in it).
  */
 @Composable
 private fun ContinueShelfCard(title: Title, modifier: Modifier, onLongClick: (() -> Unit)?, onFocused: (Boolean) -> Unit,
@@ -259,13 +275,13 @@ private fun ContinueShelfCard(title: Title, modifier: Modifier, onLongClick: (()
     ContinueCard(title.name, continueLine(title), onClick = onClick, modifier = modifier, progress = progress,
         onLongClick = onLongClick, onFocused = onFocused) {
         ShelfPicture(title.art, Server.LANDSCAPE_W, Server.LANDSCAPE_H, Modifier.matchParentSize(), coverOf(title))
-        app?.let { ServiceMark(it.logo, it.serviceName, Modifier.padding(start = Space.S12.dp, top = Space.S12.dp)) }
+        app?.let { CardServiceMark(it.logo, it.serviceName) }
     }
 }
 
 /** Where the household is in a title of Seguir viendo: "T1 · E4 · quedan 23 min", "Siguiente · T3 · E1", "Netflix · quedan 1 h". */
 @Composable
-private fun continueLine(title: Title): String? {
+internal fun continueLine(title: Title): String? {
     val episode = if (title.season != null && title.episode != null)
         stringResource(R.string.season_episode, title.season, title.episode) else null
     val left = title.remainingMinutes?.takeIf { Marked.played(title.id) == null }?.let { stringResource(R.string.left, spokenMinutes(it)) }
@@ -280,9 +296,10 @@ private fun continueLine(title: Title): String? {
 }
 
 /**
- * A title card of the shelves (HomeActivity.makeTitleCard): its 16:9 picture, its name with the focus; a channel of
- * Ahora en directo shows what is on (else its tone) with its mark, and how far along; a title of the household's
- * services carries its service's logo, a title watched the quiet tick (not Próximamente's, whose next is on its way).
+ * A landscape card of the shelves, the kit's ([StillCard]): its 16:9 picture, its name and its line under it; a channel
+ * of Ahora en directo shows what is on (else its face) with its mark, how far along, and under it the programme and
+ * «La 1 · hasta las 22:30»; a title of the household's services carries its service's logo, a title watched its mark (not
+ * Próximamente's, whose next is on its way).
  */
 @Composable
 private fun TitleShelfCard(row: MediaRowData, title: Title, live: LiveNow?, now: Long, modifier: Modifier, onLongClick: (() -> Unit)?,
@@ -290,19 +307,47 @@ private fun TitleShelfCard(row: MediaRowData, title: Title, live: LiveNow?, now:
     val channel = (title.special as? LiveMark)?.let { live?.channel(it.channel) }
     if (channel != null && live != null) {
         val on = Schedule.now(live.guide[channel.key], now)
-        TitleCard(on?.let { fullTitle(it) } ?: channel.name, onClick = onClick, modifier = modifier,
-            progress = on?.let { Schedule.progress(it, now) } ?: 0f, onFocused = onFocused) {
-            ChannelCardArt(channel, on, live.apps)
+        val number = live.number(channel.key)
+        StillCard(on?.let { fullTitle(it) } ?: channel.name, null, onClick = onClick, modifier = modifier,
+            progress = on?.let { Schedule.progress(it, now) } ?: 0f, ways = on?.let { untilWays(number, channel.name, it.stop) },
+            onFocused = onFocused) {
+            ChannelCardArt(channel, on, live.apps, number)
         }
         return
     }
     val progress = title.progress?.takeIf { Marked.played(title.id) == null } ?: 0f
-    TitleCard(captionOf(title), onClick = onClick, modifier = modifier, progress = progress, onLongClick = onLongClick,
-        onFocused = onFocused) {
+    StillCard(captionOf(title), stillLine(title), onClick = onClick, modifier = modifier, progress = progress,
+        onLongClick = onLongClick, onFocused = onFocused) {
         ShelfPicture(shelfArt(row, title), Server.LANDSCAPE_W, Server.LANDSCAPE_H, Modifier.matchParentSize(), coverOf(title))
         CardCorner(title, seen = row.key != InicioRows.UPCOMING)
         if (row.key == InicioRows.UPCOMING) title.coming?.let { ComingChip(it) }
     }
+}
+
+/**
+ * What is on a channel, under its card's name: «12 · Océano · hasta las 22:30» (Brisa's board 19), its number first.
+ * Where it does not fit, whole parts go, never the hour: the number first (it is on the picture), then «hasta las»
+ * («Planeta Salvaje · 22:10»); last of all the channel's name ends in an ellipsis.
+ */
+@Composable
+private fun untilWays(number: Int?, channel: String, stop: Long): LineWays {
+    val hour = java.time.Instant.ofEpochSecond(stop).atZone(java.time.ZoneId.systemDefault()).hour
+    val clock = clockOf(stop)
+    val until = stringResource(if (hour == 1) R.string.live_until_one else R.string.live_until, clock)
+    return LineWays(listOfNotNull(listOfNotNull(number?.toString(), channel, until).takeIf { number != null },
+        listOf(channel, until), listOf(channel, clock)), squeezed = 0)
+}
+
+/**
+ * A landscape card's line under its name: another part's item's own (a game's console), a video's channel and length,
+ * else a title's year and first genre.
+ */
+@Composable
+private fun stillLine(title: Title): String? = when (val special = title.special) {
+    is ShelfMark -> special.subtitle
+    is VideoMark -> listOfNotNull(special.author, (special.durationMs / 60_000L).toInt().takeIf { it > 0 }?.let { spokenMinutes(it) })
+        .joinToString(" · ").ifEmpty { null }
+    else -> listOfNotNull(title.year?.toString(), title.genres.firstOrNull()).joinToString(" · ").ifEmpty { null }
 }
 
 /**
@@ -312,143 +357,52 @@ private fun TitleShelfCard(row: MediaRowData, title: Title, live: LiveNow?, now:
 @Composable
 private fun PosterShelfCard(row: MediaRowData, title: Title, modifier: Modifier, onLongClick: (() -> Unit)?,
                             onFocused: (Boolean) -> Unit, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p by cinemaFocus(focused)
+    val glide = rememberFocusGlide()
+    val p by glide
     val surface = LocalLook.current.surface
     val progress = title.progress?.takeIf { Marked.played(title.id) == null } ?: 0f
     Box(modifier
-        .pressed(onClick, onLongClick) { focused = it; onFocused(it) }
+        .pressed(onClick, onLongClick) { glide.focus(it); onFocused(it) }
         .size((POSTER.w + 2 * Cinema.PAD).dp, (POSTER.h + 2 * Cinema.PAD).dp)
-        .graphicsLayer { focusRise(p, Grow.CARD) }
-        .drawWithContent { drawContent(); cinemaRing((POSTER.radius + Cinema.PAD).dp.toPx(), p) }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(POSTER.w.dp, POSTER.h.dp).clip(RoundedCornerShape(POSTER.radius.dp)).background(surface)) {
+        .graphicsLayer { focusRise(p, Grow.CARD, POSTER.side) }
+        .drawWithContent {
+            cardRest(POSTER.radius.dp.toPx(), p, Cinema.PAD.dp.toPx())
+            drawContent()
+            cinemaRing((POSTER.radius + Cinema.PAD).dp.toPx(), p)
+        }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(POSTER.w.dp, POSTER.h.dp).picture(POSTER.radius.dp)) {
             ShelfPicture(title.art, Server.POSTER_W, Server.POSTER_H, Modifier.matchParentSize(), coverOf(title))
+            if (progress > 0f) CardBar(progress)
             CardCorner(title, seen = row.key != InicioRows.UPCOMING)
             if (row.key == InicioRows.UPCOMING) title.coming?.let { ComingChip(it) }
-            if (progress > 0f) CardBar(progress)
+            Spacer(Modifier.matchParentSize().drawBehind { cardRim(POSTER.radius.dp.toPx()) })
         }
     }
 }
 
 /**
- * Top 10's card, as Netflix shows its ranking (the household, 13 December 2026: «la forma bonita de enseñar el top 10…
- * algo accesible, bonito y destacado como en netflix»; the tvOS look had its figures until that day): the place in large
- * figures of glass ([RankFigure]), the poster over their right side, as the shelves' posters with the focus (6 % larger,
- * the ring), the figures brighter. The whole card takes the focus, so the row settles with its figures at the shelves'
- * edge; a place of two figures (10) takes the room it needs.
+ * A title with its [place] in a ranking (Inicio's Top 10, Buscar's, Tu resumen's Tu top 5): the kit's poster with its place
+ * ([RankedPoster]): its picture, or its made cover, how far along, its corner's mark; under it its [name] and its [line],
+ * what the title is or what is left of it ([rankedLine]) where its row says nothing else. No [marks] where every title of it
+ * was watched (Tu resumen's); [look], the tones of a ground of its own.
  */
 @Composable
-internal fun RankedShelfCard(rank: Int, title: Title, modifier: Modifier, onLongClick: (() -> Unit)?, onFocused: (Boolean) -> Unit,
-                             onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p by cinemaFocus(focused)
-    val surface = LocalLook.current.surface
-    val progress = title.progress?.takeIf { Marked.played(title.id) == null } ?: 0f
-    val measurer = rememberTextMeasurer(cacheSize = 1)
-    val figure = remember(rank, measurer) { measurer.measure(rank.toString(), RANK_STYLE) }
-    val density = LocalDensity.current
-    val place = remember(rank, density) { with(density) { figurePlace(rank, RANK_SIZE.sp.toPx(), Cinema.PAD.dp.toPx()) } }
-    // The poster's frame begins its pad before its picture
-    val lane = with(density) { place.poster.toDp() } - Cinema.PAD.dp
-    val frame = (POSTER.w + 2 * Cinema.PAD).dp
-    val high = (POSTER.h + 2 * Cinema.PAD).dp
-    Box(modifier
-        .pressed(onClick, onLongClick) { focused = it; onFocused(it) }
-        .size(lane + frame, high)) {
-        RankFigure(figure, place.x) { p }
-        Box(Modifier
-            .align(Alignment.CenterEnd)
-            .size(frame, high)
-            .graphicsLayer { focusRise(p, Grow.CARD) }
-            .drawWithContent { drawContent(); cinemaRing((POSTER.radius + Cinema.PAD).dp.toPx(), p) }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(POSTER.w.dp, POSTER.h.dp).clip(RoundedCornerShape(POSTER.radius.dp)).background(surface)) {
-                ShelfPicture(title.art, Server.POSTER_W, Server.POSTER_H, Modifier.matchParentSize(), coverOf(title))
-                CardCorner(title, seen = true)
-                if (progress > 0f) CardBar(progress)
-            }
-        }
+internal fun RankedTitleCard(place: Int, title: Title, modifier: Modifier = Modifier, name: String = title.name,
+                             line: String? = rankedLine(title), marks: Boolean = true, look: Look? = null, onLongClick: (() -> Unit)? = null,
+                             onFocused: (Boolean) -> Unit = {}, onClick: () -> Unit = {}) {
+    val progress = title.progress?.takeIf { marks && Marked.played(title.id) == null } ?: 0f
+    RankedPoster(place, name, line, onClick, modifier, progress, look = look, onLongClick = onLongClick, onFocused = onFocused) {
+        ShelfPicture(title.art, Server.POSTER_W, Server.POSTER_H, Modifier.matchParentSize(), coverOf(title))
+        if (marks) CardCorner(title, seen = true)
     }
 }
 
-/** Top 10's figures: Inter at 800, 440 px (the figures 320 high, three quarters of the poster's), pressed together. */
-private const val RANK_SIZE = 440
-private const val RANK_TRACKING = -.06f
-private val RANK_STYLE = Type.figures(RANK_SIZE, RANK_TRACKING)
-
-/** Where a place's figures are drawn in their card ([x], their text's left) and where its poster's picture begins ([poster]). */
-internal class FigurePlace(val x: Float, val poster: Float)
-
-/**
- * A place's figures laid by their own outlines, at [size] px: the first figure's ink at the card's picture edge ([pad]),
- * as a row's first picture is, and the poster over the last figure's right side by [RANK_OVERLAP] of its width, whatever
- * the figure (a 1's stem is at its right: laid by its advance, the poster hid it). Android puts half the letter spacing
- * before the first figure and half after each.
- */
-internal fun figurePlace(rank: Int, size: Float, pad: Float): FigurePlace {
-    val digits = rank.toString().map { it - '0' }
-    val unit = size / FIGURE_EM
-    val spacing = RANK_TRACKING * size
-    val x = pad - spacing / 2 - FIGURE_INK_START[digits.first()] * unit
-    var pen = x + spacing / 2
-    for (d in digits.dropLast(1)) pen += FIGURE_ADVANCE[d] * unit + spacing
-    val last = digits.last()
-    val inkEnd = pen + FIGURE_INK_END[last] * unit
-    val overlap = RANK_OVERLAP * (FIGURE_INK_END[last] - FIGURE_INK_START[last]) * unit
-    return FigurePlace(x, inkEnd - overlap)
-}
-
-/** How much of the last figure's width its poster covers, as Netflix's. */
-internal const val RANK_OVERLAP = .22f
-
-/**
- * Plus Jakarta Sans's figures at 800 (res/font/plus_jakarta_sans.ttf at wght 800, as [inter] sets it), in its units of
- * 1000 to the em: advances and ink.
- */
-private const val FIGURE_EM = 1000f
-private val FIGURE_ADVANCE = intArrayOf(700, 413, 596, 612, 662, 614, 604, 564, 633, 604)
-private val FIGURE_INK_START = intArrayOf(50, 25, 37, 27, 32, 36, 37, 27, 47, 37)
-private val FIGURE_INK_END = intArrayOf(650, 325, 547, 567, 632, 566, 567, 534, 587, 567)
-
-/** The figures' outline, all of it outside their edge. */
-private const val RANK_EDGE = 3
-/** How far the figures' layer reaches past the card on each side: the letter spacing and the outline. */
-private const val RANK_ROOM = 24
-/** The figures' light at rest; with their poster's focus, whole. */
-private const val RANK_REST = .78f
-private val RANK_RIM = Ink.full.copy(alpha = .62f)
-private val RANK_FILL = Brush.verticalGradient(listOf(Ink.full.copy(alpha = .56f), Ink.full.copy(alpha = .26f), Ink.full.copy(alpha = .05f)))
-
-/**
- * A place's figures as glass, the shelves' look (Vesper Home's glass: a sheen fading down inside a bright rim), standing on
- * their poster's foot: the rim stroked twice as wide and the body cut out of it, so it lies outside the figures' edge only
- * (a variable font's figures are contours that overlap: stroked whole, lines ran across their insides; the tvOS look's
- * figures, 9 December 2026), then the fill; in a layer of its own reaching [RANK_ROOM] past the card (cut to the card, a
- * figure's left side came out straight), drawn once and kept as the row glides; brighter as [lit] (the poster's focus).
- */
+/** What a title of a ranking is («Película · 2026»), or what is left of one begun («Quedan 36 min»). */
 @Composable
-private fun BoxScope.RankFigure(figure: TextLayoutResult, x: Float, lit: () -> Float) {
-    Spacer(Modifier
-        .matchParentSize()
-        .layout { measurable, constraints ->
-            val room = RANK_ROOM.dp.roundToPx()
-            val grown = measurable.measure(Constraints.fixed(constraints.maxWidth + 2 * room, constraints.maxHeight + 2 * room))
-            layout(constraints.maxWidth, constraints.maxHeight) { grown.place(-room, -room) }
-        }
-        .graphicsLayer {
-            compositingStrategy = CompositingStrategy.Offscreen
-            alpha = RANK_REST + (1f - RANK_REST) * lit()
-        }
-        .drawBehind {
-            val room = RANK_ROOM.dp.toPx()
-            val foot = room + (Cinema.PAD + POSTER.h).dp.toPx()
-            val at = Offset(room + x, foot - figure.firstBaseline)
-            // The layout's paint keeps the last draw's style: Fill named, or every frame after the first drew the body as
-            // a stroke too (the tvOS look's figures, 8 December 2026)
-            drawText(figure, color = RANK_RIM, topLeft = at, drawStyle = Stroke(2 * RANK_EDGE.dp.toPx()))
-            // Its colour never shows: DstOut takes its alpha alone
-            drawText(figure, color = Ink.full, topLeft = at, drawStyle = Fill, blendMode = BlendMode.DstOut)
-            drawText(figure, brush = RANK_FILL, topLeft = at, drawStyle = Fill)
-        })
+private fun rankedLine(title: Title): String? {
+    val left = title.remainingMinutes?.takeIf { title.progress != null && Marked.played(title.id) == null }
+    return if (left != null) stringResource(R.string.left, spokenMinutes(left)).replaceFirstChar { it.uppercase() }
+        else coverOf(title).line
 }
 
 /** A title card's words with the focus (Vesper Home's caption): its name, an episode's numbers before it. */
@@ -460,35 +414,41 @@ private fun captionOf(title: Title): String {
     return listOfNotNull(episode, title.name).joinToString(" · ")
 }
 
-/** What a channel's card shows: what is on with the channel's mark in its corner, else its tone with the mark in the middle. */
+/**
+ * What a channel's card shows (Brisa's board 19): what is on with the channel's mark at its top right, where a service's
+ * stands, else its tone with the mark in the middle; its number at the top left either way ([CardNumber]; on a
+ * plate in the plate's own ink).
+ */
 @Composable
-private fun BoxScope.ChannelCardArt(channel: Channel, on: Programme?, apps: LiveApps) {
+internal fun BoxScope.ChannelCardArt(channel: Channel, on: Programme?, apps: LiveApps, number: Int?) {
     val art = on?.art?.takeIf { Tuning.on("pictures") }
     if (art != null) {
         ShelfPicture(artAt(art, Server.LANDSCAPE_W, Server.LANDSCAPE_H), Server.LANDSCAPE_W, Server.LANDSCAPE_H, Modifier.matchParentSize())
         ChannelMark(channel, apps, side = 40, radius = 10, letters = 14,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = Space.S12.dp, top = Space.S12.dp))
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = CARD_MARK_IN.dp, top = CARD_MARK_IN.dp))
+        number?.let { CardNumber(it) }
     } else {
-        val scale = LocalDensity.current.density
-        val tone = remember(channel.tone, scale) { Baked.liveTone(channel.tone, Cinema.TILE_W, Cinema.TILE_H, scale) }
-        Image(tone, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.matchParentSize())
-        ChannelMark(channel, apps, side = 60, radius = 14, letters = 20, modifier = Modifier.align(Alignment.Center))
+        // The channel itself, its logo the card's subject above the name on its foot (Directo's cards' face)
+        ChannelFace(channel, apps, Cinema.TILE_W, Cinema.TILE_H, CARD_RADIUS.dp, Modifier.matchParentSize(),
+            room = Cinema.TILE_H - CAPTION_ROOM, number = number)
     }
 }
 
-/** A title of the household's services: its service's logo top left; a title watched: the quiet tick there instead. */
+/** The foot of a card its name takes (TitleCardFace's caption): a channel's logo stands above it. */
+private const val CAPTION_ROOM = Space.S48
+
+/** A title of the household's services: its service's logo at its top right; a title watched: its mark there instead. */
 @Composable
 private fun BoxScope.CardCorner(title: Title, seen: Boolean) {
     val mark = title.elsewhere
     when {
-        mark != null -> ServiceMark(mark.logo, mark.serviceName, Modifier.padding(start = Space.S12.dp, top = Space.S12.dp))
-        seen && Seen.of(title) -> Spacer(Modifier.padding(start = Space.S12.dp, top = Space.S12.dp).size(SEEN_SIDE.dp)
-            .drawBehind { seenTick() })
+        mark != null -> CardServiceMark(mark.logo, mark.serviceName)
+        seen && Seen.of(title) -> Spacer(Modifier.matchParentSize().drawBehind { seenMark() })
     }
 }
 
 /**
- * When what a card of Próximamente brings comes, low on its picture, one chip (look.md: words on a picture): "T2 · E7 ·
+ * When what a card of Próximamente brings comes, at its picture's top left as every tag (Brisa's board 17), one chip (look.md: words on a picture): "T2 · E7 ·
  * 16 DIC", "T3 · MAÑANA", "HOY", a film's day alone, a season with no day yet its number alone. The household, 17 December
  * 2026: «en Próximos no me salen fechas»; the chip had gone with the tvOS cards on 13 December, the day left only in the
  * spotlight's words over the focused card, which still say it whole.
@@ -496,19 +456,27 @@ private fun BoxScope.CardCorner(title: Title, seen: Boolean) {
 @Composable
 private fun BoxScope.ComingChip(coming: Coming) {
     val words = comingChip(coming) ?: return
-    ArtChip(words, Modifier.align(Alignment.BottomStart).padding(start = Space.S12.dp, bottom = Space.S12.dp))
+    ArtChip(words, Modifier.align(Alignment.TopStart).padding(start = CARD_MARK_IN.dp, top = CARD_MARK_IN.dp))
 }
 
 /** The chip's words: the season ("T3") or the episode ("T2 · E7"), then the day (hoy, mañana, 16 dic, 2027); null for neither. */
 @Composable
-private fun comingChip(coming: Coming): String? {
-    val numbers = when {
-        coming.season <= 0 -> null
-        coming.opensSeason -> stringResource(R.string.upcoming_chip_season, coming.season)
-        else -> stringResource(R.string.season_episode, coming.season, coming.episode)
-    }
+private fun comingChip(coming: Coming): String? =
+    listOfNotNull(comingNumbers(coming), comingDay(coming.day)).joinToString(" · ").takeIf { it.isNotEmpty() }
+
+/** What of a series comes: a season («T3») or an episode («T2 · E7»); null for a film. */
+@Composable
+internal fun comingNumbers(coming: Coming): String? = when {
+    coming.season <= 0 -> null
+    coming.opensSeason -> stringResource(R.string.upcoming_chip_season, coming.season)
+    else -> stringResource(R.string.season_episode, coming.season, coming.episode)
+}
+
+/** A day to come, short: hoy, mañana, 16 dic, 2027; null for none known. */
+@Composable
+internal fun comingDay(day: Long?): String? {
     val months = stringArrayResource(R.array.months_short)
-    val day = when (val spoken = Upcoming.spoken(coming.day, LocalDate.now().toEpochDay())) {
+    return when (val spoken = Upcoming.spoken(day, LocalDate.now().toEpochDay())) {
         ComingDay.Today -> stringResource(R.string.upcoming_today)
         ComingDay.Tomorrow -> stringResource(R.string.upcoming_tomorrow)
         is ComingDay.Weekday -> stringResource(R.string.upcoming_chip_date, spoken.date.dayOfMonth, months[spoken.date.monthValue - 1])
@@ -516,26 +484,8 @@ private fun comingChip(coming: Coming): String? {
         is ComingDay.Year -> spoken.year.toString()
         ComingDay.Unknown -> null
     }
-    return listOfNotNull(numbers, day).joinToString(" · ").takeIf { it.isNotEmpty() }
 }
 
-/** The watched tick on dark glass (the cards' .seen, smaller here): Iconos' check on a disc inside a faint rim. */
-/** The quiet tick of a title watched, at its card's corner. */
-private const val SEEN_SIDE = 28
-
-private fun DrawScope.seenTick() {
-    val radius = size.minDimension / 2
-    drawCircle(Look.Mark.seen, radius)
-    drawCircle(Look.Mark.seenRim, radius - .5.dp.toPx(), style = Stroke(1.dp.toPx()))
-    val icon = 16.dp.toPx()
-    translate(center.x - icon / 2, center.y - icon / 2) {
-        scale(icon / 24f, pivot = Offset.Zero) {
-            drawPath(TICK, Look.Mark.seenTick, style = Stroke(3f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        }
-    }
-}
-
-private val TICK = PathParser().parsePathString(Icons.CHECK).toPath()
 
 /**
  * A square cover of the shelves (Seguir escuchando's albums, lists and mixes), as Música's cards: its picture whole, the
@@ -546,19 +496,28 @@ private val TICK = PathParser().parsePathString(Icons.CHECK).toPath()
 @Composable
 private fun CoverCard(name: String, line: String?, onClick: () -> Unit, modifier: Modifier, focus: Modifier,
                       onLongClick: (() -> Unit)?, onFocused: (Boolean) -> Unit, art: @Composable BoxScope.() -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p by cinemaFocus(focused)
+    val glide = rememberFocusGlide()
+    val p by glide
     val surface = LocalLook.current.surface
     Column(modifier.width((COVER.w + 2 * Cinema.PAD).dp)) {
         Box(focus
-            .pressed(onClick, onLongClick) { focused = it; onFocused(it) }
+            .pressed(onClick, onLongClick) { glide.focus(it); onFocused(it) }
             .size((COVER.w + 2 * Cinema.PAD).dp)
-            .graphicsLayer { focusRise(p, Grow.CARD) }
-            .drawWithContent { drawContent(); cinemaRing((COVER.radius + Cinema.PAD).dp.toPx(), p) }, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(COVER.w.dp).clip(RoundedCornerShape(COVER.radius.dp)).background(surface), content = art)
+            .graphicsLayer { focusRise(p, Grow.CARD, COVER.side) }
+            .drawWithContent {
+                cardRest(COVER.radius.dp.toPx(), p, Cinema.PAD.dp.toPx())
+                drawContent()
+                cinemaRing((COVER.radius + Cinema.PAD).dp.toPx(), p)
+            }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(COVER.w.dp).picture(COVER.radius.dp)) {
+                art()
+                Spacer(Modifier.matchParentSize().drawBehind { cardRim(COVER.radius.dp.toPx()) })
+            }
         }
         Spacer(Modifier.height((COVER_WORDS_GAP - Cinema.PAD).dp))
-        CardWords(name, line, { p }, Modifier.padding(horizontal = Cinema.PAD.dp).zIndex(2f))
+        CardWords(name, line, { p }, Modifier.padding(horizontal = Cinema.PAD.dp).zIndex(2f).graphicsLayer {
+            translationY = footDrop(p, COVER.w, COVER.h, COVER.side).dp.toPx()
+        })
     }
 }
 

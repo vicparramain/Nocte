@@ -80,6 +80,8 @@ object Upcoming {
     const val CALENDAR_KEEP = 2L
     /** TMDb's release types a film comes to a service on: 4 digital and 6 TV (1 premiere, 2 limited, 3 theatrical, 5 physical). */
     val HOME_RELEASES = setOf(4, 6)
+    /** and to the cinemas on. */
+    val CINEMA_RELEASES = setOf(2, 3)
     /** What a release's note may call a service besides its own name ("Amazon Prime Video", "Max"). */
     private val NOTE_NAMES = mapOf("prime" to listOf("amazon"), "max" to listOf("max"), "movistar" to listOf("movistar"),
         "rtve" to listOf("rtve"), "rakuten" to listOf("rakuten"), "atresplayer" to listOf("atres"))

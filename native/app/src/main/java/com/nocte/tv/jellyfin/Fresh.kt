@@ -1,9 +1,13 @@
 package com.nocte.tv.jellyfin
 
 import java.time.LocalDateTime
+import java.util.UUID
 
 /** What is new in a series the household watches: its chip says Nuevo episodio or Nueva temporada. */
 enum class Fresh { EPISODE, SEASON }
+
+/** A series with something new: what it is and when it came to Jellyfin (epoch seconds). */
+data class FreshSeries(val id: UUID, val name: String, val fresh: Fresh, val arrived: Long)
 
 /**
  * Kodyfin's rule for those chips (following.label, 30 November 2026), from Jellyfin alone: the series'

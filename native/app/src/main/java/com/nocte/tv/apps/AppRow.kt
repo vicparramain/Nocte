@@ -89,7 +89,7 @@ object AppRow {
                     new = new + arrival
                 }
         }
-        // The Play Store always closes a first row, and once there it only moves where the household put it
+        // The Play Store closes a first row, and once there it only moves where the household put it, or leaves as they take it off
         if (PLAY_STORE in apps && PLAY_STORE !in order && PLAY_STORE !in removed) order = order + PLAY_STORE
         return state.copy(order = order, new = new,
             // Off Inicio while installed; one uninstalled and installed again is a new one
@@ -110,9 +110,9 @@ object AppRow {
         return state.copy(order = rest.take(at) + packageName + rest.drop(at))
     }
 
-    /** Quitar de Inicio: the app leaves the row and stays installed (Añadir app offers it again). The Play Store stays. */
+    /** Quitar de Inicio: the app leaves the row and stays installed (Añadir app offers it again), the Play Store like any other. */
     fun remove(state: AppRowState, packageName: String): AppRowState {
-        if (!removable(packageName) || packageName !in state.order) return state
+        if (packageName !in state.order) return state
         return state.copy(order = state.order - packageName, new = state.new - packageName,
             removed = if (packageName in state.removed) state.removed else state.removed + packageName)
     }
@@ -127,8 +127,6 @@ object AppRow {
     fun addable(state: AppRowState, installed: Map<String, String>): List<String> =
         installed.keys.filter { it !in state.order && it !in EXCLUDED }
             .sortedWith(compareBy({ installed.getValue(it).lowercase() }, { it }))
-
-    fun removable(packageName: String) = packageName != PLAY_STORE
 
     /**
      * Kodyfin's approw.json (version 1) as Nocte's row, taken over at [at] (the file's time): its order, the

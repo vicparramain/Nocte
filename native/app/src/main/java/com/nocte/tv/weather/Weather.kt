@@ -7,6 +7,7 @@ import java.net.URLEncoder
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
@@ -26,10 +27,36 @@ data class City(val name: String, val region: String, val country: String, val s
 }
 
 /** What the clock shows: the temperature and the sky now, heard at [at]; day or night by [sunrise] and [sunset]. */
-data class Sky(val temperature: Double, val code: Int, val sunrise: Long, val sunset: Long, val at: Long, val spot: Spot) {
+data class Sky(val temperature: Double, val code: Int, val sunrise: Long, val sunset: Long, val at: Long, val spot: Spot,
+               val hours: List<SkyHour> = emptyList(), val days: List<SkyDay> = emptyList()) {
     /** Day between the sunrise and the sunset; past them (or past midnight, before the next forecast), night. */
     fun day(now: Long) = now in sunrise until sunset
+
+    /** The next [count] whole hours after [now], of those the forecast brought. */
+    fun next(now: Long, count: Int): List<SkyHour> = hours.filter { it.at > now }.take(count)
+
+    /** Whether the sun is up at [hour]: by its own day's, else today or once past midnight, by today's own hours. */
+    fun dayAt(hour: SkyHour): Boolean = days.any { hour.at in it.sunrise until it.sunset } || day(hour.at) || day(hour.at - 86_400)
+
+    /** The hours of [day], of those the forecast brought. */
+    fun of(day: SkyDay): List<SkyHour> {
+        val end = days.getOrNull(days.indexOf(day) + 1)?.at ?: (day.at + 25 * 3600)
+        return hours.filter { it.at in day.at until end }
+    }
+
+    /** The day [now] is in, of those it brought. */
+    fun today(now: Long): SkyDay? = days.lastOrNull { it.at <= now }
 }
+
+/**
+ * An hour of the forecast: when it begins (Unix time), its degrees and its WMO code; and, where they came with it, what it feels like,
+ * the chance of rain (a percentage), the wind (km/h) and the humidity (a percentage).
+ */
+data class SkyHour(val at: Long, val temperature: Double, val code: Int, val feels: Double? = null, val rain: Int? = null,
+                   val wind: Int? = null, val humidity: Int? = null)
+
+/** A day of the forecast: its midnight (Unix time), its WMO code, its lowest and highest degrees, the chance of rain, the sun's strongest and its hours. */
+data class SkyDay(val at: Long, val code: Int, val low: Double, val high: Double, val rain: Int?, val uv: Int?, val sunrise: Long, val sunset: Long)
 
 /** The kinds of sky the clock draws, from Open-Meteo's WMO codes (Kodyfin's kodyfin.weather.CODES). */
 enum class SkyKind { CLEAR, PARTLY_CLOUDY, CLOUDY, FOG, DRIZZLE, RAIN, HEAVY_RAIN, SNOW, THUNDERSTORM }
@@ -50,6 +77,8 @@ object Weather {
     /** A forecast is asked again after half an hour while Nocte is in use, and shown for 90 minutes at most. */
     const val REFRESH_S = 30 * 60L
     const val SHOW_FOR_S = 90 * 60L
+    /** How many days a forecast brings, each with its hours: El tiempo's (ui/MiniTiempo.kt), the widget's, and the next morning's for Buenos días. */
+    const val DAYS = 7
     /** After a request that failed, the next try waits this long. */
     const val RETRY_S = 10 * 60L
     /** The network's place: asked once a day at most, but within the hour while there is none. */
@@ -111,12 +140,18 @@ object Weather {
         null
     }
 
-    /** The forecast's address: the temperature and code now, today's sunrise and sunset, as Unix times. */
+    /**
+     * The forecast's address, one request for everything that tells the weather: the temperature and code now, [DAYS] days hour by hour
+     * with what each feels like, its rain, its wind and its humidity, and each day's own, as Unix times (the names checked against
+     * Open-Meteo's answer on 31 December 2026).
+     */
     fun forecastUrl(spot: Spot, zone: String): String =
         FORECAST + "?latitude=" + "%.2f".format(Locale.ROOT, spot.latitude) +
             "&longitude=" + "%.2f".format(Locale.ROOT, spot.longitude) +
-            "&current=temperature_2m,weather_code&daily=sunrise,sunset" +
-            "&timezone=" + zone.replace("/", "%2F") + "&forecast_days=1&timeformat=unixtime"
+            "&current=temperature_2m,weather_code" +
+            "&hourly=temperature_2m,weather_code,apparent_temperature,precipitation_probability,wind_speed_10m,relative_humidity_2m" +
+            "&daily=sunrise,sunset,weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max" +
+            "&timezone=" + zone.replace("/", "%2F") + "&forecast_days=" + DAYS + "&timeformat=unixtime"
 
     /** Open-Meteo's answer as the clock keeps it, or null when it lacks the temperature, the code or the day. */
     fun readForecast(body: String, spot: Spot, now: Long): Sky? = try {
@@ -128,9 +163,65 @@ object Weather {
         val sunrise = first(daily.getJSONArray("sunrise"))
         val sunset = first(daily.getJSONArray("sunset"))
         if (!temperature.isFinite() || sunrise == null || sunset == null) null
-        else Sky(temperature, code, sunrise, sunset, now, spot)
+        else Sky(temperature, code, sunrise, sunset, now, spot, hours(data.optJSONObject("hourly")), days(daily))
     } catch (_: JSONException) {
         null
+    }
+
+    /** The hours an answer brings, each whole; none where it brings none. */
+    private fun hours(data: JSONObject?): List<SkyHour> {
+        val times = data?.optJSONArray("time") ?: return emptyList()
+        val degrees = data.optJSONArray("temperature_2m") ?: return emptyList()
+        val codes = data.optJSONArray("weather_code") ?: return emptyList()
+        val feels = data.optJSONArray("apparent_temperature")
+        val rain = data.optJSONArray("precipitation_probability")
+        val wind = data.optJSONArray("wind_speed_10m")
+        val humidity = data.optJSONArray("relative_humidity_2m")
+        return (0 until times.length()).mapNotNull { index ->
+            val at = times.optLong(index, -1).takeIf { it > 0 } ?: return@mapNotNull null
+            val temperature = number(degrees, index) ?: return@mapNotNull null
+            SkyHour(at, temperature, codes.optInt(index, -1).takeIf { it >= 0 } ?: return@mapNotNull null,
+                number(feels, index), number(rain, index)?.roundToInt(), number(wind, index)?.roundToInt(), number(humidity, index)?.roundToInt())
+        }
+    }
+
+    /** The days an answer brings, each whole; none where it brings none. */
+    private fun days(data: JSONObject): List<SkyDay> {
+        val times = data.optJSONArray("time") ?: return emptyList()
+        fun of(name: String, index: Int) = number(data.optJSONArray(name), index)
+        return (0 until times.length()).mapNotNull { index ->
+            SkyDay(times.optLong(index, -1).takeIf { it > 0 } ?: return@mapNotNull null, of("weather_code", index)?.toInt() ?: return@mapNotNull null,
+                of("temperature_2m_min", index) ?: return@mapNotNull null, of("temperature_2m_max", index) ?: return@mapNotNull null,
+                of("precipitation_probability_max", index)?.roundToInt(), of("uv_index_max", index)?.roundToInt(),
+                of("sunrise", index)?.toLong() ?: return@mapNotNull null, of("sunset", index)?.toLong() ?: return@mapNotNull null)
+        }
+    }
+
+    private fun number(values: JSONArray?, index: Int): Double? = values?.optDouble(index)?.takeIf { it.isFinite() }
+
+    /** [hours] as the device keeps them, and read back: what did not come, empty. */
+    fun writeHours(hours: List<SkyHour>): String = hours.joinToString(";") {
+        listOf(it.at, it.temperature, it.code, it.feels ?: "", it.rain ?: "", it.wind ?: "", it.humidity ?: "").joinToString(",")
+    }
+
+    fun readHours(kept: String?): List<SkyHour> = kept.orEmpty().split(';').mapNotNull { hour ->
+        val parts = hour.split(',')
+        runCatching {
+            SkyHour(parts[0].toLong(), parts[1].toDouble(), parts[2].toInt(), parts.getOrNull(3)?.toDoubleOrNull(), parts.getOrNull(4)?.toIntOrNull(),
+                parts.getOrNull(5)?.toIntOrNull(), parts.getOrNull(6)?.toIntOrNull())
+        }.getOrNull()
+    }
+
+    /** [days] the same way. */
+    fun writeDays(days: List<SkyDay>): String =
+        days.joinToString(";") { listOf(it.at, it.code, it.low, it.high, it.rain ?: "", it.uv ?: "", it.sunrise, it.sunset).joinToString(",") }
+
+    fun readDays(kept: String?): List<SkyDay> = kept.orEmpty().split(';').mapNotNull { day ->
+        val parts = day.split(',')
+        runCatching {
+            SkyDay(parts[0].toLong(), parts[1].toInt(), parts[2].toDouble(), parts[3].toDouble(), parts[4].toIntOrNull(), parts[5].toIntOrNull(),
+                parts[6].toLong(), parts[7].toLong())
+        }.getOrNull()
     }
 
     private fun first(values: JSONArray): Long? = if (values.length() == 0) null else values.optLong(0, -1).takeIf { it > 0 }

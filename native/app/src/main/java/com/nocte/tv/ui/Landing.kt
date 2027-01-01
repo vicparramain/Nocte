@@ -9,7 +9,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.heldWaits
+import com.nocte.tv.ui.look.pageFade
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -62,6 +67,16 @@ internal class Landing(private val scope: CoroutineScope) {
         glide?.cancel()
         speed = 0f
     }
+}
+
+/**
+ * On the column [landing] moves: drawn so far up that the focused row, [top] down it (the board's pixels), is where the glide has
+ * it, in the rows' fade with Menos animaciones; a held key keeps to the glide's pace ([heldWaits]).
+ */
+internal fun Modifier.landsOn(landing: Landing, top: () -> Int): Modifier = heldWaits { landing.shift }.graphicsLayer {
+    translationY = -(top() - landing.shift).dp.toPx()
+    alpha = landing.fade.value
+    compositingStrategy = pageFade
 }
 
 /** A [Landing] for the column, new (at its first line) whenever one of [keys] changes. */

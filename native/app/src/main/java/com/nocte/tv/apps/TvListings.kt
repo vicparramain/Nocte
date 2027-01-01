@@ -145,7 +145,7 @@ object TvListings {
      */
     fun open(context: Context, packageName: String, uri: String?): Boolean {
         intentOf(uri, packageName)?.let { intent ->
-            if (runCatching { context.startActivity(intent) }.isSuccess) return true
+            if (runCatching { context.startActivity(intent, AppCatalog.comes(context)) }.isSuccess) return true
             Out.i("tv listings: $packageName took no intent of its row, its home instead")
         }
         return AppCatalog.launch(context, packageName)

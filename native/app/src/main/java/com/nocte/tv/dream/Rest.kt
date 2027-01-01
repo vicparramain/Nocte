@@ -13,7 +13,7 @@ import com.nocte.tv.music.MusicAwake
  * gestionar cuándo se apaga la tele después de inactividad»), as Android keeps it and Ajustes › Reposo chooses it.
  * Android's PowerManagerService (14) reads three settings:
  * - Settings.System's screen_off_timeout, Atenuar tras: the time without a key after which the screen's own time ends and
- *   Android starts the screensaver, Inicio en reposo (the TV's since 10 December 2026). Android floors it at a few
+ *   Android starts the screensaver, the screensaver (the TV's since 10 December 2026). Android floors it at a few
  *   seconds, so its never is the longest an int holds ([RestTimes.DIM_NEVER_SETTING]), never -1.
  * - Settings.Secure's sleep_timeout, Apagar la tele tras: the time without a key after which the screensaver ends and the
  *   TV sleeps; -1 never. Shorter than the screensaver's, the TV sleeps then without dimming first. Music holds it off
@@ -70,7 +70,7 @@ object RestTimes {
     /** When Android asks whether anyone is there (attentive_timeout), where it does. */
     fun asksAt(state: RestState): Long? = state.attentive?.takeIf { it > 0 }
 
-    /** Whether the TV sleeps before the screen dims (or as it would), so Inicio en reposo never comes: both are times. */
+    /** Whether the TV sleeps before the screen dims (or as it would), so the screensaver never comes: both are times. */
     fun sleepsFirst(dim: Long?, off: Long?): Boolean = dim != null && off != null && dim > 0 && off > 0 && dim >= off
 
     /** Whether the screensaver is on and starts as the screen's time ends; a TV's own default is on where never written. */
@@ -87,7 +87,7 @@ object RestTimes {
     data class Writes(val screenOff: Long?, val sleep: Long?, val dreams: Boolean)
 
     /**
-     * Atenuar tras [choice]: the screen's time. A time is Inicio en reposo's, so the screensaver is turned on as Nocte's
+     * Atenuar tras [choice]: the screen's time. A time is the screensaver's, so the screensaver is turned on as Nocte's
      * where it is off or another's. Off, the TV slept at the screen's time: its sleep keeps that time, now its own.
      */
     fun forDim(state: RestState, choice: Long): Writes = Writes(
@@ -164,7 +164,7 @@ object TvRest {
                 Settings.Secure.putString(resolver, DREAMS, ours(context))
                 Settings.Secure.putInt(resolver, DREAMS_ON, 1)
                 Settings.Secure.putInt(resolver, DREAMS_ON_SLEEP, 1)
-                Out.i("rest: Inicio en reposo made the TV's screensaver")
+                Out.i("rest: the screensaver made the TV's screensaver")
             }
             val screen = writes.screenOff?.let { Settings.System.putString(resolver, Settings.System.SCREEN_OFF_TIMEOUT, it.toString()) } ?: true
             // The sleep through the music's hold, which keeps the choice while music plays

@@ -1,12 +1,12 @@
 package com.nocte.tv.player
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
@@ -19,73 +19,60 @@ import com.nocte.tv.subs.SubsRow
 import com.nocte.tv.subs.SubsWhy
 import com.nocte.tv.subs.SubtitleSearch
 import com.nocte.tv.ui.look.Icons
-import kotlinx.coroutines.android.awaitFrame
+import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.VideoPanelList
+import com.nocte.tv.ui.look.VideoPanelRow
+import com.nocte.tv.ui.look.VideoPanelSection
+import com.nocte.tv.ui.look.VideoPanelTitle
 import java.text.NumberFormat
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.android.awaitFrame
 
 /**
- * Buscar subtítulos in the panel's place (Audio y subtítulos' row; no board draws it, so it takes the Temporizador's page:
- * its title, a line of what it does, its rows). OpenSubtitles' files in Spanish and then English, each language under its
- * heading (PanelGroup), the files on the device first, then the most downloaded; each row the release's name and under it
+ * Buscar subtítulos in the panel's place (Audio y subtítulos' row): OpenSubtitles' files in Spanish and then English, each
+ * language under its name, the files on the device first, then the most downloaded; each row the release's name and under it
  * how many downloaded it and what it is: for the deaf, only the parts in another language, machine-translated, translated
- * with AI, or on the TV already. OK downloads one and puts it on (its row ticked, «En pantalla»), and the page stays, so
+ * with AI, or on the TV already. OK downloads one and puts it on (its row chosen, «En pantalla»), and the page stays, so
  * another can be tried; Back goes back to the list, where it is among the subtitles. The video waits paused meanwhile.
  */
 @Composable
-internal fun SubtitleSearchPage(playback: Playback) {
+internal fun ColumnScope.SubtitleSearchPage(playback: Playback) {
     val search = playback.openSubs
     val locale = LocalConfiguration.current.locales[0]
     val words = trackWords()
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { search.search() }
-    PanelColumn {
-        PanelTitle(stringResource(R.string.opensubs_title), subsNote(search, locale))
-        val alone = Modifier.focusRequester(first).focusProperties {
-            up = FocusRequester.Cancel
-            down = FocusRequester.Cancel
-        }
-        when (search.phase) {
-            SubsPhase.IDLE, SubsPhase.SEARCHING -> PanelGroup(null) {
-                PanelRow(stringResource(R.string.opensubs_searching), null, false, onClick = {}, modifier = alone)
-            }
-            SubsPhase.NONE -> PanelGroup(null) {
-                PanelRow(stringResource(R.string.opensubs_none), stringResource(R.string.opensubs_none_note), false, onClick = {},
-                    modifier = alone)
-            }
-            SubsPhase.FAILED -> PanelGroup(null) {
-                PanelRow(stringResource(R.string.opensubs_again), null, false, onClick = { search.search(again = true) },
-                    modifier = alone, icon = Icons.restart)
-            }
-            SubsPhase.FOUND -> {
-                val rows = search.rows
-                // A search that failed shows the files on the device alone, and Buscar otra vez after them
-                val again = search.problem != null && search.problem?.why != SubsWhy.QUOTA
-                val last = rows.lastOrNull()
-                val byLanguage = rows.groupBy { it.result.language }
-                var firstGroup = true
-                for (language in SubtitleSearch.LANGUAGES) {
-                    val group = byLanguage[language] ?: continue
-                    PanelGroup(TrackRules.languageName(language, locale, words), first = firstGroup) {
-                        group.forEach { row ->
-                            val top = row === rows.first()
-                            PanelRow(row.result.release.ifEmpty { stringResource(R.string.opensubs_no_release) }, rowNote(row, search, locale),
-                                row.result.fileId == search.onScreen, onClick = { search.pick(row) },
-                                modifier = (if (top) Modifier.focusRequester(first).focusProperties { up = FocusRequester.Cancel } else Modifier)
-                                    .then(if (row === last && !again) Modifier.focusProperties { down = FocusRequester.Cancel } else Modifier))
-                        }
-                    }
-                    firstGroup = false
-                }
-                if (again) PanelGroup(null) {
-                    PanelRow(stringResource(R.string.opensubs_again), null, false, onClick = { search.search(again = true) },
-                        modifier = Modifier.padding(top = PlayerGrid.PART.dp).focusProperties { down = FocusRequester.Cancel }, icon = Icons.restart)
+    VideoPanelTitle(stringResource(R.string.opensubs_title), note = subsNote(search, locale))
+    val again = @Composable { modifier: Modifier ->
+        VideoPanelRow(stringResource(R.string.opensubs_again), { search.search(again = true) }, modifier, icon = Icons.restart)
+    }
+    when (search.phase) {
+        // Without a row to stand on the focus rests, and Back still goes back to the list
+        SubsPhase.IDLE, SubsPhase.SEARCHING -> PanelWait(stringResource(R.string.opensubs_searching))
+        SubsPhase.NONE -> PanelEmpty(stringResource(R.string.opensubs_none), stringResource(R.string.opensubs_none_note), Icons.subs)
+        // Why is the page's line; under it, the way out
+        SubsPhase.FAILED -> VideoPanelList { again(Modifier.focusRequester(first)) }
+        SubsPhase.FOUND -> VideoPanelList {
+            val rows = search.rows
+            val byLanguage = rows.groupBy { it.result.language }
+            var top = true
+            for (language in SubtitleSearch.LANGUAGES) {
+                val group = byLanguage[language] ?: continue
+                VideoPanelSection(TrackRules.languageName(language, locale, words), first = top)
+                top = false
+                group.forEach { row ->
+                    VideoPanelRow(row.result.release.ifEmpty { stringResource(R.string.opensubs_no_release) }, { search.pick(row) },
+                        if (row === rows.first()) Modifier.focusRequester(first) else Modifier, line = rowNote(row, search, locale),
+                        chosen = row.result.fileId == search.onScreen)
                 }
             }
+            // A search that failed shows the files on the device alone, and Buscar otra vez after them
+            if (search.problem != null && search.problem?.why != SubsWhy.QUOTA) again(Modifier.padding(top = Space.S16.dp))
         }
     }
-    // On the first row of what shows: the wait, then the list as it comes
+    // On the first row of what shows as it comes
     LaunchedEffect(search.phase) {
         awaitFrame()
         runCatching { first.requestFocus() }

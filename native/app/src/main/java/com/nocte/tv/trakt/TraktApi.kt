@@ -232,9 +232,6 @@ class TraktClient(
         return found
     }
 
-    /** Every episode the account has watched, with its own ids, season and number (no show), in pages. */
-    fun watchedEpisodes(): JSONArray = pages(WATCHED_EPISODES)
-
     /**
      * The account's plays of [kind], the latest first: [{"watched_at", "action", "episode", "show"}]. [itemId]: one item's
      * (its Trakt id), its latest play only.

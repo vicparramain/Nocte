@@ -129,7 +129,7 @@ object Services {
     }
 
     /** A provider's logo at TMDb's 92 px, for Mis servicios' 48 px tiles. */
-    fun logoUrl(path: String): String = "https://image.tmdb.org/t/p/w92$path"
+    fun logoUrl(path: String, wide: Int = 92): String = "https://image.tmdb.org/t/p/w$wide$path"
 
     /** A service's logo in TMDb's list of providers ([logos]: provider to path): its first plan's that has one. */
     fun logoOf(service: Service, logos: Map<Int, String>): String? = service.providers.firstNotNullOfOrNull { logos[it] }

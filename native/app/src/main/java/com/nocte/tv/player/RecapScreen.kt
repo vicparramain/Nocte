@@ -1,161 +1,121 @@
 package com.nocte.tv.player
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.nocte.tv.R
 import com.nocte.tv.NocteApp
+import com.nocte.tv.R
 import com.nocte.tv.ai.CatchUpView
 import com.nocte.tv.ai.Last
 import com.nocte.tv.ai.NoText
 import com.nocte.tv.ai.Recap
 import com.nocte.tv.ai.RecapState
+import com.nocte.tv.jellyfin.Kind
+import com.nocte.tv.jellyfin.NowPlaying
 import com.nocte.tv.jellyfin.Title
-import com.nocte.tv.ui.GUTTER
+import com.nocte.tv.ui.look.ActionPill
 import com.nocte.tv.ui.look.Gaps
 import com.nocte.tv.ui.look.Icons
-import com.nocte.tv.ui.look.Look
 import com.nocte.tv.ui.look.Motion
-import com.nocte.tv.ui.look.PageEmpty
-import com.nocte.tv.ui.look.PageGrid
-import com.nocte.tv.ui.look.PageLoading
-import com.nocte.tv.ui.look.PlayerStyles
-import kotlinx.coroutines.android.awaitFrame
+import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.Type
+import com.nocte.tv.ui.look.VideoGrid
+import com.nocte.tv.ui.look.VideoPanel
+import com.nocte.tv.ui.look.VideoPanelList
+import com.nocte.tv.ui.look.VideoPanelTitle
+import com.nocte.tv.ui.look.VideoPanelWords
+import com.nocte.tv.ui.look.stillDim
 import java.time.Instant
+import kotlinx.coroutines.android.awaitFrame
+import kotlinx.coroutines.launch
 
-/** The paragraphs' column (PonmeAlDia: 980 wide, lines 38 apart, 20 between paragraphs). */
-private const val RECAP_WIDTH = 980
-private const val RECAP_LINE = 38
-private const val RECAP_GAP = 20
-/**
- * The paragraphs' room: from 324 (the eyebrow, the logo and the line above them) to 828, which leaves the
- * buttons (44 + 68) clear of the note at the foot (at 964).
+/*
+ * Ponme al día and ¿Qué me he perdido? (board 22's panel): what Gemini tells of what was seen, in the same floating panel as
+ * everything that opens over what plays, over the video it waits for and over a title's page alike. The words may be longer
+ * than the panel: Up and Down move them while the buttons keep the focus.
  */
-private const val RECAP_ROOM = 504
 
-/** Whether paragraphs fit Ponme al día's column, measured as they will draw (Recap.fitted cuts them to it). */
+/** How many lines a recap may take: past the panel's own it is read on with Down. */
+private const val RECAP_LINES = 36
+/** One press of Down reads on by this many lines. */
+private const val RECAP_STEP = 5
+
+/** Whether paragraphs fit a recap's words, measured at the panel's width as they will draw (Recap.fitted cuts them to it). */
 @Composable
 internal fun rememberRecapFits(): (List<String>) -> Boolean {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    return remember(measurer, density) {
+    val style = Type.emptyLine
+    return remember(measurer, density, style) {
         { paragraphs: List<String> ->
-            val width = with(density) { RECAP_WIDTH.dp.roundToPx() }
-            val lines = paragraphs.sumOf {
-                measurer.measure(it, PlayerStyles.recapText, constraints = Constraints(maxWidth = width)).lineCount
-            }
-            lines * RECAP_LINE + (paragraphs.size - 1).coerceAtLeast(0) * RECAP_GAP <= RECAP_ROOM
+            val width = with(density) { (VideoGrid.PANEL_W - 2 * PANEL_WORDS).dp.roundToPx() }
+            paragraphs.sumOf { measurer.measure(it, style, constraints = Constraints(maxWidth = width)).lineCount } <= RECAP_LINES
         }
     }
 }
 
-/** Ponme al día's dim from the left (.94, .90, .72), baked ([bakedShade]). */
-private val RECAP_DIM = Look.Player.recapDim.let { listOf(0f to it[0], .5f to it[1], 1f to it[2]) }
-
 /**
- * Ponme al día's screen (docs/redesign: PonmeAlDia), and ¿Qué me he perdido?'s: over the paused video or
- * the title's backdrop, the dim, the eyebrow with its spark, the logo, where the text stops, the text (or
- * Gemini at work, or why there is none), the buttons and the note at the foot. Dark in every mode. The
- * text fades in and the buttons glide down with it; the first button keeps the focus all along. [inset]: where the
- * column starts, the margin over the video ([EDGE]), the page's gutter over a page. The label is Nocte's (sentence case,
- * the spark in the theme's light, [VideoEyebrow]), the buttons its own ([PlayerButton]): Seguir viendo the primary.
+ * What a recap's panel holds: its [heading] and where it stops ([line]), its words (or Gemini at work, or why there are
+ * none), what they are made from ([note]), and under them Seguir viendo, which keeps the focus all along, and over a page
+ * Cerrar ([onClose]).
  */
 @Composable
-internal fun RecapScreen(
-    eyebrow: String,
-    title: Title,
-    line: String?,
-    state: RecapState,
-    working: String,
-    empty: String,
-    note: String,
-    first: FocusRequester,
-    onResume: () -> Unit,
-    onClose: (() -> Unit)?,
-    inset: Int = EDGE,
-) {
-    Box(Modifier.fillMaxSize().bakedShade(vertical = false, RECAP_DIM)) {
-        Column(Modifier.offset(inset.dp, PageGrid.TOP.dp).width(RECAP_WIDTH.dp)) {
-            VideoEyebrow(eyebrow, Modifier.height(TOP_LINE.dp), icon = Icons.spark)
-            Spacer(Modifier.height(PlayerGrid.PART.dp))
-            PlayerLogo(title.logo, title.name, 420, 78, nameWidth = RECAP_WIDTH)
-            Spacer(Modifier.height(PlayerGrid.WORDS.dp))
-            BasicText(line.orEmpty(), style = PlayerStyles.recapLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.height(RECAP_LINE_H.dp))
-            Spacer(Modifier.height(PlayerGrid.SECTION.dp))
-            AnimatedContent(state, label = "recap",
-                transitionSpec = {
-                    fadeIn(tween(FADE_IN_MS, delayMillis = 60, easing = SOFT)) togetherWith fadeOut(tween(FADE_OUT_MS)) using
-                        SizeTransform(clip = false) { _, _ -> tween(PANEL_MS, easing = SOFT) }
-                }) { shown ->
-                when (shown) {
-                    is RecapState.Ready -> Column(verticalArrangement = Arrangement.spacedBy(RECAP_GAP.dp)) {
-                        // Recap.fitted cut them to the room; one sentence still too long ends in an ellipsis
-                        for (paragraph in shown.paragraphs) {
-                            BasicText(paragraph, style = PlayerStyles.recapText, maxLines = RECAP_ROOM / RECAP_LINE,
-                                overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    // The kit's states, a page's, where the summary will be: its loader beside what it does, or what it found
-                    is RecapState.Working -> PageLoading(true, top = 0, left = 0,
-                        line = if (shown.reading) stringResource(R.string.recap_reading) else working)
-                    is RecapState.Empty -> PageEmpty(empty, top = 0, left = 0)
-                }
-            }
-            Spacer(Modifier.height((PlayerGrid.SECTION + PlayerGrid.TIGHT).dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-                PlayerButton(stringResource(R.string.player_keep_watching), Icons.play, onClick = onResume, primary = true,
-                    modifier = Modifier.focusRequester(first).focusProperties {
-                        left = FocusRequester.Cancel
-                        up = FocusRequester.Cancel
-                        down = FocusRequester.Cancel
-                        if (onClose == null) right = FocusRequester.Cancel
-                    })
-                if (onClose != null) {
-                    PlayerButton(stringResource(R.string.recap_close), null, onClick = onClose,
-                        modifier = Modifier.focusProperties {
-                            right = FocusRequester.Cancel
-                            up = FocusRequester.Cancel
-                            down = FocusRequester.Cancel
-                        })
-                }
-            }
+private fun ColumnScope.RecapBody(heading: String, line: String?, state: RecapState, working: String, empty: String, note: String,
+                                  first: FocusRequester, onResume: () -> Unit, onClose: (() -> Unit)?) {
+    val scroll = rememberScrollState()
+    VideoPanelTitle(heading, note = line)
+    when (state) {
+        is RecapState.Ready -> VideoPanelList(state = scroll, fill = false) {
+            state.paragraphs.forEach { VideoPanelWords(it, Modifier.padding(top = Space.S16.dp)) }
+            PanelNote(note)
         }
-        BasicText(note, style = PlayerStyles.recapNote, maxLines = 2,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = inset.dp, bottom = PlayerGrid.FOOT.dp).width(PlayerGrid.WORDS_W.dp))
+        is RecapState.Working -> PanelWait(if (state.reading) stringResource(R.string.recap_reading) else working)
+        is RecapState.Empty -> when (state.why) {
+            NoText.NO_SUBTITLES -> PanelEmpty(empty, icon = Icons.subs)
+            NoText.NOTHING_SEEN, NoText.QUIET, NoText.QUOTA, NoText.KEY, NoText.NO_KEY -> PanelEmpty(empty, icon = Icons.spark)
+            else -> PanelEmpty(empty, icon = Icons.cloud)
+        }
+    }
+    Row(Modifier.padding(start = PANEL_WORDS.dp, top = Space.S24.dp, end = PANEL_WORDS.dp, bottom = Space.S32.dp).reads(scroll),
+        horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
+        ActionPill(stringResource(R.string.player_keep_watching), Icons.play, onResume, Modifier.focusRequester(first).focusProperties {
+            left = FocusRequester.Cancel
+            if (onClose == null) right = FocusRequester.Cancel
+        }, primary = true)
+        if (onClose != null) ActionPill(stringResource(R.string.recap_close), Icons.close, onClose,
+            Modifier.focusProperties { right = FocusRequester.Cancel })
     }
     LaunchedEffect(Unit) {
         awaitFrame()
@@ -163,9 +123,21 @@ internal fun RecapScreen(
     }
 }
 
-/** The kit's fades: in as everything comes, out as a page leaves. */
-private const val FADE_IN_MS = Motion.FADE_MS
-private const val FADE_OUT_MS = Motion.PAGE_OUT_MS
+/** The buttons under a long text: Down reads on in it and Up back, at the pace every list follows, the focus where it is. */
+@Composable
+private fun Modifier.reads(text: ScrollState): Modifier {
+    val scope = rememberCoroutineScope()
+    val step = with(LocalDensity.current) { Type.emptyLine.lineHeight.toPx() * RECAP_STEP }
+    return onPreviewKeyEvent { event ->
+        val by = when (event.key) {
+            Key.DirectionDown -> step
+            Key.DirectionUp -> -step
+            else -> return@onPreviewKeyEvent false
+        }
+        if (event.type == KeyEventType.KeyDown) scope.launch { text.animateScrollBy(by, Motion.follow()) }
+        true
+    }
+}
 
 /** Why a recap has no text, in words. [minutes]: ¿Qué me he perdido?'s window. */
 @Composable
@@ -205,9 +177,18 @@ internal fun leftAgo(lastPlayed: String): String? = Recap.ago(lastPlayed, Instan
     }
 }
 
+/** Ponme al día's own words round its recap, for a [film] or a series. */
+@Composable
+private fun ColumnScope.CatchUpBody(view: CatchUpView, film: Boolean, first: FocusRequester, onResume: () -> Unit, onClose: (() -> Unit)?) =
+    RecapBody(stringResource(R.string.catch_up), catchUpLine(view.last, view.lastPlayed), view.state,
+        working = stringResource(R.string.recap_working), empty = emptyText((view.state as? RecapState.Empty)?.why),
+        note = stringResource(if (film) R.string.recap_note_film else R.string.recap_note_series),
+        first = first, onResume = onResume, onClose = onClose)
+
 /**
- * Ponme al día over a title's page (Pelicula, Serie): made once for the point where it was left, kept,
- * and shown as it comes. [onResume] goes on with it (Reanudar, Seguir con); [onClose] back to the page.
+ * Ponme al día over a title's page (Pelicula, Serie), the page dimmed under the panel as under a dialog: made once for the
+ * point where it was left, kept, and shown as it comes. [onResume] goes on with it (Reanudar, Seguir con); [onClose] back to
+ * the page.
  */
 @Composable
 internal fun CatchUpScreen(title: Title, film: Boolean, first: FocusRequester, onResume: () -> Unit, onClose: () -> Unit) {
@@ -217,31 +198,31 @@ internal fun CatchUpScreen(title: Title, film: Boolean, first: FocusRequester, o
     LaunchedEffect(title.id) {
         app.recaps.catchUp(title.id, film, fits) { view = it }
     }
-    RecapScreen(stringResource(R.string.catch_up), title, catchUpLine(view.last, view.lastPlayed), view.state,
-        working = stringResource(R.string.recap_working), empty = emptyText((view.state as? RecapState.Empty)?.why),
-        note = stringResource(if (film) R.string.recap_note_film else R.string.recap_note_series),
-        first = first, onResume = onResume, onClose = onClose, inset = GUTTER)
+    Box(Modifier.fillMaxSize().stillDim()) {
+        VideoPanel(Modifier.align(Alignment.CenterEnd)) { CatchUpBody(view, film, first, onResume, onClose) }
+    }
 }
 
 /**
  * Ponme al día from its offer at playback (Kodyfin's): the recap the offer made for where the title was left, never
  * asked again, over the video the offer paused; [onResume] closes it and the video plays again.
  */
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
-internal fun OfferedCatchUp(title: Title, film: Boolean, view: CatchUpView, onResume: () -> Unit) {
+internal fun AnimatedVisibilityScope.CatchUpPanel(playback: Playback, now: NowPlaying, view: CatchUpView, onResume: () -> Unit) {
     val first = remember { FocusRequester() }
-    RecapScreen(stringResource(R.string.catch_up), title, catchUpLine(view.last, view.lastPlayed), view.state,
-        working = stringResource(R.string.recap_working), empty = emptyText((view.state as? RecapState.Empty)?.why),
-        note = stringResource(if (film) R.string.recap_note_film else R.string.recap_note_series),
-        first = first, onResume = onResume, onClose = null)
+    SidePanel(playback, paused = true) {
+        CatchUpBody(view, now.title.kind == Kind.MOVIE, first, onResume, onClose = null)
+    }
 }
 
 /**
  * ¿Qué me he perdido? over the paused video: the last ten minutes up to the moment playing, from its
  * dialogue (read ahead while it played). [onResume] closes it, and the video plays again.
  */
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
-internal fun MissedScreen(playback: Playback, positionMs: Long, onResume: () -> Unit) {
+internal fun AnimatedVisibilityScope.MissedPanel(playback: Playback, positionMs: Long, onResume: () -> Unit) {
     val now = playback.nowPlaying ?: return
     val app = NocteApp.of(LocalContext.current)
     val fits = rememberRecapFits()
@@ -251,11 +232,9 @@ internal fun MissedScreen(playback: Playback, positionMs: Long, onResume: () -> 
         app.recaps.missed(now.title.id, now.sourceId, now.texts, now.runtimeSeconds / 60.0, positionMs / 1000.0, fits) { state = it }
     }
     val minutes = ((positionMs / 1000.0).coerceAtMost(Recap.WINDOW) / 60.0).let { kotlin.math.ceil(it).toInt() }.coerceAtLeast(1)
-    RecapScreen(stringResource(R.string.player_missed), now.title,
-        pluralStringResource(R.plurals.missed_last_minutes, minutes, minutes), state,
-        working = stringResource(R.string.missed_working), empty = emptyText((state as? RecapState.Empty)?.why, minutes),
-        note = stringResource(R.string.missed_note), first = first, onResume = onResume, onClose = null)
+    SidePanel(playback, paused = true) {
+        RecapBody(stringResource(R.string.player_missed), pluralStringResource(R.plurals.missed_last_minutes, minutes, minutes), state,
+            working = stringResource(R.string.missed_working), empty = emptyText((state as? RecapState.Empty)?.why, minutes),
+            note = stringResource(R.string.missed_note), first = first, onResume = onResume, onClose = null)
+    }
 }
-
-/** The recap's title's line. */
-private const val RECAP_LINE_H = 28

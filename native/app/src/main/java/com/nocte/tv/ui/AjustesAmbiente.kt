@@ -10,6 +10,9 @@ import com.nocte.tv.ui.look.AtmosphereEffect
 import com.nocte.tv.ui.look.AtmosphereMode
 import com.nocte.tv.ui.look.LocalSettingsBar
 import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.SEPARATOR
+import com.nocte.tv.ui.look.WarmFrom
+import com.nocte.tv.ui.look.Warmth
 import com.nocte.tv.weather.Weather
 import com.nocte.tv.weather.WeatherKeeper
 import java.time.LocalDate
@@ -47,5 +50,20 @@ internal fun AtmosphereChoice() {
     ChoiceSetting(stringResource(R.string.atmosphere_label), options, chosen, if (off != null) "$note $off" else note) { mode ->
         Atmosphere.choose(context, mode)
         bar.say(context.getString(R.string.atmosphere_said, names.getValue(mode)))
+    }
+}
+
+/** Noche cálida (ui/look/Warmth.kt): when it begins, if ever. */
+@Composable
+internal fun WarmChoice() {
+    val context = LocalContext.current
+    val bar = LocalSettingsBar.current
+    remember { Warmth.load(context) }
+    val names = mapOf(WarmFrom.NEVER to stringResource(R.string.warm_never), WarmFrom.DUSK to stringResource(R.string.warm_dusk)) +
+        WarmFrom.entries.filter { it.hour != null }.associateWith { stringResource(R.string.warm_from, it.hour!!) }
+    val title = stringResource(R.string.warm_title)
+    ChoiceSetting(title, WarmFrom.entries.map { it to names.getValue(it) }, Warmth.from, stringResource(R.string.warm_note)) {
+        Warmth.set(context, it)
+        bar.say(title + SEPARATOR + names.getValue(it))
     }
 }

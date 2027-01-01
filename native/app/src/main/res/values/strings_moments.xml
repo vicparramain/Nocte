@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What comes by itself: the status corner's notices, the morning, the warm night and the night's end (spike.md: Notices...). -->
+<resources>
+    <string name="notice_now">Starting now</string>
+    <string name="notice_soon">Starts in %d min</string>
+    <string name="notice_battery">%d%% battery</string>
+    <string name="notice_connected">Connected</string>
+    <string name="notice_episode">New episode</string>
+    <string name="notice_season">New season</string>
+    <string name="notice_today">Episode today</string>
+    <string name="notice_today_season">New season today</string>
+    <string name="notice_today_premiere">Premieres today</string>
+    <string name="notice_fell">Closed by itself</string>
+    <string name="notice_update">Ready to install</string>
+    <string name="morning">Good morning</string>
+    <string name="morning_note">The first time the TV comes on in the morning: the day, the sky and what is new, before the desktop.</string>
+    <string name="morning_sky">%1$s, %2$s</string>
+    <string name="morning_sky_morning">%1$s, %2$s all morning</string>
+    <string name="morning_sky_day">%1$s, %2$s all day</string>
+    <string name="morning_sky_then">%1$s from %2$d:00</string>
+    <string name="sky_word_fair">sun</string>
+    <string name="sky_word_clouds">clouds</string>
+    <string name="sky_word_fog">fog</string>
+    <string name="sky_word_rain">rain</string>
+    <string name="sky_word_snow">snow</string>
+    <string name="sky_word_storm">storms</string>
+    <string name="morning_episode">new episode</string>
+    <string name="morning_season">new season</string>
+    <string name="morning_episode_today">new episode today</string>
+    <string name="morning_season_today">new season today</string>
+    <string name="morning_at">today at %s</string>
+    <string name="morning_added">added today</string>
+    <string name="warm_title">Warm night</string>
+    <string name="warm_note">The whole interface warmer and a little dimmer, little by little and until sunrise. Never a video, a game or a photo.</string>
+    <string name="warm_never">Never</string>
+    <string name="warm_dusk">At nightfall</string>
+    <string name="warm_from">From %d:00</string>
+    <string name="good_night">Good night</string>
+    <string name="good_night_in">The TV turns off in %d s</string>
+</resources>

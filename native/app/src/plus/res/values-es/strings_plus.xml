@@ -3,11 +3,12 @@
 <resources>
     <string name="setup_phone_step_remote_for">Las flechas, OK y Atrás, mientras ves Nocte</string>
     <string name="sleep_note">Al llegar la hora, la imagen se funde a negro y el vídeo se para.</string>
-    <string name="sleep_warning">Se parará en 1 minuto · OK Seguir viendo</string>
+    <string name="sleep_warning">Se parará en 1 minuto</string>
     <string name="player_ends_at_sleep">Termina a las %1$s y se para</string>
     <string name="settings_sub_android">Los ajustes de la propia tele</string>
-    <string name="quick_foot">Atrás Cerrar</string>
-    <string name="quick_foot_film">Atrás Seguir con la película</string>
-    <string name="quick_foot_episode">Atrás Seguir con el episodio</string>
-    <string name="quick_foot_channel">Atrás Seguir con el canal</string>
+    <string name="quick_sleep_note">Lo que estés viendo se para solo</string>
+    <string name="quick_sleep_in">Parar dentro de</string>
+    <string name="quick_sleep_set">Se parará a las %s</string>
+    <string name="home_button_label">Nocte: el botón Inicio</string>
+    <string name="home_button_description">El botón Inicio del mando abre Nocte; si lo mantienes, va al inicio de la tele. Solo escucha el mando: no lee nada de lo que hay en pantalla.</string>
 </resources>

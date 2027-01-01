@@ -119,7 +119,7 @@ object AccountWords {
 
     private val MARKS = Regex("\\p{M}+")
 
-    /** Lower case without accents: "VÍCTOR" and "víctor" are one name. */
+    /** Lower case without accents: "MARTÍN" and "martín" are one name. */
     private fun plain(text: String): String =
         Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(MARKS, "")
 }

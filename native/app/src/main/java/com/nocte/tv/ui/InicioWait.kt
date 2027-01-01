@@ -21,9 +21,6 @@ internal object InicioWait {
     const val FIRST_RETRY_MS = 2_000L
     const val LAST_RETRY_MS = 30_000L
 
-    /** The cover's line, what it waits for, comes once the cover has held this long. */
-    const val WORDS_MS = 6_000L
-
     /** What is left of [GRACE_MS] for a first listing that starts [sinceStartMs] after Nocte's start. */
     fun graceLeft(sinceStartMs: Long): Long = (GRACE_MS - sinceStartMs).coerceIn(0L, GRACE_MS)
 

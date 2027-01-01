@@ -46,8 +46,11 @@ object Addresses {
     /** The host alone, for the screens: "jellyfin.example.org", "192.168.1.20". */
     fun hostOf(address: String): String = address.toHttpUrlOrNull()?.host ?: address
 
-    /** Whether [address] is plain http (Guard.HomeNetworkOnly keeps it to the home network). */
-    fun plain(address: String): Boolean = address.trim().startsWith("http://", ignoreCase = true)
+    /**
+     * Jellyfin's own web page for Quick Connect at [base], with [code] in it: what the wizard's picture opens on the phone, so
+     * nobody looks for the page nor types the code (a Jellyfin whose web leaves the code out of the address still opens there).
+     */
+    fun quickConnect(base: String, code: String): String = base.trimEnd('/') + "/web/#/quickconnect?code=" + code
 
     /** The route the public info is read at, under the server's path. */
     const val INFO = "/System/Info/Public"

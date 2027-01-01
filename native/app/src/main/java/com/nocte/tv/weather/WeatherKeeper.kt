@@ -47,6 +47,8 @@ object WeatherKeeper {
     private const val LOCATE_TRIED = "locate_tried"
     private const val FORECAST_TRIED = "forecast_tried"
     private const val SKY = "sky"
+    private const val HOURS = "sky_hours"
+    private const val DAYS = "sky_days"
     private const val CITY = "city"
 
     /** The last sky heard, for [spot]; the clock shows it while it is recent ([Weather.shown]). */
@@ -58,11 +60,28 @@ object WeatherKeeper {
     /** The city typed in Ajustes › Inicio, or null for the network's place (Automático). */
     var city by mutableStateOf<City?>(null)
         private set
+    /** No sky yet, and its first forecast still to be asked for: El tiempo's widget waits, rather than say there is none. */
+    var waiting by mutableStateOf(false)
+        private set
     private var loaded = false
     /** Wakes [run] as Ajustes changes the place, so the new place's forecast does not wait for the next pass. */
     private val moved = Channel<Unit>(Channel.CONFLATED)
+    /** The forecasts, one at a time. */
+    private val hearing = Mutex()
     /** Ajustes' searches, one at a time. */
     private val searching = Mutex()
+
+    /**
+     * El tiempo opens (ui/MiniTiempo.kt): a forecast is asked for now where the one kept is getting old or brings no days (kept by an
+     * older version), whatever the background waits for. False where none came.
+     */
+    suspend fun fresh(context: Context): Boolean {
+        load(context)
+        val place = spot ?: return false
+        val now = now()
+        sky?.takeIf { it.spot == place && it.days.isNotEmpty() && now - it.at < Weather.REFRESH_S }?.let { return true }
+        return hear(context, place, now) != null
+    }
 
     /** The shots' sky, at a public place: no request. */
     internal fun standIn(sky: Sky) {
@@ -83,9 +102,11 @@ object WeatherKeeper {
 
     suspend fun run(context: Context) {
         load(context)
+        waiting = sky == null
         delay(START_AFTER_MS)
         while (true) {
             val wait = step(context) * 1000
+            waiting = false
             withTimeoutOrNull(wait) { moved.receive() }
         }
     }
@@ -159,20 +180,24 @@ object WeatherKeeper {
                 delay(PAUSE_MS)
                 if (city != typed) return MOVED_S
                 now = now()
-                prefs.edit().putLong(FORECAST_TRIED, now).apply()
-                val url = Weather.forecastUrl(place, TimeZone.getDefault().id)
-                val found = get(http, url, "Open-Meteo")?.let { Weather.readForecast(it, place, now) }
-                if (found != null) {
-                    sky = found
-                    writeSky(prefs, found)
-                    Out.i("weather: forecast heard")
-                } else {
-                    Out.i("weather: no forecast")
-                }
-                forecastWait = if (found != null) Weather.REFRESH_S else Weather.RETRY_S
+                forecastWait = if (hear(context, place, now) != null) Weather.REFRESH_S else Weather.RETRY_S
             }
         }
         return minOf(forecastWait, nextLocate).coerceAtLeast(SHORTEST_S)
+    }
+
+    /** The forecast for [place], asked now and kept; null where it did not come, or the place changed meanwhile. */
+    private suspend fun hear(context: Context, place: Spot, now: Long): Sky? = hearing.withLock {
+        val prefs = prefs(context)
+        prefs.edit().putLong(FORECAST_TRIED, now).apply()
+        val url = Weather.forecastUrl(place, TimeZone.getDefault().id)
+        val found = get(NocteApp.of(context).http, url, "Open-Meteo")?.let { Weather.readForecast(it, place, now) }?.takeIf { spot == place }
+        if (found != null) {
+            sky = found
+            writeSky(prefs, found)
+        }
+        Out.i(if (found != null) "weather: forecast heard" else "weather: no forecast")
+        found
     }
 
     /** The body of a GET, or null; a failure is logged by the service's name and the error's kind alone. */
@@ -208,7 +233,8 @@ object WeatherKeeper {
 
     private fun writeSky(prefs: SharedPreferences, sky: Sky) {
         prefs.edit().putString(SKY, listOf(sky.temperature, sky.code, sky.sunrise, sky.sunset, sky.at,
-            sky.spot.latitude, sky.spot.longitude).joinToString(",")).apply()
+            sky.spot.latitude, sky.spot.longitude).joinToString(",")).putString(HOURS, Weather.writeHours(sky.hours))
+            .putString(DAYS, Weather.writeDays(sky.days)).apply()
     }
 
     private fun readSky(prefs: SharedPreferences): Sky? {
@@ -216,7 +242,7 @@ object WeatherKeeper {
         if (parts.size != 7) return null
         return runCatching {
             Sky(parts[0].toDouble(), parts[1].toInt(), parts[2].toLong(), parts[3].toLong(), parts[4].toLong(),
-                Spot(parts[5].toDouble(), parts[6].toDouble()))
+                Spot(parts[5].toDouble(), parts[6].toDouble()), Weather.readHours(prefs.getString(HOURS, null)), Weather.readDays(prefs.getString(DAYS, null)))
         }.getOrNull()
     }
 }

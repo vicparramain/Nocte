@@ -1,5 +1,10 @@
 package com.nocte.tv.ui.look
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -25,11 +30,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -39,7 +42,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -56,16 +59,12 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.nocte.tv.R
-import com.nocte.tv.Tuning
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -82,44 +81,23 @@ import kotlinx.coroutines.launch
  * Vesper Home swaps a piece's background at once as it takes the focus; here the two crossfade over those 160 ms.
  */
 object Cinema {
-    /** V.java's colours: the text, the ink on a light fill, the glass and its lines, the focus ring. */
-    val text = Color(0xFFF4F5F7)
-    val ink = Color(0xFF111318)
-    val glass = Color(0x14FFFFFF)
-    val glassStrong = Color(0x1FFFFFFF)
-    val line = Color(0x29FFFFFF)
-    val hairline = Color(0x1AFFFFFF)
-    val edgeLight = Color(0x3DFFFFFF)
-    val focus = Color(0xE6F7F8FA)
-    /** "● LIVE" (HomeActivity's red) and the Live TV tile's own. */
-    val live = Color(0xFFFF6B6B)
-    val liveTile = Color(0xFFFF7A7A)
-    /** What dims Home under a modal sheet (DetailsSheet's overlay). */
-    val overlay = Color(0xC205070C)
-    /** Continue watching's dark grey-blue glass, at rest and focused (HomeActivity: CW_GLASS, CW_GLASS_FOCUS). */
-    val cwGlass = Color(0xB81A1F2B)
-    val cwGlassFocus = Color(0xD12E3444)
+    /** The look's words, the ink on the primary fill, a piece's ground and its lines, the focus (Brisa's, as they draw). */
+    val text: Color get() = Brisa.look.text
+    val ink: Color get() = Brisa.look.onFill
+    val line: Color get() = Brisa.look.line
+    val edgeLight: Color get() = Brisa.look.chosenLine
+    val focus: Color get() = Brisa.accent
     /** Text over artwork keeps a soft shadow (Vesper Home's setShadowLayer: 4 dp, 1 dp down, 70 % black). */
     val shadow = Shadow(Color(0xB3000000), Offset(0f, 2f), 8f)
-    /** Large words over artwork (the spotlight's title): wider and deeper, 5 px down. */
-    val titleShadow = Shadow(Color(0xBF000000), Offset(0f, 5f), 24f)
-    /** The corner's time and weather over artwork: soft and wide (the sketch's .corner). */
-    val cornerShadow = Shadow(Color(0x8C000000), Offset(0f, 2f), 18f)
 
     const val FOCUS_MS = 160
-    /** A fade's time: Motion's, one for every screen (look.md, rule 9). */
-    const val FADE_MS = Motion.FADE_MS
-    /**
-     * The old zoom with the focus, a share of a piece's size: a screen still reading it moves to [Grow] (focusRise), a
-     * fixed number of pixels a side whatever the piece's size (look.md 6).
-     */
-    const val ZOOM = .10f
 
     /**
-     * The screens' gutter, every page's left margin and right: 160, 48 past Nocte's rail (TopMenu's Rail.W, 112) since the
-     * rail came on 28 December 2026 (Vesper Home's 128 until then); the gap between cards; a ring's frame.
+     * The screens' gutter, every page's left margin and right: a page's words and its rows' first cards. 56, the clock's and
+     * the player's own margin ([PageGrid.RIGHT]), since 30 December 2026 (the household: «parece que existe el hueco del
+     * antiguo riel»); the boards' 128 before, which had held the rail. Then the gap between cards; a ring's frame.
      */
-    const val EDGE = 160
+    const val EDGE = 56
     const val GAP = Gaps.CARDS
     const val PAD = 6
     /** The width between the margins. */
@@ -130,48 +108,24 @@ object Cinema {
      */
     const val TILE_W = (SHELF - 4 * GAP) / 5
     const val TILE_H = TILE_W * 9 / 16
-    /** A Continue watching card (cwW): three whole ones between the margins (Vesper Home's four were as small). */
-    const val CW_W = (SHELF - 2 * GAP) / 3
-    const val CW_H = 144
+    /**
+     * Seguir viendo's plates ([ContinueCard]), 32 apart: three whole ones between the margins and the next one peeking. The
+     * boards' 520 stills with their words under them were «enormes» on the TV, and still too large at 384: the household
+     * asked for the plate back, its words at the picture's right (30 December 2026).
+     */
+    const val CW_W = 540
+    const val CW_H = 128
+    const val CW_GAP = Gaps.CARDS
 
     /**
-     * V.switchOn: the fill of a switch that is on. The accent made vivid; for a white or grey accent the theme's; and when
-     * that is grey too (Mono), the accent itself, Mono's light grey: Vesper Home's Ember orange there read as another
-     * theme's (the household, 14 December 2026: «el switch del tema mono se queda en ember»). On, its dark knob on the
-     * light fill still tells it from off, a light knob in an empty rim.
+     * A row of cards whose boxes carry [PAD] each side for their ring ([StillCard], Inicio's posters): the room between two
+     * boxes, so their pictures stand [Gaps.CARDS] apart, every row of cards alike (Brisa's boards).
      */
-    fun switchOn(accent: Color, theme: Color): Color = when {
-        colourful(accent) -> vivid(accent)
-        colourful(theme) -> vivid(theme)
-        else -> accent.copy(alpha = 1f)
-    }
+    val ROW_GAP get() = (Gaps.CARDS - 2 * PAD).dp
 
-    /** Has a colour to speak of, not a white or a grey (V.colourful): HSV saturation at least 0.1. */
-    private fun colourful(c: Color): Boolean {
-        val max = maxOf(c.red, c.green, c.blue)
-        return max > 0f && max - minOf(c.red, c.green, c.blue) >= .1f * max
-    }
+    /** Where such a row's first box starts, so its picture stands at [start] (the gutter), and as far from the other end. */
+    fun rowPadding(start: Int = EDGE) = androidx.compose.foundation.layout.PaddingValues(horizontal = (start - PAD).dp)
 
-    /** The same hue at least 45 % saturated and 85 % bright, opaque (V.vivid). */
-    private fun vivid(c: Color): Color {
-        var r = c.red
-        var g = c.green
-        var b = c.blue
-        var max = maxOf(r, g, b)
-        // Only a colour with some colour comes here (colourful): never black
-        if (max <= 0f) return c
-        if (max < .85f) {
-            val f = .85f / max
-            r *= f; g *= f; b *= f
-            max = .85f
-        }
-        val min = minOf(r, g, b)
-        if (max - min < .45f * max && max > min) {
-            val k = .45f * max / (max - min)
-            r = max - (max - r) * k; g = max - (max - g) * k; b = max - (max - b) * k
-        }
-        return Color(r.coerceIn(0f, 1f), g.coerceIn(0f, 1f), b.coerceIn(0f, 1f))
-    }
 }
 
 /** A piece's focus, 0 to 1, on a spring without bounce settled in about [ms] (Vesper Home's 160; [Motion.settle]). */
@@ -183,14 +137,13 @@ fun cinemaFocus(focused: Boolean, ms: Int = Cinema.FOCUS_MS): State<Float> =
  * How much rounder a focused piece's corners grow (Material 3 Expressive's shape morph at Nocte's restraint, the
  * roadmap's): a little, coming with the focus.
  */
-const val FOCUS_MORPH = 4
+const val FOCUS_MORPH = 0
 
 /**
  * A piece's corner [radius] at its focus [p], its morph come in with it; in whole pixels, so its glass's shapes are made
  * a few times over a focus, not in every frame.
  */
 fun Density.morphed(radius: Int, p: Float): Float = (radius + FOCUS_MORPH * p).dp.toPx().roundToInt().toFloat()
-
 
 /** OK on a piece, and its long press when it has one; [onFocus] hears the focus come and go; at an edge, it bumps ([bumps]). */
 @OptIn(ExperimentalFoundationApi::class)
@@ -223,35 +176,14 @@ fun DrawScope.cinemaGlass(radius: Float, p: Float, fill: Boolean = true) {
 }
 
 /**
- * A piece's focus inside a container (a group's button on its strip, the status corner's pieces on theirs): its glass and
- * its lit edge on [light], a rectangle inside the piece's own box ([insideLight]), and nothing cast round it, no growth,
- * no morph: it never crosses the container's edge, and its corners stay concentric with the container's (look.md 5,
- * pieces inside; the household, 29 December 2026: «el marco de enfoque queda descuadrado y con bordes raros»). A
- * standalone piece keeps [cinemaGlass], its own 4 px out and 4 rounder.
+ * A row's or a choice's focus in a list (Ajustes, the panels, a menu): lit from within, the focused piece's fill inside
+ * the accent's ring on its own edge, a soft halo under it ([focusGlow] at [ROW_GLOW]).
  */
-fun DrawScope.insideGlass(light: RoundRect, p: Float) {
-    if (p <= .01f) return
-    val r = light.topLeftCornerRadius.x
-    inset(light.left, light.top, size.width - light.right, size.height - light.bottom) {
-        drawRoundRect(FOCUS_FILL, cornerRadius = CornerRadius(r), alpha = p)
-        focusEdge(p, r)
-    }
-}
-
-/**
- * Where a piece inside a container draws its light ([insideGlass]) and a set one's: its box from [left] to [right] in a
- * container [height] high, in by [inset] on every side, its corners the container's [radius] less the inset, so they
- * are concentric with it. Two lit neighbours stay twice the inset apart. In pixels; pure, so a test reads it.
- */
-fun insideLight(left: Float, right: Float, height: Float, inset: Float, radius: Float): RoundRect =
-    RoundRect(left + inset, inset, right - inset, height - inset, CornerRadius((radius - inset).coerceAtLeast(0f)))
-
-/** A row's or a choice's focus in a list (Ajustes, the panels): [cinemaGlass]'s, its glow softer, the rows standing close. */
 fun DrawScope.cinemaSurface(radius: Float, p: Float) {
     if (p <= .01f) return
     focusGlow(FocusLight.color, p, ROW_GLOW, radius = radius)
     drawRoundRect(FOCUS_FILL, cornerRadius = CornerRadius(radius), alpha = p)
-    focusEdge(p, radius)
+    focusEdge(p, radius, inside = true)
 }
 
 /**
@@ -262,27 +194,31 @@ fun DrawScope.cinemaRing(radius: Float, p: Float) {
     if (p <= .01f) return
     val pad = Cinema.PAD.dp.toPx()
     focusGlow(FocusLight.color, p, inset = pad, radius = radius)
-    focusEdge(p, radius, inset = pad)
+    focusEdge(p, radius, inset = pad, gap = CARD_RING_GAP.dp.toPx())
 }
 
 /**
- * A small label, a row's or a section's heading: Nocte's are sentence case, never tracked capitals (the household's
- * sketches, 28 December 2026). The name stays for the screens that call it; [tracking] is ignored.
+ * A small label, a group's or a section's eyebrow: Brisa's ([Type.eyebrow]), 780 in tracked capitals (+15 %), at [size]
+ * (the household's sketches, 29 December 2026: «PARA VER», «SEGUIR VIENDO»). [tracking] is ignored.
  */
 @Composable
 fun Caps(text: String, size: Int, color: Color, modifier: Modifier = Modifier, shadow: Boolean = false, tracking: Float = 0f) {
-    val style = inter(size, LABEL_WEIGHT, color, tracking = -.005f)
-    BasicText(text, modifier, style = if (shadow) style.copy(shadow = Cinema.shadow) else style, maxLines = 1,
-        overflow = TextOverflow.Ellipsis)
+    val style = inter(size, EYEBROW_WEIGHT, color, tracking = EYEBROW_TRACKING)
+    BasicText(text.uppercase(java.util.Locale.ROOT), modifier, style = if (shadow) style.copy(shadow = Cinema.shadow) else style,
+        maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** [Caps] in a colour read as it draws ([color]): a focus's glide redraws it alone. */
 @Composable
 fun Caps(text: String, size: Int, color: () -> Color, modifier: Modifier = Modifier, shadow: Boolean = false) {
-    val style = inter(size, LABEL_WEIGHT, Cinema.text, tracking = -.005f)
-    BasicText(text, modifier, style = if (shadow) style.copy(shadow = Cinema.shadow) else style, maxLines = 1,
-        overflow = TextOverflow.Ellipsis, color = { color() })
+    val style = inter(size, EYEBROW_WEIGHT, Cinema.text, tracking = EYEBROW_TRACKING)
+    BasicText(text.uppercase(java.util.Locale.ROOT), modifier, style = if (shadow) style.copy(shadow = Cinema.shadow) else style,
+        maxLines = 1, overflow = TextOverflow.Ellipsis, color = { color() })
 }
+
+/** An eyebrow's weight and tracking (Brisa's: 780, +15 %). */
+private const val EYEBROW_WEIGHT = 780
+private const val EYEBROW_TRACKING = .15f
 
 /** A label's weight, between the words' and a title's. */
 const val LABEL_WEIGHT = 650
@@ -291,93 +227,24 @@ const val LABEL_WEIGHT = 650
 @Composable
 fun SectionHeading(title: String, value: String? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth()) {
-        BasicText(title, Modifier.weight(1f).alignByBaseline(), style = inter(25, LABEL_WEIGHT, Look.Dark.text, tracking = -.01f),
+        BasicText(title, Modifier.weight(1f).alignByBaseline(), style = inter(25, LABEL_WEIGHT, Ink.full, tracking = -.01f),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (value != null) BasicText(value, Modifier.alignByBaseline(), style = inter(21, 500, Look.Dark.meta), maxLines = 1)
+        if (value != null) BasicText(value, Modifier.alignByBaseline(), style = inter(21, 500, Ink.mid), maxLines = 1)
     }
-}
-
-/**
- * The spotlight's page dots (HomeActivity.updateSpotDots): a circle for each pick, the current one a pill, its fill running
- * from the left as the carousel's wait runs ([run], 0 to 1, read only where it is drawn; 1 where it does not move).
- * Vesper Home draws seven at most and puts two picks on one dot past seven: the TV's eight picks shared the first one,
- * which seemed not to move on (the user, 13 December 2026). Past [SpotDotsWindow.MOST], a window of them follows the
- * pick, the dot at an edge with more beyond it smaller.
- */
-@Composable
-fun SpotDots(count: Int, index: Int, modifier: Modifier = Modifier, run: () -> Float = { 1f }) {
-    if (count < 2) return
-    val window = SpotDotsWindow.of(count, index)
-    // The fill each dot had as its pick was left, kept as it shrinks and fades: one left by hand halfway went whole for its
-    // fade, a flash (28 December 2026). Read without composing again at each step of the fill
-    val left = remember { HashMap<Int, Float>() }
-    val was = remember { intArrayOf(index) }
-    if (was[0] != index) {
-        left[was[0]] = Snapshot.withoutReadObservation { run() }.coerceIn(0f, 1f)
-        left.remove(index)
-        was[0] = index
-    }
-    // A layer of their own (the bench's "dotlayer" off: none): a step of the fill marks their few pixels to draw again, not
-    // all the node they would lie in
-    Row(modifier.then(if (Tuning.on("dotlayer")) Modifier.graphicsLayer {} else Modifier),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (pick in window) {
-            val on by animateFloatAsState(if (pick == index) 1f else 0f, tween(Cinema.FADE_MS, easing = Motion.Decelerate), label = "dot")
-            val side = if (SpotDotsWindow.edge(window, count, pick)) 7 else 10
-            Spacer(Modifier
-                .width((side + 44 * on).dp)
-                .height(side.dp)
-                .drawBehind {
-                    // Indicators are circles and a bar that runs is a pill (the household, 29 December 2026): the waiting
-                    // ones quiet circles, the picked one a pill whose fill runs over its fainter track, its round end
-                    // drawn smooth wherever a frame puts it, a fraction of a pixel at a time. Nothing made as it draws
-                    val track = if (on > 0f) lerp(DOT_REST, DOT_TRACK, on) else DOT_REST
-                    val filled = when {
-                        on <= 0f -> 0f
-                        pick == index -> run()
-                        else -> left[pick] ?: 1f
-                    }
-                    // White, never the light, which is the focus's and the main action's (the household, 28 December 2026)
-                    pillBar(filled, track, Color.White.copy(alpha = on))
-                })
-        }
-    }
-}
-
-/** The carousel's dots at rest, and the picked one's track under its fill. */
-/** The dots (the premium sketch's): white 28 % waiting, the picked one's track 22 % under its fill of light. */
-private val DOT_REST = Color(0x47FFFFFF)
-private val DOT_TRACK = Color(0x38FFFFFF)
-
-/** Which picks [SpotDots] draws a dot for. */
-object SpotDotsWindow {
-    /** Inicio's carousel holds eight picks and Para esta noche: one dot each, and room to spare. */
-    const val MOST = 9
-
-    /** The picks with a dot: every one, or [MOST] around [index], the pick in their middle where it can be. */
-    fun of(count: Int, index: Int): IntRange {
-        val shown = minOf(count, MOST)
-        val first = (index - shown / 2).coerceIn(0, count - shown)
-        return first until first + shown
-    }
-
-    /** Whether [pick]'s dot is at an edge of [window] with more picks beyond it. */
-    fun edge(window: IntRange, count: Int, pick: Int): Boolean =
-        pick == window.first && window.first > 0 || pick == window.last && window.last < count - 1
 }
 
 /**
  * An action, every screen's (look.md 5: an action says what it does with an icon and a word; the household, 13 December
  * 2026: «veo botones con solo iconos y otros con icono y texto»): DetailsSheet's pills, Reproducir, Tráiler, Mi lista,
  * Valorar… [primary] the first, a little lighter; [on] while its mark is given (Vista, a rating, Avísame, Mi lista), lighter
- * still and its words full. The music's controls show their icon alone, the same rounded square ([IconAction]).
+ * still and its words full; [danger], what cannot be undone, in red. On a page it is the main action alone ([ActionRow]), or an
+ * answer to what is asked; the page's other actions are one [ButtonGroup].
  */
 @Composable
 fun ActionPill(label: String, icon: ImageVector?, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false,
-               on: Boolean = false, onLongClick: (() -> Unit)? = null, onFocused: (Boolean) -> Unit = {}) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    ActionPillFace(label, icon, primary, { p.value }, modifier.press(onClick, onLongClick) { focused = it; onFocused(it) }, on = on)
+               on: Boolean = false, onLongClick: (() -> Unit)? = null, danger: Boolean = false, onFocused: (Boolean) -> Unit = {}) {
+    val p = rememberFocusGlide()
+    ActionPillFace(label, icon, primary, { p.value }, modifier.press(onClick, onLongClick) { p.focus(it); onFocused(it) }, on = on, danger = danger)
 }
 
 /** [ActionPill] at a still focus [p] (the kit's board). */
@@ -391,30 +258,28 @@ internal fun ActionPillFace(label: String, icon: ImageVector?, primary: Boolean,
  */
 @Composable
 internal fun ActionPillFace(label: String, icon: ImageVector?, primary: Boolean, p: () -> Float, modifier: Modifier = Modifier,
-                            on: Boolean = false) {
+                            on: Boolean = false, danger: Boolean = false) {
     val look = LocalLook.current
     val cell = LocalPillCell.current
-    // The primary lit by the light and its words dark; the others on smoked glass, their words full with the focus, and
-    // the icon of a mark given (Vista, a rating, Mi lista) in the light
-    val ink: () -> Color = if (primary) ({ look.onLight }) else ({ lerp(Cinema.text.copy(alpha = .86f), Cinema.text, p()) })
-    val lit = remember(look.accent) { primaryFill(look.accent) }
+    // Brisa's button: a piece, its words full; the primary a solid light fill (white over Noche, ink over Día), the accent
+    // the focus's alone; a mark given (Vista, a rating, Mi lista) its icon in the accent
+    val ink: () -> Color = if (primary) ({ look.onFill }) else if (danger) ({ look.danger }) else ({ look.text })
     Row(modifier
         .graphicsLayer { focusRise(p(), Grow.PIECE) }
         .height(BUTTON_H.dp)
-        // The focus is every glass piece's (cinemaGlass); the primary, lit already, takes no lighter fill
         .then(if (primary) Modifier.drawBehind {
             val focus = p()
-            val r = morphed(BUTTON_RADIUS, focus)
-            primaryButton(lit, r)
-            cinemaGlass(r, focus, fill = false)
-        } else Modifier.glass(BUTTON_RADIUS.dp, morph = p).drawBehind {
-            val focus = p()
-            cinemaGlass(morphed(BUTTON_RADIUS, focus), focus)
+            val r = BUTTON_RADIUS.dp.toPx()
+            focusGlow(FocusLight.color, focus, radius = r)
+            primaryButton(look, r)
+            focusEdge(focus, r)
+        } else Modifier.glass(BUTTON_RADIUS.dp).drawBehind {
+            cinemaGlass(BUTTON_RADIUS.dp.toPx(), p())
         })
-        .padding(horizontal = (if (cell) PILL_CELL_SIDE else PILL_SIDE).dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-        if (icon != null) Icon(icon, ink, 26.dp)
-        BasicText(label, style = inter(24, 700, Cinema.text, tracking = -.01f), maxLines = 1, color = { ink() })
+        .padding(start = (if (cell) PILL_CELL_SIDE else PILL_START).dp, end = (if (cell) PILL_CELL_SIDE else PILL_SIDE).dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
+        if (icon != null) Icon(icon, if (on && !primary) ({ FocusLight.color }) else ink, 28.dp)
+        BasicText(label, style = Type.button, maxLines = 1, color = { ink() })
     }
 }
 
@@ -422,36 +287,22 @@ internal fun ActionPillFace(label: String, icon: ImageVector?, primary: Boolean,
 const val BUTTON_H = 70
 const val BUTTON_RADIUS = 14
 
-/** The room at an action pill's sides, and in a grid's cell (PillGrid), where the cell's width sets the pill's. */
+/** The room at an action pill's sides (24 before its icon, 30 after its words), and in a grid's cell (PillGrid). */
+private const val PILL_START = 24
 private const val PILL_SIDE = 30
 private const val PILL_CELL_SIDE = 16
 
 /**
- * The primary button's fill (the premium sketch's .btn.primary): from a warm white at its top through the light at 55 %
- * to the light a little darker at its foot (Penumbra's #e2cba3 under its #f1dfbf).
+ * The primary button (Brisa's .btn.pri): its rest's shadow ([Lift.E1]; the focus lifts it), [Look.fill] and a fine light
+ * along its top (white 55 %).
  */
-internal fun primaryFill(light: Color): Brush = Brush.verticalGradient(
-    0f to Color(0xFFFFF7E8), .55f to light, 1f to Color(light.red * .938f, light.green * .910f, light.blue * .853f))
-
-/**
- * The primary button: its contact at rest as every piece's ([restDepth]; the focus lifts it), its [fill], a fine line of
- * light along its top (white 90 %).
- */
-internal fun DrawScope.primaryButton(fill: Brush, radius: Float) {
-    restDepth(radius)
-    drawRoundRect(fill, cornerRadius = CornerRadius(radius))
+internal fun DrawScope.primaryButton(look: Look, radius: Float) {
+    lift(Lift.E1, radius)
+    drawRoundRect(look.fill, cornerRadius = CornerRadius(radius))
     drawPath(GlassLight.topLine(size, radius, 1.dp.toPx()), PRIMARY_LINE)
 }
 
-private val PRIMARY_LINE = Color(0xE6FFFFFF)
-
-/** A credit over a sheet's logo, its director's (DetailsSheet's credit pill): OK opens the person. */
-@Composable
-fun CreditPill(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    CreditPillFace(text, { p.value }, modifier.press(onClick, null) { focused = it; onFocused(it) })
-}
+private val PRIMARY_LINE = Color(0x8CFFFFFF)
 
 /** [CreditPill] at a still focus [p] (the kit's board). */
 @Composable
@@ -460,15 +311,11 @@ internal fun CreditPillFace(text: String, p: Float, modifier: Modifier = Modifie
 /** A credit pill's face, its focus [p] read only where it is drawn: a focus coming or going composes nothing again. */
 @Composable
 internal fun CreditPillFace(text: String, p: () -> Float, modifier: Modifier = Modifier) {
-    val ink = { lerp(Cinema.text.copy(alpha = .86f), Cinema.text, p()) }
+    val ink = { Cinema.text }
     Row(modifier
         .graphicsLayer { focusRise(p(), Grow.PIECE) }
-        .drawBehind {
-            val focus = p()
-            val r = minOf(GLASS_RADIUS.dp.toPx(), size.height / 2)
-            drawRoundRect(TAG_FILL, cornerRadius = CornerRadius(r), alpha = 1f - focus)
-            cinemaGlass(r, focus)
-        }
+        .glass(GLASS_RADIUS.dp)
+        .drawBehind { cinemaGlass(GLASS_RADIUS.dp.toPx(), p()) }
         .padding(start = 18.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Caps(text, 21, ink)
         // Where it goes: the kit's chevron, never a text arrow
@@ -477,11 +324,48 @@ internal fun CreditPillFace(text: String, p: () -> Float, modifier: Modifier = M
     }
 }
 
-/** The thin line between a sheet's parts (DetailsSheet's divider). */
+/**
+ * A link among a page's words (Brisa's ficha, its stage 1 sketch: «Dirigida por Marta Ibáñez ›», «Leer más»): its words on
+ * the ground, no piece of its own at rest; focused, the kit's frame of light round them, past them by [LINK_PAD_X] and
+ * [LINK_PAD_Y] so they stay where they are. Its [content] reads the focus [p] only as it draws.
+ */
 @Composable
-fun Hairline(modifier: Modifier = Modifier) {
-    Spacer(modifier.fillMaxWidth().height(2.dp).background(Color(0x22FFFFFF)))
+fun TextLink(onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {},
+             content: @Composable RowScope.(p: () -> Float) -> Unit) {
+    val p = rememberFocusGlide()
+    Row(modifier
+        .press(onClick, null) { p.focus(it); onFocused(it) }
+        .drawBehind {
+            inset(-LINK_PAD_X.dp.toPx(), -LINK_PAD_Y.dp.toPx()) { cinemaGlass(GLASS_RADIUS.dp.toPx(), p.value) }
+        }, verticalAlignment = Alignment.CenterVertically) { content { p.value } }
 }
+
+/** «Dirigida por Marta Ibáñez ›»: [lead] quiet, [name] in the words' full tone, the kit's chevron; OK opens the person. */
+@Composable
+fun CreditLink(lead: String, name: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+               onFocused: (Boolean) -> Unit = {}) {
+    TextLink(onClick, modifier, onFocused) { p ->
+        BasicText(lead, style = Type.note, maxLines = 1)
+        Spacer(Modifier.width(Space.S8.dp))
+        BasicText(name, style = Type.chip, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = { lerp(Ink.high, Ink.full, p()) })
+        Spacer(Modifier.width(Space.S4.dp))
+        Icon(Icons.chevron, { lerp(Ink.mid, Ink.full, p()) }, LINK_CHEVRON.dp)
+    }
+}
+
+/** «Leer más»: its words in the accent, as a title's eyebrow; OK opens the whole text. */
+@Composable
+fun MoreLink(words: String, onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) {
+    TextLink(onClick, modifier, onFocused) {
+        BasicText(words, style = Type.chip, maxLines = 1, color = { Brisa.accent })
+    }
+}
+
+/** A link's frame past its words, and its chevron. */
+private const val LINK_PAD_X = Space.S12
+private const val LINK_PAD_Y = Space.S8
+private const val LINK_CHEVRON = 20
 
 /** The standard poster card from its poster's top to its line's foot, its line's room kept where it has none ([shelfCardHeight]). */
 val POSTER_CARD_H = shelfCardHeight(CardShape.POSTER)
@@ -496,141 +380,140 @@ fun PosterCard(name: String, line: String?, onClick: () -> Unit, modifier: Modif
                onLongClick: (() -> Unit)? = null, onFocused: (Boolean) -> Unit = {}, art: @Composable BoxScope.() -> Unit) =
     ShelfCard(CardShape.POSTER, name, line, onClick, modifier, card, onLongClick, onFocused, art)
 
-/** [PosterCard] drawn as the focus [p] would have it (the kit's board). */
-@Composable
-internal fun PosterCardFace(name: String, line: String?, p: Float, art: @Composable BoxScope.() -> Unit) {
-    val shape = CardShape.POSTER
-    val surface = LocalLook.current.surface
-    Column(Modifier.zIndex(p).size(shape.w.dp, POSTER_CARD_H.dp)) {
-        Box(Modifier
-            .zIndex(1f)
-            .size(shape.w.dp, shape.h.dp)
-            .graphicsLayer { focusRise(p, Grow.CARD) }
-            // LiftCard's light round the poster, and its edge lit over it
-            .drawWithContent {
-                val r = shape.radius.dp.toPx()
-                focusGlow(FocusLight.color, p, radius = r)
-                drawContent()
-                focusEdge(p, r)
-            }) {
-            Box(Modifier.matchParentSize().clip(RoundedCornerShape(shape.radius.dp)).background(surface), content = art)
-        }
-        PosterWords(name, line, p)
-    }
-}
-
-/** A poster card's [name] and [line] under its poster, light as the card takes the focus ([lit]). */
-@Composable
-private fun PosterWords(name: String, line: String?, lit: Float) {
-    Spacer(Modifier.height(CARD_WORDS_GAP.dp))
-    CardWords(name, line, lit, Modifier.zIndex(2f))
-}
-
 /**
- * A landscape card of the shelves' grid (HomeActivity.makeTitleCard): its picture rounded, its name and year shown only
- * with the focus, its progress along its foot, the ring round its frame. [art] fills the picture.
+ * The landscape card, the one piece for every 16:9 picture with words (Brisa's board 18: Seguir viendo, Ahora en directo,
+ * a row of videos, Seguir jugando, an episode, a saga's film): its picture whole, [width] wide at 16:9 ([stillHeight]),
+ * in the cards' corners ([CARD_RADIUS]) and finish ([cardRest], [cardRim]); how far along at its foot ([cardBar]), the
+ * tick once [seen] ([seenMark]); under it, on the ground, its [name] and its [line] ([CardWords]: the name in the
+ * words' tone, the line quieter, lit with the focus; [rich] a line with a part in white, an episode's «quedan»),
+ * readable with the focus or without. Focused, a card's focus ([cinemaRing]): [CARD_ZOOM] larger, the accent's ring
+ * round it, lifted in its halo, its words stepping down with its foot ([footDrop]). [chosen], the one in use among them
+ * (the episode that plays): the kit's chosen frame round its picture, fading as the focus comes. [art] fills the picture
+ * (a still, a channel's face, a game's screen; a title with none, its made cover) and what lies on it (a tag at its top
+ * left, a service's mark at its top right).
  */
 @Composable
-fun TitleCard(caption: String, onClick: () -> Unit, modifier: Modifier = Modifier, progress: Float = 0f,
-              onLongClick: (() -> Unit)? = null, onFocused: (Boolean) -> Unit = {}, art: @Composable BoxScope.() -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    TitleCardFace(caption, progress, { p.value }, modifier.press(onClick, onLongClick) { focused = it; onFocused(it) }, art)
+fun StillCard(name: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier, width: Int = Cinema.TILE_W,
+              progress: Float = 0f, seen: Boolean = false, chosen: Boolean = false, rich: AnnotatedString? = null,
+              ways: LineWays? = null, onLongClick: (() -> Unit)? = null, onFocused: (Boolean) -> Unit = {},
+              art: @Composable BoxScope.() -> Unit) {
+    val p = rememberFocusGlide()
+    StillCardFace(name, line, progress, { p.value }, modifier.onTopWhileFocused(p).press(onClick, onLongClick) {
+        p.focus(it)
+        onFocused(it)
+    }, width, seen, chosen, rich, ways, art)
 }
 
-/** [TitleCardFace] at a still focus [p] (the kit's shots). */
+/** [StillCardFace] at a still focus [p] (the kit's board). */
 @Composable
-internal fun TitleCardFace(caption: String, progress: Float, p: Float, modifier: Modifier = Modifier, art: @Composable BoxScope.() -> Unit) =
-    TitleCardFace(caption, progress, { p }, modifier, art)
+internal fun StillCardFace(name: String, line: String?, progress: Float, p: Float, modifier: Modifier = Modifier,
+                           width: Int = Cinema.TILE_W, seen: Boolean = false, art: @Composable BoxScope.() -> Unit) =
+    StillCardFace(name, line, progress, { p }, modifier, width, seen, false, null, null, art)
 
 /** A landscape card's face, its focus [p] read only where it is drawn: a focus coming or going composes nothing again. */
 @Composable
-internal fun TitleCardFace(caption: String, progress: Float, p: () -> Float, modifier: Modifier = Modifier,
+internal fun StillCardFace(name: String, line: String?, progress: Float, p: () -> Float, modifier: Modifier, width: Int,
+                           seen: Boolean, chosen: Boolean, rich: AnnotatedString?, ways: LineWays?,
                            art: @Composable BoxScope.() -> Unit) {
-    val surface = LocalLook.current.surface
-    Box(modifier
-        .size((Cinema.TILE_W + 2 * Cinema.PAD).dp, (Cinema.TILE_H + 2 * Cinema.PAD).dp)
-        .graphicsLayer { focusRise(p(), Grow.CARD) }
-        .drawWithContent { drawContent(); cinemaRing((CARD_RADIUS + Cinema.PAD).dp.toPx(), p()) }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(Cinema.TILE_W.dp, Cinema.TILE_H.dp).clip(RoundedCornerShape(CARD_RADIUS.dp)).background(surface)) {
-            art()
-            // Its name always, at a size the sofa reads: Vesper Home shows it only with the focus, at 19 px, and the household
-            // could not tell the cards apart (13 December 2026)
-            if (caption.isNotEmpty()) {
-                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(92.dp).background(CAPTION_SCRIM))
-                BasicText(caption, Modifier.align(Alignment.BottomStart)
-                    .padding(start = 18.dp, end = 18.dp, bottom = if (progress > 0f) 24.dp else 14.dp),
-                    style = inter(25, 700, Cinema.text).copy(shadow = Cinema.shadow), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val height = stillHeight(width)
+    val side = CARD_ZOOM * width / 2f
+    Column(modifier.width((width + 2 * Cinema.PAD).dp)) {
+        Box(Modifier
+            .size((width + 2 * Cinema.PAD).dp, (height + 2 * Cinema.PAD).dp)
+            .graphicsLayer { focusRise(p(), Grow.CARD, side) }
+            .drawWithContent {
+                val focus = p()
+                val pad = Cinema.PAD.dp.toPx()
+                val r = CARD_RADIUS.dp.toPx()
+                cardRest(r, focus, pad)
+                drawContent()
+                cinemaRing(r + pad, focus)
+            }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width.dp, height.dp).picture(CARD_RADIUS.dp)) {
+                art()
+                Spacer(Modifier.matchParentSize().drawBehind {
+                    val r = CARD_RADIUS.dp.toPx()
+                    if (progress > 0f) cardBar(progress)
+                    if (seen) seenMark()
+                    if (chosen) chosenFrame(r, 1f - p())
+                    cardRim(r)
+                })
             }
-            if (progress > 0f) CardBar(progress)
         }
+        Spacer(Modifier.height((CARD_WORDS_GAP - Cinema.PAD).dp))
+        CardWords(name, line, p, Modifier
+            .padding(horizontal = Cinema.PAD.dp)
+            .zIndex(2f)
+            .graphicsLayer { translationY = footDrop(p(), width, height, side).dp.toPx() }, rich, ways)
     }
 }
 
 /**
- * Continue watching's card (HomeActivity.fillContinue): dark glass, its thumbnail at the left with the progress along
- * its foot, the title and a line ("T2:E5 · Cuarto oscuro", "Quedan 1 h 12 min"). A line too long ends in an ellipsis:
- * Vesper Home scrolls it while focused, and nothing scrolls by itself here (CLAUDE.md). [art] fills the thumbnail.
+ * Seguir viendo's plate (the household, 30 December 2026: «me gustaba como eran antes, con el texto a la derecha, pero con
+ * el estilo de Brisa»): a surface of Brisa's, its still at the left, whole at 16:9, with how far along at its foot, and at
+ * its right its [name], in two lines at most, and its [line]. Focused, a card's focus: a little larger, the accent's ring
+ * round it, lifted in its halo. [art] fills the still.
  */
 @Composable
-fun ContinueCard(title: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier, progress: Float = 0f,
+fun ContinueCard(name: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier, progress: Float = 0f,
                  onLongClick: (() -> Unit)? = null, onFocused: (Boolean) -> Unit = {}, art: @Composable BoxScope.() -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    ContinueCardFace(title, line, progress, { p.value }, modifier.press(onClick, onLongClick) { focused = it; onFocused(it) }, art)
+    val p = rememberFocusGlide()
+    ContinueCardFace(name, line, progress, { p.value }, modifier.onTopWhileFocused(p).press(onClick, onLongClick) {
+        p.focus(it)
+        onFocused(it)
+    }, art)
 }
 
-/** [ContinueCardFace] at a still focus [p] (the kit's shots). */
+/** Its face, the focus [p] read only where it is drawn: a focus coming or going composes nothing again. */
 @Composable
-internal fun ContinueCardFace(title: String, line: String?, progress: Float, p: Float, modifier: Modifier = Modifier,
-                              art: @Composable BoxScope.() -> Unit) = ContinueCardFace(title, line, progress, { p }, modifier, art)
-
-/** Seguir viendo's card's face, its focus [p] read only where it is drawn: a focus coming or going composes nothing again. */
-@Composable
-internal fun ContinueCardFace(title: String, line: String?, progress: Float, p: () -> Float, modifier: Modifier = Modifier,
+internal fun ContinueCardFace(name: String, line: String?, progress: Float, p: () -> Float, modifier: Modifier = Modifier,
                               art: @Composable BoxScope.() -> Unit) {
-    val accent = LocalLook.current.accent
-    Row(modifier
+    Box(modifier
+        .size((Cinema.CW_W + 2 * Cinema.PAD).dp, (Cinema.CW_H + 2 * Cinema.PAD).dp)
         .graphicsLayer { focusRise(p(), Grow.CARD) }
-        .size(Cinema.CW_W.dp, Cinema.CW_H.dp)
-        .drawBehind {
-            val r = CARD_RADIUS.dp.toPx()
-            val focus = p()
-            focusGlow(accent, focus, radius = r)
-            drawRoundRect(lerp(Cinema.cwGlass, Cinema.cwGlassFocus, focus), cornerRadius = CornerRadius(r))
-            glassFinish(r)
-            focusEdge(focus, r, light = accent)
-        }
-        .padding(start = 16.dp, end = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(180.dp, 112.dp).clip(RoundedCornerShape((CARD_RADIUS - 4).dp)).background(Color(0x1AFFFFFF))) {
-            art()
-            if (progress > 0f) {
-                Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(28.dp).background(BAR_SCRIM))
-                CardBar(progress)
+        .drawWithContent {
+            drawContent()
+            cinemaRing((CARD_RADIUS + Cinema.PAD).dp.toPx(), p())
+        }, contentAlignment = Alignment.Center) {
+        Row(Modifier.size(Cinema.CW_W.dp, Cinema.CW_H.dp).glass(CARD_RADIUS.dp).padding(start = CW_IN.dp, end = Space.S20.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(stillWidth(Cinema.CW_H - 2 * CW_IN).dp, (Cinema.CW_H - 2 * CW_IN).dp).picture((CARD_RADIUS - CW_IN / 2).dp)) {
+                art()
+                Spacer(Modifier.matchParentSize().drawBehind { if (progress > 0f) cardBar(progress) })
             }
-        }
-        Column(Modifier.padding(start = 22.dp)) {
-            WordLine(title, CONTINUE_TITLE, Modifier.fillMaxWidth()) { Cinema.text }
-            if (line != null) {
-                BasicText(line, Modifier.padding(top = 8.dp), style = inter(23, 500, Cinema.text.copy(alpha = .88f)).copy(shadow = Cinema.shadow),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.padding(start = Space.S20.dp)) {
+                BasicText(name, style = Type.cardName, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (line != null) BasicText(line, Modifier.padding(top = CW_LINE_GAP.dp), style = Type.cardLine, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, color = { lerp(Brisa.look.meta, Brisa.look.body, p()) })
             }
         }
     }
 }
 
+/** The plate's room round its still, and its line's gap under its name. */
+private const val CW_IN = 12
+private const val CW_LINE_GAP = 4
+
+/** A still's width at [height]: 16:9. */
+private fun stillWidth(height: Int): Int = height * 16 / 9
+
+/** A landscape card's picture's height at [width]: 16:9. */
+fun stillHeight(width: Int): Int = width * 9 / 16
+
+/** A landscape card's whole height at [width]: its frame (its picture and the ring's room) and its words under it. */
+fun stillCardHeight(width: Int): Int = stillHeight(width) + Cinema.PAD + CARD_WORDS_GAP + CARD_NAME_H + CARD_LINE_H
+
 /**
- * A tile of the dock (HomeActivity.dockIconWrap): a rounded square under a glass cap and its light rim, dimmed a little
- * at rest; with the focus the cap clears, the tile grows 6 % (it never rises) and the ring comes round its frame. In a
- * Row spaced 8 apart, as the dock's, the pictures stand 20 apart, Vesper Home's 10 dp. [art] fills the square.
+ * How much larger a focused card grows (Brisa's .card: scale 1.06), whatever its width: a poster, a landscape card and
+ * Seguir viendo's wide one alike.
  */
-@Composable
-fun DockTile(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null,
-             onFocused: (Boolean) -> Unit = {}, art: @Composable BoxScope.() -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    DockTileFace({ p.value }, modifier.semantics { contentDescription = label }.press(onClick, onLongClick) { focused = it; onFocused(it) }, art)
-}
+const val CARD_ZOOM = .06f
+
+/**
+ * How far a card's words step down at its focus [p] (Brisa's: they keep their gap under the grown picture), the picture
+ * [w] x [h] grown [side] a side, in board pixels; none with Menos animaciones, whose focus does not grow.
+ */
+fun footDrop(p: Float, w: Int, h: Int, side: Float): Float = h * Motion.zoom(2f * side / w) / 2f * p
 
 /** [DockTileFace] at a still focus [p] (the kit's shots). */
 @Composable
@@ -651,11 +534,11 @@ internal fun DockTileFace(p: () -> Float, modifier: Modifier = Modifier, art: @C
         // trace, 14 December 2026: "alpha caused saveLayer 76x76"). The cap's two strokes take the alpha each
         Box(Modifier.size(76.dp).graphicsLayer {
             alpha = .82f + .18f * p()
-            if (Tuning.on("docklayer")) compositingStrategy = CompositingStrategy.Offscreen
+            compositingStrategy = CompositingStrategy.Offscreen
         }.clip(RoundedCornerShape(20.dp)), content = art)
         Spacer(Modifier.size(76.dp).graphicsLayer {
             alpha = 1f - .6f * p()
-            if (Tuning.on("docklayer")) compositingStrategy = CompositingStrategy.ModulateAlpha
+            compositingStrategy = CompositingStrategy.ModulateAlpha
         }.drawBehind {
             val r = 20.dp.toPx()
             drawRoundRect(DOCK_CAP, cornerRadius = CornerRadius(r))
@@ -667,177 +550,181 @@ internal fun DockTileFace(p: () -> Float, modifier: Modifier = Modifier, art: @C
 /** Nocte's cards' and tiles' corners (the premium sketch's .tile). */
 const val CARD_RADIUS = 16
 
-/** The pictures' and the tiles' gradients, made once rather than as each card is composed or drawn. */
-private val CAPTION_SCRIM = Brush.verticalGradient(listOf(Color(0x0006080E), Color(0xD906080E)))
-private val BAR_SCRIM = Brush.verticalGradient(listOf(Color.Transparent, Color(0x8C000000)))
+/** The dock's tiles' cap, made once rather than as each tile is composed or drawn. */
 private val DOCK_CAP = Brush.verticalGradient(listOf(Color(0x26FFFFFF), Color(0x05FFFFFF), Color(0x00FFFFFF), Color(0x10FFFFFF)))
 
-/** The dock's thin rule before its own tiles (HomeActivity.fillDock): in the dock's Row spaced 8, 14 on each side. */
-@Composable
-fun DockRule(modifier: Modifier = Modifier) {
-    Spacer(modifier.padding(horizontal = 6.dp).size(2.dp, 44.dp).background(Color(0x33FFFFFF), RoundedCornerShape(1.dp)))
-}
-
-/** The dock's All apps tile (HomeActivity.fillDock): a three-by-three grid of rounded squares on glass. */
-@Composable
-fun BoxScope.AppsTileArt() {
-    Spacer(Modifier.matchParentSize().background(Color(0x1DFFFFFF)).drawBehind {
-        val cell = 8.dp.toPx()
-        val gap = 6.dp.toPx()
-        val whole = 3 * cell + 2 * gap
-        val left = (size.width - whole) / 2
-        val top = (size.height - whole) / 2
-        for (row in 0 until 3) for (col in 0 until 3) {
-            drawRoundRect(Cinema.text, Offset(left + col * (cell + gap), top + row * (cell + gap)), Size(cell, cell),
-                CornerRadius(2.dp.toPx()))
-        }
-    })
-}
-
 /**
- * The line under the dock (HomeActivity.updateDockCaption): what is below («↓ Más de Lucía Prado», its arrow the kit's
- * icon: [HintWords]), or the focused tile's name; [strong] with one.
+ * The line under the dock (HomeActivity.updateDockCaption): what is below («↓ Más de Lucía Prado», its arrow the cap:
+ * [KeyCaps]), or the focused tile's name; [strong] with one.
  */
 @Composable
 fun DockCaption(text: String, strong: Boolean, modifier: Modifier = Modifier) {
-    HintWords(text, modifier, style = inter(21, 500, Cinema.text.copy(alpha = if (strong) .92f else .80f))
-        .copy(shadow = Cinema.cornerShadow, textAlign = TextAlign.Center))
+    KeyCaps(text, modifier, words = if (strong) Brisa.look.text else Brisa.look.body)
 }
 
 /**
- * A row of a settings pane (the sketches' options): the kit's [ListRow], its name, and at its right what [trailing] draws
- * with the row's focus (a value and its chevron, a [ChoiceValue]).
+ * A row of a settings pane (the board «ajustes»): the kit's [ListRow] as a card set into the sheet, its name, what it is for
+ * under it ([line]), and at its right what [trailing] draws with the row's focus (a value and its chevron, a [ChoiceValue], a
+ * [Toggle]).
  */
 @Composable
-fun SettingRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null,
-               onFocused: (Boolean) -> Unit = {}, trailing: @Composable RowScope.(Float) -> Unit = {}) =
-    ListRow(title, onClick, modifier, onLongClick = onLongClick, onFocused = onFocused, trailing = trailing)
-
-/** [SettingRow] at a still focus [p] (the kit's board). */
-@Composable
-internal fun SettingRowFace(title: String, p: Float, modifier: Modifier = Modifier,
-                            trailing: @Composable RowScope.(Float) -> Unit = {}) =
-    ListRowFace(title, p, modifier, trailing = trailing)
+fun SettingRow(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, line: String? = null, danger: Boolean = false,
+               onLongClick: (() -> Unit)? = null, onFocused: (Boolean) -> Unit = {},
+               trailing: @Composable RowScope.(() -> Float) -> Unit = {}) =
+    ListRow(title, onClick, modifier, line, onLongClick, onFocused, danger = danger, inset = true, trailing = trailing)
 
 /**
  * A row's value that Left and Right change in place: the value and its chevron, as every row's; with the row's focus [p]
- * the chevron back fades in before it, so the row reads as one to step through.
+ * (read as they draw) the chevron back fades in before it, so the row reads as one to step through.
  */
 @Composable
-fun ChoiceValue(text: String, p: Float, modifier: Modifier = Modifier) {
+fun ChoiceValue(text: String, p: () -> Float, modifier: Modifier = Modifier) {
     Row(modifier.padding(start = 28.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.chevronLeft, Ink.full.copy(alpha = p), 26.dp, Modifier.padding(end = 10.dp))
+        Icon(Icons.chevronLeft, { Ink.full.copy(alpha = p()) }, 26.dp, Modifier.padding(end = 10.dp))
         BasicText(text, Modifier.weight(1f, fill = false), style = VALUE_WORDS, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = { lerp(Ink.mid, Ink.full, p) })
-        Icon(Icons.chevron, lerp(Ink.low, Ink.full, p), 26.dp, Modifier.padding(start = 10.dp))
+            color = { lerp(Ink.mid, Ink.full, p()) })
+        Icon(Icons.chevron, { lerp(Ink.low, Ink.full, p()) }, 26.dp, Modifier.padding(start = 10.dp))
     }
 }
 
 /**
- * A switch (SettingsActivity.switchRow), every on/off row's at its right (Ajustes, Mis servicios, the player's soundbar,
- * Panel rápido's tiles, Reposo's effects; the household, 29 December 2026: «me gustaba tener switches visuales»): on,
- * filled white with a dark knob at the right (the theme's light is the focus's); off, an outline and a dim knob at the
- * left ([ToggleInk], read on the one glass over any page: GlassTest); the knob crossing as a focus moves
- * ([Cinema.FOCUS_MS], decelerating).
+ * A switch, every on/off row's at its right (Ajustes, Mis servicios, the player's soundbar, Panel rápido's tiles, Reposo's
+ * effects; the household, 29 December 2026: «me gustaba tener switches visuales»): Brisa's, a pill 66 x 36 and a round
+ * knob (an indicator: one of the few circles). On, the accent's fill and a white knob at the right; off, the track inside
+ * its line and the knob quiet at the left; the knob crossing as a focus moves ([Cinema.FOCUS_MS], decelerating).
  */
 @Composable
 fun Toggle(on: Boolean, modifier: Modifier = Modifier) {
     val k by animateFloatAsState(if (on) 1f else 0f, Motion.fade(Cinema.FOCUS_MS), label = "toggle")
-    val fill = Color.White
     Spacer(modifier.padding(start = 24.dp).size(66.dp, 36.dp).drawBehind {
-        val r = 10.dp.toPx()
-        rimmed(ToggleInk.GROUND, r, ToggleInk.RIM, 2.25.dp.toPx(), 1f - k)
-        drawRoundRect(fill.copy(alpha = k), cornerRadius = CornerRadius(r))
-        val knob = 27.dp.toPx()
-        val x = 4.5.dp.toPx() + 30.dp.toPx() * k
-        drawRoundRect(lerp(ToggleInk.KNOB, Cinema.ink, k), topLeft = Offset(x, (size.height - knob) / 2), size = Size(knob, knob),
-            cornerRadius = CornerRadius(7.dp.toPx()))
+        val look = Brisa.look
+        val r = size.height / 2
+        drawRoundRect(look.track, cornerRadius = CornerRadius(r), alpha = 1f - k)
+        innerRing(look.trackLine.copy(alpha = 1f - k), r, 2.dp.toPx())
+        drawRoundRect(FocusLight.color, cornerRadius = CornerRadius(r), alpha = k)
+        val knob = (24f + 2f * k).dp.toPx()
+        val x = (6f + 28f * k).dp.toPx()
+        val centre = Offset(x + knob / 2, size.height / 2)
+        if (k > .01f) drawCircle(Color.Black.copy(alpha = .3f * k), knob / 2, centre.copy(y = centre.y + 1.dp.toPx()))
+        drawCircle(lerp(look.knob, Color.White, k), knob / 2, centre)
     })
 }
 
-/** The switch's inks when off ([Toggle]): its track's faint ground and its rim, and its knob. */
-object ToggleInk {
-    val GROUND = Color(0x14FFFFFF)
-    val RIM = Color(0x73FFFFFF)
-    val KNOB = Color(0xA6FFFFFF)
-}
-
 /**
- * A theme as a small screen (the sketches' «Tema»): its ground, a bar across its top and two blocks at its foot, the
- * second in its own colour (what it is, shown, not a light of the page's); its name under it, and «En uso» under the one
- * in use, which keeps the quiet chosen frame ([chosenFrame]). Focused, the frame of light and a card's growth.
+ * A variant as a small screen (Ajustes › Pantalla y aspecto, the wizard; the board «ajustes»): Inicio itself in it, its
+ * board's own picture (Según la hora half one and half the other, cut on a slant); its
+ * icon and name under it, and the chosen one's quiet frame and the accent's tick ([chosenFrame]). Focused, a card's ring.
  */
 @Composable
-fun ThemeMini(theme: Theme, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) {
-    var focused by remember { mutableStateOf(false) }
-    val p = cinemaFocus(focused)
-    ThemeMiniFace(theme, selected, { p.value }, modifier.press(onClick, null) { focused = it; onFocused(it) })
+fun VariantMini(choice: VariantChoice, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+                onFocused: (Boolean) -> Unit = {}) {
+    val p = rememberFocusGlide()
+    VariantMiniFace(choice, label, selected, { p.value }, modifier.press(onClick, null) { p.focus(it); onFocused(it) })
 }
 
-/** [ThemeMini] at a still focus [p] (the kit's board). */
+/** [VariantMini] at a still focus [p] (the kit's board). */
 @Composable
-internal fun ThemeMiniFace(theme: Theme, selected: Boolean, p: Float, modifier: Modifier = Modifier) =
-    ThemeMiniFace(theme, selected, { p }, modifier)
+internal fun VariantMiniFace(choice: VariantChoice, label: String, selected: Boolean, p: Float, modifier: Modifier = Modifier) =
+    VariantMiniFace(choice, label, selected, { p }, modifier)
 
-/** A theme's miniature, its focus [p] read only where it is drawn: a focus coming or going composes nothing again. */
+/** A variant's miniature, its focus [p] read only where it is drawn: a focus coming or going composes nothing again. */
 @Composable
-internal fun ThemeMiniFace(theme: Theme, selected: Boolean, p: () -> Float, modifier: Modifier = Modifier) {
-    val own = Color(theme.accent)
-    val ground = Color(theme.ground)
-    Column(modifier.width(THEME_MINI_W.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier
-            .graphicsLayer { focusRise(p(), Grow.CARD) }
-            .size(THEME_MINI_W.dp, THEME_MINI_H.dp)
-            .drawBehind {
-                val r = MINI_RADIUS.dp.toPx()
-                drawRoundRect(ground, cornerRadius = CornerRadius(r))
-                val inset = 12.dp.toPx()
-                drawRoundRect(MINI_BAR, topLeft = Offset(inset, inset), size = Size(size.width - 2 * inset, 8.dp.toPx()),
-                    cornerRadius = CornerRadius(3.dp.toPx()))
-                val block = Size((size.width - 3 * inset) / 2f, 32.dp.toPx())
-                val foot = size.height - 13.dp.toPx() - block.height
-                drawRoundRect(MINI_BLOCK, topLeft = Offset(inset, foot), size = block, cornerRadius = CornerRadius(5.dp.toPx()))
-                drawRoundRect(own, topLeft = Offset(2 * inset + block.width, foot), size = block,
-                    cornerRadius = CornerRadius(5.dp.toPx()))
-                // A hairline, so a ground as dark as the page's still reads as a screen; the one in use, its chosen frame
-                drawRoundRect(MINI_EDGE, cornerRadius = CornerRadius(r), style = Stroke(1.dp.toPx()))
-                val focus = p()
-                if (selected) chosenFrame(r, 1f - focus)
-                cinemaGlass(r, focus, fill = false)
-            })
-        BasicText(theme.title, Modifier.padding(top = 14.dp), style = Type.chip, maxLines = 1,
-            color = { if (selected) Ink.full else lerp(Ink.high, Ink.full, p()) })
-        if (selected) BasicText(stringResource(R.string.theme_in_use), style = Type.note, maxLines = 1)
+internal fun VariantMiniFace(choice: VariantChoice, label: String, selected: Boolean, p: () -> Float,
+                             modifier: Modifier = Modifier) {
+    val night = ImageBitmap.imageResource(R.drawable.variant_night)
+    val day = ImageBitmap.imageResource(R.drawable.variant_day)
+    val icon = when (choice) {
+        VariantChoice.NOCHE -> Icons.moon
+        VariantChoice.DIA -> Icons.sun
+        VariantChoice.HORA -> Icons.clock
+    }
+    MiniFace(label, icon, selected, p, modifier) { r ->
+        when (choice) {
+            VariantChoice.NOCHE -> miniScreen(night, r)
+            VariantChoice.DIA -> miniScreen(day, r)
+            VariantChoice.HORA -> {
+                miniScreen(night, r)
+                val slant = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width * .58f, 0f)
+                    lineTo(size.width, 0f)
+                    lineTo(size.width, size.height)
+                    lineTo(size.width * .42f, size.height)
+                    close()
+                }
+                clipPath(slant) { miniScreen(day, r) }
+            }
+        }
     }
 }
 
-/**
- * A theme's preview: the sketches' small screen, seven to a line at a card's gap ([Gaps.CARDS]), so a focused one's growth
- * keeps clear of its neighbours; 7 x 144 and 6 gaps of 28 fit the pane's 1192.
- */
-const val THEME_MINI_W = 144
-const val THEME_MINI_H = 96
-const val THEME_MINI_GAP = Gaps.CARDS
-private const val MINI_RADIUS = 12
-private val MINI_BAR = Color(0x1FFFFFFF)
-private val MINI_BLOCK = Color(0x1AFFFFFF)
-private val MINI_EDGE = Color(0x1FFFFFFF)
+/** One of the desktop's grounds to choose, as [VariantMini]: its small [picture] (its place kept until it is read) and its name. */
+@Composable
+fun GroundMini(picture: ImageBitmap?, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val p = rememberFocusGlide()
+    MiniFace(label, null, selected, { p.value }, modifier.press(onClick, null) { p.focus(it) }) { r ->
+        if (picture != null) miniScreen(picture, r) else drawRoundRect(Brisa.look.surface, cornerRadius = CornerRadius(r))
+    }
+}
+
+/** A small screen to choose: what [screen] draws, its corners given, its ring and the chosen one's frame; its [icon] and name under it. */
+@Composable
+private fun MiniFace(label: String, icon: ImageVector?, selected: Boolean, p: () -> Float, modifier: Modifier, screen: DrawScope.(Float) -> Unit) {
+    Column(modifier.width(VARIANT_MINI_W.dp)) {
+        Spacer(Modifier
+            .graphicsLayer { focusRise(p(), Grow.CARD) }
+            .size(VARIANT_MINI_W.dp, VARIANT_MINI_H.dp)
+            .drawBehind {
+                val r = MINI_RADIUS.dp.toPx()
+                val focus = p()
+                focusGlow(FocusLight.color, focus, radius = r)
+                lift(Lift.E1, r)
+                screen(r)
+                // The chosen one's frame, round the picture and never over it (the board's 2 px)
+                if (selected && focus < 1f) {
+                    val line = CHOSEN_RING.dp.toPx()
+                    drawRoundRect(Brisa.look.chosenLine, Offset(-line / 2, -line / 2), Size(size.width + line, size.height + line),
+                        CornerRadius(r + line / 2), Stroke(line), alpha = 1f - focus)
+                }
+                focusEdge(focus, r, gap = CARD_RING_GAP.dp.toPx())
+            })
+        Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, Brisa.look.body, 24.dp)
+            BasicText(label, Modifier.padding(start = if (icon != null) 10.dp else 0.dp).weight(1f), style = Type.cardName, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
+            if (selected) Icon(Icons.tick, { FocusLight.color }, 22.dp)
+        }
+    }
+}
+
+/** A variant's small screen: Inicio's [picture], its corners [radius], a hairline round it. */
+private fun DrawScope.miniScreen(picture: ImageBitmap, radius: Float) {
+    clipPath(Path().apply { addRoundRect(roundRect(Offset.Zero, size, radius)) }) {
+        drawImage(picture, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Medium)
+    }
+    drawRoundRect(Brisa.look.edge, cornerRadius = CornerRadius(radius), style = Stroke(1.dp.toPx()))
+}
+
+private const val CHOSEN_RING = 2
+
+/** A variant's preview: three to a line in Ajustes' pane, 16:9. */
+const val VARIANT_MINI_W = 272
+const val VARIANT_MINI_H = 153
+const val VARIANT_MINI_GAP = Gaps.CARDS
+private const val MINI_RADIUS = 14
 
 /**
  * Vesper Home's nudge (HomeActivity.nudge): Left on a row's [first] card or Right on its [last] keeps the focus in the
  * row and bumps the card 6 dp that way and back, instead of leaving the row; every other edge bumps through the root
- * ([edgeBumps]). Left on a first card at the screen's left opens the rail instead ([LocalLeftEdge]). Menos animaciones
+ * ([edgeBumps]). Menos animaciones
  * keeps the stop, not the bump.
  */
 fun Modifier.nudge(first: Boolean, last: Boolean): Modifier = composed {
     val shift = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val leftEdge = LocalLeftEdge.current
     onPreviewKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
         val right = event.key == Key.DirectionRight
         if (!(right && last || event.key == Key.DirectionLeft && first)) return@onPreviewKeyEvent false
-        if (!right && leftEdge?.invoke() == true) return@onPreviewKeyEvent true
         if (Motion.moves > 0f) scope.launch {
             shift.animateTo(if (right) 6f else -6f, tween(70, easing = Motion.Decelerate))
             shift.animateTo(0f, tween(140, easing = Motion.Decelerate))
@@ -845,6 +732,3 @@ fun Modifier.nudge(first: Boolean, last: Boolean): Modifier = composed {
         true
     }.graphicsLayer { translationX = shift.value.dp.toPx() }
 }
-
-/** Seguir viendo's card's title: 29 bold over its picture's soft shadow. */
-private val CONTINUE_TITLE = inter(29, 700, Cinema.text).copy(shadow = Cinema.shadow)

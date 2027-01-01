@@ -34,9 +34,11 @@ object CareerKeeper {
     private val kept = HashMap<String, Asked>()
 
     /**
-     * The household's services as Mis servicios has them, in Nocte's order, and whether rentals count.
+     * The household's services as Mis servicios has them, in Nocte's order, and whether rentals count; none while Ajustes ›
+     * Fuentes has the services off (Sources): no title of theirs then shows anywhere, in a row, in Buscar or on a page.
      */
     fun mine(context: Context): Pair<List<Service>, Boolean> {
+        if (!com.nocte.tv.Sources.on(context, com.nocte.tv.Source.SERVICES)) return emptyList<Service>() to false
         val my = MyServices(context)
         val chosen = Services.chosen(my.choices(), AppCatalog.installed(context).mapValues { it.value.label })
         return Services.ALL.filter { it.key in chosen } to my.rentals

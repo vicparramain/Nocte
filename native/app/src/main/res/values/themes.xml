@@ -1,23 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- No action bar. Android's splash screen (Android 12) is the night's ground (colors.xml's brand_night, the kit's
-         Look.Night) with Nocte's mark on it, its light rising along the rim in 0.7 s (native/docs/brand/marca.html;
+         Look.Night) with Nocte's mark on it, its night moving aside in 0.7 s (native/docs/brand/marca.html;
          drawable/splash_mark.xml, drawn by native/tools/brand.py), on the night rather than the board's black: Google TV
          draws every app's splash without its icon (the emulator, 29 December 2026), so on a TV the splash is that ground
-         alone. Once Nocte's first frame is drawn (and the light has risen, where it shows), it fades into Inicio's own
+         alone. Once Nocte's first frame is drawn (and the light is out, where it shows), it fades into Inicio's own
          cover, the same ground with the kit's loader (Startup, ui/EntryCover.kt), unseen. The window's ground is the
          night's until that first frame (no white flash before Compose draws, and a start as the TV's home, which
          Android gives no splash, opens on the cover's colour), the page's ground from then on. Android 12 reads how
-         long the light rises from the theme; from 13 on, from the animation itself -->
+         long the night moves from the theme; from 13 on, from the animation itself. Before Android 12 there is no splash:
+         the window's ground alone, as on Google TV (AAPT keeps the splash's items for the Androids that read them) -->
     <style name="Theme.Nocte" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/brand_night</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowDisablePreview">false</item>
         <item name="android:colorBackground">@color/ground</item>
-        <item name="android:windowSplashScreenBackground">@color/brand_night</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
-        <item name="android:windowSplashScreenAnimationDuration">700</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/brand_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/splash_mark</item>
+        <item name="android:windowSplashScreenAnimationDuration" tools:targetApi="31">700</item>
     </style>
 
     <!-- Panel rápido's window (quick/QuickActivity.kt): see-through over whatever shows, which stays started under it (a

@@ -54,7 +54,8 @@ import java.time.LocalDateTime
  * allowed once; Android ends NocteOS's process as it replaces it, and the new version, as it starts ([start]), puts back
  * what the update may have dropped: Android's home and its key service ([afterCheck]). The shared Nocte installs through
  * Android's installer ([SessionInstall]), asking for no action of the household (Android 12's self-update): where Android
- * asks all the same, it asks, when the household says Instalar ahora (Ajustes › Actualizaciones, or Inicio's notice).
+ * asks all the same, it asks, when the household says Instalar ahora (Ajustes › Actualizaciones, or Inicio's notice). Before
+ * Android 12 it always asks, so a version waits for the household as soon as it is downloaded ([waitsFor]).
  *
  * The new version tells its release's notes once (Novedades, [novedades]); Ajustes opens them again. What the updater
  * knows lives in the app's files (update/), written whole. The log says versions, states and counts, never the repository,
@@ -264,7 +265,7 @@ object Updater {
             return failed(wrong)
         }
         Out.i("updates: $name downloaded and checked (${file.length() / 1_048_576} MB), ready")
-        return UpdateRecord(checkedAt = now, phase = Phase.READY, version = name, notes = release.notes, apk = file.name,
+        return UpdateRecord(checkedAt = now, phase = waitsFor(app), version = name, notes = release.notes, apk = file.name,
             sha256 = expected, readyAt = now)
     }
 
@@ -341,12 +342,14 @@ object Updater {
     /** Null when [file] is this app at [version], signed as the installed app is; else why not. */
     private fun verify(app: Context, file: File, version: Version): Failure? {
         val pm = app.packageManager
+        // Android 9 and 10 read a file's signers only where the old flag asks for them too
         @Suppress("DEPRECATION")
-        val apk = pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: return Failure.PACKAGE
+        val signers = PackageManager.GET_SIGNING_CERTIFICATES or
+            (if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) PackageManager.GET_SIGNATURES else 0)
+        val apk = pm.getPackageArchiveInfo(file.path, signers) ?: return Failure.PACKAGE
         if (apk.packageName != app.packageName || apk.longVersionCode != version.code || apk.versionName != version.name) {
             return Failure.PACKAGE
         }
-        @Suppress("DEPRECATION")
         val mine = pm.getPackageInfo(app.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         return if (Signers.alike(Signers.current(mine.signingInfo), Signers.proven(apk.signingInfo))) null else Failure.SIGNATURE
     }
@@ -487,7 +490,7 @@ object Updater {
                             // Android's question closed without the install (Cancelar; or its Ajustes, where «Instalar
                             // apps desconocidas» was allowed, as the emulator's Android TV 14 does): allowed, the version
                             // goes back to its moment, which installs it without a question
-                            val next = if (app.packageManager.canRequestPackageInstalls()) Phase.READY else Phase.PERMISSION
+                            val next = if (app.packageManager.canRequestPackageInstalls()) waitsFor(app) else Phase.PERMISSION
                             save(app, record.copy(phase = next))
                             if (next == Phase.READY) UpdateJobs.install(app, Moment.AGAIN_MS)
                             Out.i("updates: not installed: Android's question closed (${next.name.lowercase()})")
@@ -509,20 +512,31 @@ object Updater {
         }
     }
 
+    /**
+     * What a version downloaded and checked waits for: its moment, where Android installs it by itself; else the household,
+     * whom Android always asks (the shared Nocte before Android 12).
+     */
+    private fun waitsFor(app: Context): Phase = if (alone) Phase.READY else householdPhase(app)
+
+    /** Whether Nocte updates by itself: NocteOS always, the shared one where Android lets it ([SessionInstall.SILENT]). */
+    val alone: Boolean get() = Edition.OS || SessionInstall.SILENT
+
     /** The shared Nocte's update waiting for the household: Android's own question, or «Instalar apps desconocidas» first. */
     private fun householdPhase(app: Context): Phase =
         if (app.packageManager.canRequestPackageInstalls()) Phase.ASKING else Phase.PERMISSION
 
     /**
      * The shared Nocte: «Instalar apps desconocidas» allowed since the version waited for it ([Phase.PERMISSION]), in the
-     * TV's own settings: the version goes back to its moment, which installs it without a question. The record after.
+     * TV's own settings: the version goes back to its moment, which installs it without a question (or, before Android 12,
+     * waits for Instalar ahora). The record after.
      */
     private fun allowedSince(app: Context, record: UpdateRecord): UpdateRecord {
         if (Edition.OS || record.phase != Phase.PERMISSION || !app.packageManager.canRequestPackageInstalls()) return record
-        val next = record.copy(phase = Phase.READY)
+        val next = record.copy(phase = waitsFor(app))
         save(app, next)
-        UpdateJobs.install(app, 0L)
-        Out.i("updates: «Instalar apps desconocidas» allowed: ${record.version} waits for its moment again")
+        if (next.phase == Phase.READY) UpdateJobs.install(app, 0L)
+        Out.i("updates: «Instalar apps desconocidas» allowed: ${record.version} waits for " +
+            if (next.phase == Phase.READY) "its moment again" else "the household's Instalar ahora")
         return next
     }
 
@@ -591,7 +605,7 @@ object Updater {
      * the resolving while the role stays Nocte's, so the resolving alone said "home_gone" there.
      */
     private fun homeResolved(app: Context): Boolean {
-        val role = runCatching {
+        val role = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
             val roles = app.getSystemService(RoleManager::class.java)
             roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && roles.isRoleHeld(RoleManager.ROLE_HOME)
         }.getOrDefault(false)

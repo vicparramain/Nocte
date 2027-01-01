@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain HTTP for the household's Sonos soundbar alone (sonos/): Sonos answers its local control on port 1400 in plain
-     HTTP only, and Android lets an app speak it only to the names listed here, never to a range of addresses. A speaker's
-     requests carry a name made of its private address ("10-0-0-5.soundbar.invalid", sonos/SpeakerName), which RFC 6761
-     keeps from ever resolving anywhere: the speaker's client turns it back into the address itself, and the Guard
-     (jellyfin/Guard.kt) lets only its description, GetEQ and SetEQ through. Everything else keeps Android's default: no
-     plain HTTP, the system's certificates. -->
+<!-- Plain HTTP: Android lets it through, and each of Nocte's clients keeps its own rule (NocteApp). Since 29 December 2026
+     (the household: «permite http», for their IPTV lists, whose lists, guides and streams may be plain http on any host),
+     as Android lets an app speak it only to the names a config lists, or everywhere, never to a range of addresses:
+     - the app's own client (http: the Jellyfin SDK's, the soundbar's, the radio's...): plain http to the home network
+       alone, checked on each connection's own address (jellyfin/Guard.kt's HomeNetworkOnly);
+     - Música's pódcasts' (outside): https alone (the Guard's OutsideReads);
+     - the household's lists' (lists, live/Iptv.kt's ListHttp): http or https, anywhere, read as nobody (the Guard's
+       ListReads).
+     The soundbar, the updater's fake server and a list's box at home are still asked by names made of their private
+     addresses (*.soundbar.invalid, *.update.invalid, *.iptv.invalid), which this config once had to list. The certificates
+     stay the system's. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">soundbar.invalid</domain>
-        <!-- The updater's fake release server on the computer, for the emulator's tests alone (update/UpdateHttp.kt,
-             FakeName): its names are made the same way, of the computer's private address, and the dev provider gives
-             one only to a debug build or the emulator. GitHub's releases go by https. -->
-        <domain includeSubdomains="true">update.invalid</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

@@ -1,7 +1,9 @@
 package com.nocte.tv.ui
 
+import com.nocte.tv.ui.look.Icons
+import com.nocte.tv.ui.look.ROW_H
+import com.nocte.tv.ui.look.SmallNote
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +43,7 @@ import com.nocte.tv.ui.look.GlassField
 import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.Space
 import com.nocte.tv.ui.look.StillMoment
+import com.nocte.tv.ui.look.rememberSettling
 import com.nocte.tv.weather.City
 import com.nocte.tv.weather.Weather
 import com.nocte.tv.weather.WeatherKeeper
@@ -59,11 +62,9 @@ private sealed interface CitySearch {
 }
 
 /**
- * A choice's height in the dialog and the gap between two (GlassDialog's), and how many places show under Automático
+ * How many places show under Automático
  * before they scroll: the card stays inside the screen with the keyboard's room above it.
  */
-private const val CHOICE_ROW_H = 70
-private const val CHOICE_ROW_GAP = 14
 private const val PLACES_SHOWN = 4
 
 /**
@@ -80,7 +81,7 @@ private const val PLACES_SHOWN = 4
 internal fun CityDialog(onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val show = rememberDialogShow()
+    val show = rememberSettling()
     var typed by remember { mutableStateOf("") }
     var search by remember { mutableStateOf<CitySearch>(CitySearch.Idle) }
     var asking by remember { mutableStateOf<Job?>(null) }
@@ -147,7 +148,6 @@ internal fun CityDialog(onClose: () -> Unit) {
 
     Box(Modifier
         .fillMaxSize()
-        .dialogScrim(show)
         .onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent show.leaving
             when {
@@ -169,13 +169,12 @@ internal fun CityDialog(onClose: () -> Unit) {
             DialogHead(stringResource(R.string.weather_city_title), stringResource(R.string.weather_city_eyebrow),
                 stringResource(R.string.weather_city_sub))
             CityField(typed, { typed = it }, field, onFocus = { inField = it }, onSearch = ::find)
-            DialogNote(status, Modifier.padding(top = Space.S16.dp, bottom = Space.S16.dp), lines = 1)
+            SmallNote(status, Modifier.padding(top = Space.S16.dp, bottom = Space.S16.dp), lines = 1)
             // Six places may come: those past the fourth scroll into view with the focus (6 dp kept for a row's growth)
             Column(Modifier
-                .heightIn(max = ((PLACES_SHOWN + 1) * (CHOICE_ROW_H + CHOICE_ROW_GAP) - CHOICE_ROW_GAP + 12).dp)
+                .heightIn(max = ((PLACES_SHOWN + 1) * ROW_H + Space.S16).dp)
                 .verticalScroll(rememberScrollState())
-                .padding(vertical = Space.S8.dp),
-                verticalArrangement = Arrangement.spacedBy(CHOICE_ROW_GAP.dp)) {
+                .padding(vertical = Space.S8.dp)) {
                 choices.forEachIndexed { index, choice ->
                     val first = index == 1 && search is CitySearch.Found
                     ChoiceRow(choice, modifier = (if (first) Modifier.focusRequester(firstPlace) else Modifier).focusProperties {
@@ -185,7 +184,7 @@ internal fun CityDialog(onClose: () -> Unit) {
                     }
                 }
             }
-            DialogNote(stringResource(R.string.weather_city_note), Modifier.padding(top = Space.S16.dp))
+            SmallNote(stringResource(R.string.weather_city_note), Modifier.padding(top = Space.S16.dp), lines = 3)
         } }
     }
 }
@@ -197,7 +196,7 @@ internal fun CityDialog(onClose: () -> Unit) {
 @Composable
 private fun CityField(value: String, onValue: (String) -> Unit, focus: FocusRequester, onFocus: (Boolean) -> Unit,
                       onSearch: () -> Unit) {
-    GlassField(value, onValue, stringResource(R.string.weather_city_hint), height = CHOICE_ROW_H, words = 25, longest = 80,
+    GlassField(value, onValue, stringResource(R.string.weather_city_hint), longest = 80, icon = Icons.search,
         keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false,
             keyboardType = KeyboardType.Text, imeAction = ImeAction.Search),
         actions = KeyboardActions(onSearch = { onSearch() }, onDone = { onSearch() }),

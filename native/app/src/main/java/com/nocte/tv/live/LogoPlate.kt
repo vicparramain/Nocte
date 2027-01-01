@@ -72,7 +72,7 @@ object LogoMeasure {
     /** About how many pixels across the daily pass decodes a logo to measure it. */
     const val SIZE = 192
 
-    /** The marks' night (Look.Live.logoGround) and their light tile: what the contrast is measured against. */
+    /** The marks' night and their light tile: what the contrast is measured against. */
     const val NIGHT = 0xFF16181D.toInt()
     const val PAPER = 0xFFE9EBEF.toInt()
 

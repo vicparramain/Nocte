@@ -5,7 +5,6 @@ import com.nocte.tv.ai.DailyAi
 import com.nocte.tv.ai.Plain
 import com.nocte.tv.ai.Theme
 import com.nocte.tv.ai.Themes
-import com.nocte.tv.jellyfin.Kind
 import com.nocte.tv.jellyfin.Row
 import com.nocte.tv.jellyfin.Title
 import com.nocte.tv.jellyfin.OneEach
@@ -19,11 +18,9 @@ import java.util.UUID
 
 /**
  * What one day's request to Gemini made ([DailyAi]): Elegidas para ti's titles with their reasons, in the
- * model's order; a reason for each carousel pick that has one; the themed rows; Para esta noche's title with
- * its reason.
+ * model's order; the themed rows; Para esta noche's title with its reason.
  */
-data class AiMade(val day: Long, val chosen: List<Pair<UUID, String>>, val reasons: Map<UUID, String>,
-                  val themes: List<Theme>, val tonight: Pair<UUID, String>? = null)
+data class AiMade(val day: Long, val chosen: List<Pair<UUID, String>>, val themes: List<Theme>, val tonight: Pair<UUID, String>? = null)
 
 /**
  * The daily AI pass's record: the last good set ([made]), the names the last days' themes had (the newest
@@ -41,12 +38,11 @@ data class AiRecord(val made: AiMade? = null, val names: List<String> = emptyLis
 /** A themed row as Inicio draws it: its name, the library's titles (ids, in the model's order) and the services' as cards. */
 data class ThemeShown(val name: String, val ids: List<UUID>, val outside: List<Title>)
 
-/** Today's AI rows for Inicio: Elegidas para ti (ids and reasons), the carousel's reasons, the themed rows, Para esta noche. */
-data class AiShown(val chosen: List<Pair<UUID, String>>, val reasons: Map<UUID, String>, val themes: List<ThemeShown>,
-                   val tonight: Pair<UUID, String>? = null)
+/** Today's AI rows for Inicio: Elegidas para ti (ids and reasons), the themed rows, Para esta noche. */
+data class AiShown(val chosen: List<Pair<UUID, String>>, val themes: List<ThemeShown>, val tonight: Pair<UUID, String>? = null)
 
 /**
- * Elegidas para ti, Para esta noche, the carousel's reasons and the themed rows as the app keeps them (Kodyfin's ai.json and
+ * Elegidas para ti, Para esta noche and the themed rows as the app keeps them (Kodyfin's ai.json and
  * themes): made once a day by [DailyKeeper] with a Gemini key, never as Inicio loads; a day Gemini gives
  * nothing shows the last good set, [KEEP_DAYS] days at most, and Inicio shows none of it before the first.
  * Pure but for the files [DailyKeeper] reads and writes.
@@ -124,7 +120,7 @@ object AiRows {
             }
             ThemeShown(theme.name, theme.ids, outside)
         }
-        return AiShown(made.chosen, made.reasons, themes, made.tonight)
+        return AiShown(made.chosen, themes, made.tonight)
     }
 
     /**
@@ -191,7 +187,6 @@ object AiRows {
         record.made?.let { made ->
             json.put("made", JSONObject().put("day", made.day)
                 .put("chosen", JSONArray(made.chosen.map { (id, reason) -> JSONObject().put("id", id.toString()).put("reason", reason) }))
-                .put("reasons", JSONObject().apply { made.reasons.forEach { (id, reason) -> put(id.toString(), reason) } })
                 .put("themes", JSONArray(made.themes.map { theme ->
                     JSONObject().put("name", theme.name).put("ids", JSONArray(theme.ids.map { it.toString() }))
                         .put("cards", JSONArray(theme.cards.map(Outside::writeCard)))
@@ -208,7 +203,6 @@ object AiRows {
         if (json.optInt("version") != VERSION) null else {
             val made = json.optJSONObject("made")?.let { data ->
                 val chosen = data.optJSONArray("chosen")
-                val reasons = data.optJSONObject("reasons")
                 val themes = data.optJSONArray("themes")
                 AiMade(data.getLong("day"),
                     (0 until (chosen?.length() ?: 0)).mapNotNull { at ->
@@ -216,10 +210,6 @@ object AiRows {
                         val reason = pick.optString("reason").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                         uuid(pick.optString("id"))?.let { it to reason }
                     },
-                    reasons?.keys()?.asSequence()?.mapNotNull { key ->
-                        val reason = reasons.optString(key).takeIf { it.isNotEmpty() }
-                        uuid(key)?.let { id -> reason?.let { id to it } }
-                    }?.toMap().orEmpty(),
                     (0 until (themes?.length() ?: 0)).mapNotNull { at ->
                         val theme = themes!!.optJSONObject(at) ?: return@mapNotNull null
                         val name = theme.optString("name").takeIf { it.isNotEmpty() } ?: return@mapNotNull null

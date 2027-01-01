@@ -323,6 +323,40 @@ object MusicParse {
     /** A search filtered to one kind: its shelf's items. */
     fun search(answer: JSONObject): List<MusicItem> = shelves(answer).flatMap { it.items }
 
+    /**
+     * A search of everything at once (search with no filter, Buscar's): its best answer's card, then each item in YouTube
+     * Music's order, one of each. Someone's own channel (not an artist's) is left out.
+     */
+    fun found(answer: JSONObject): List<MusicItem> {
+        val found = LinkedHashMap<String, MusicItem>()
+        fun keep(item: MusicItem?) {
+            if (item != null) found.putIfAbsent(item.key, item)
+        }
+        fun walk(node: Any?) {
+            when (node) {
+                is JSONObject -> {
+                    node.optJSONObject("musicCardShelfRenderer")?.let { card ->
+                        val leads = obj(card, "title", "runs", 0, "navigationEndpoint")
+                        if (pageType(leads) != USER_CHANNEL) keep(twoRow(JSONObject().put("title", card.opt("title"))
+                            .put("subtitle", card.opt("subtitle")).put("thumbnail", card.opt("thumbnail")).put("navigationEndpoint", leads)))
+                        walk(card.optJSONArray("contents"))
+                        return
+                    }
+                    node.optJSONObject("musicResponsiveListItemRenderer")?.let { row ->
+                        if (pageType(row.optJSONObject("navigationEndpoint")) != USER_CHANNEL) keep(listItem(row))
+                        return
+                    }
+                    for (key in node.keys()) walk(node.opt(key))
+                }
+                is JSONArray -> for (index in 0 until node.length()) walk(node.opt(index))
+            }
+        }
+        walk(answer.opt("contents"))
+        return found.values.toList()
+    }
+
+    private const val USER_CHANNEL = "MUSIC_PAGE_TYPE_USER_CHANNEL"
+
     /** What plays next (next): the queue's songs, the token for more, the lyrics' page and the queue's playlist. */
     fun queue(answer: JSONObject): Queue {
         val tabs = arr(answer, "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer", "watchNextTabbedResultsRenderer", "tabs")

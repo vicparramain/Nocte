@@ -1,37 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The first-run wizard (setup/; docs/redesign Asistente) and its page on the phone. Never "server": your Jellyfin. -->
 <resources>
-    <string name="setup_title">Setup</string>
-    <string name="setup_later">You can change all of this later in Settings › Setup.</string>
-    <string name="setup_eyebrow">Step %1$d of %2$d · %3$s</string>
-    <string name="setup_rail_eyebrow">Get started</string>
-    <!-- The keys in the bar's pill: OK's word on a button, a field, a theme; Back's where it goes a page back -->
+    <string name="setup_later">You can change all of this later in Settings › Setup</string>
+    <!-- The steps' bar: which one is on, of how many -->
+    <string name="setup_step_count">Step %1$d of %2$d</string>
+    <!-- The keys at the page's foot: OK's word on a button, a field, a look; Back's where it goes a page back -->
     <string name="setup_hint_choose">OK Select</string>
     <string name="setup_hint_type">OK Type</string>
     <string name="setup_hint_apply">OK Apply</string>
     <string name="setup_hint_back">Back Return</string>
 
     <string name="setup_step_welcome">Welcome</string>
-    <string name="setup_step_welcome_sub">How Nocte looks</string>
-    <string name="setup_step_welcome_done">Look: %1$s</string>
-    <string name="setup_step_jellyfin">Jellyfin</string>
-    <string name="setup_step_jellyfin_sub">Required</string>
-    <string name="setup_step_jellyfin_done">Connected</string>
+    <string name="setup_step_jellyfin">Your Jellyfin</string>
     <string name="setup_step_keys">Optional accounts</string>
-    <string name="setup_step_keys_sub">TMDb, Gemini, Trakt, OpenSubtitles</string>
     <string name="setup_step_keys_done">%1$d of %2$d keys</string>
     <string name="setup_step_trakt">Trakt</string>
-    <string name="setup_step_trakt_sub">What you watch, in your account</string>
     <string name="setup_step_trakt_done">Connected</string>
     <string name="setup_step_phone">Your phone</string>
-    <string name="setup_step_phone_sub">A remote, nothing to install</string>
     <string name="setup_step_phone_done">Paired</string>
     <string name="setup_step_later">In Settings, whenever you like</string>
-    <string name="setup_step_done">Done</string>
-    <string name="setup_step_done_sub">Time to watch</string>
+    <string name="setup_step_done">To finish</string>
+    <!-- The last step's list of how each one went: the look's line -->
+    <string name="setup_look">Look</string>
 
     <string name="setup_welcome_title">Hi, this is Nocte</string>
-    <string name="setup_welcome_body">Let\'s get it ready in a few minutes: your Jellyfin and, if you like, the keys for the rest. First, choose how you want it to look.</string>
+    <string name="setup_welcome_body">Let\'s get it ready in a few minutes: what you want to watch, your Jellyfin if you have one and, if you like, the keys for the rest. First, choose how you want it to look.</string>
     <string name="setup_start">Start</string>
 
     <string name="setup_find_title">Find your Jellyfin</string>
@@ -42,17 +35,17 @@
     <string name="setup_type">Type the address</string>
     <string name="setup_from_phone">From your phone</string>
     <string name="setup_search_again">Search again</string>
+    <string name="setup_find_without">I don\'t have Jellyfin</string>
+    <string name="setup_find_without_note">Goes on without it. If you want it one day, switch it on in Settings › Sources.</string>
 
     <string name="setup_type_title">Your Jellyfin\'s address</string>
     <string name="setup_type_body">The one you open in a browser to watch Jellyfin. OK brings up the TV\'s keyboard.</string>
     <string name="setup_address_hint">https://jellyfin.your-home.net</string>
     <string name="setup_connect">Connect</string>
-    <string name="setup_back">Back</string>
 
     <string name="setup_phone_title_address">Type it on your phone</string>
     <string name="setup_phone_title_account">Sign in from your phone</string>
-    <string name="setup_phone_body">Point your phone\'s camera at this code, or open the address below in its browser. The phone must be on the same network as the TV.</string>
-    <string name="setup_phone_code">Code %1$s</string>
+    <string name="setup_phone_body">Scan the code with your phone\'s camera, or open its address in a browser and type these six numbers. The phone must be on the same network as the TV.</string>
     <string name="setup_phone_waiting">Waiting for your phone…</string>
     <string name="setup_phone_none_title">The TV is not on a home network</string>
     <string name="setup_phone_none_body">To use your phone, the TV and the phone must be on the same network. Type it here.</string>
@@ -84,9 +77,13 @@
     <string name="setup_code_body">Open Jellyfin on your phone or computer, go to Settings › Quick Connect and type this code. No passwords on the TV.</string>
     <string name="setup_code_expires">Expires in %1$d min · then another comes by itself</string>
     <string name="setup_code_expires_soon">Expires in under a minute · then another comes by itself</string>
-    <string name="setup_code_status">Connected to %1$s · waiting for the code</string>
-    <string name="setup_code_status_home">Connected to your Jellyfin · waiting for the code</string>
     <string name="setup_code_trouble">Your Jellyfin is not answering · still trying</string>
+    <!-- The phone's card: what its camera's picture is for, how, and the address for a phone that opens it by hand -->
+    <string name="setup_code_phone">Or do it from your phone</string>
+    <string name="setup_code_scan">Scan it with the camera</string>
+    <string name="setup_scan_or">or open %1$s</string>
+    <string name="setup_phone_expires">Expires in %1$d min</string>
+    <string name="setup_phone_expires_soon">Expires in under a minute</string>
     <string name="setup_code_asking">Asking your Jellyfin for a code…</string>
     <string name="setup_code_expired_title">The code has expired</string>
     <string name="setup_code_expired_body">Nobody approved it within an hour. Ask for another when you are ready to type it.</string>
@@ -162,7 +159,6 @@
     <string name="setup_phone_step_type_for">What you look for, or a YouTube link to watch it here</string>
     <string name="setup_phone_step_send">Send</string>
     <string name="setup_phone_step_send_for">Photos full screen, and games to Games</string>
-    <string name="setup_phone_step_waiting">Waiting for the phone…</string>
     <string name="setup_phone_step_paired">Phone paired: ready to use.</string>
     <string name="setup_phone_step_off">Nocte on your phone is off in Settings.</string>
     <string name="setup_phone_step_no_network">The TV is not on a home network: pair the phone later, in Settings › Nocte on your phone.</string>

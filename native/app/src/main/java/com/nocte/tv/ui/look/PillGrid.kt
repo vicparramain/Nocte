@@ -11,12 +11,10 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
 /**
- * The actions under a page's cover (an album's, a playlist's, a pódcast's): a grid of two equal columns as wide as the
- * cover, the household's wish of 28 December 2026 for two rows each as wide as its words («no son simétricos ni tienen
- * armonía»). Each pill fills its cell, its icon and word centred in it ([LocalPillCell]); with an odd count the first, the
- * lit primary, takes the first line alone across the whole width, and the rest go two by two, [Gaps.PIECES] apart both
- * ways, so both edges of the grid stand where the cover's do. [pills] each draw their pill with the modifier the grid
- * gives them: on those at its right edge, Right goes to [right] (the page's list), where there is one.
+ * Choices in a grid of two equal columns (Apagar en's minutes in Panel rápido), each filling its cell, its words centred in
+ * it ([LocalPillCell]); with an odd count the first takes the first line alone across the whole width, and the rest go two
+ * by two, [Gaps.PIECES] apart both ways. [pills] each draw theirs with the modifier the grid gives them: on those at its
+ * right edge, Right goes to [right], where there is one.
  */
 @Composable
 fun PillGrid(pills: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier, right: FocusRequester? = null) {

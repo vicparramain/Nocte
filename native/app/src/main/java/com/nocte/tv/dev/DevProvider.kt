@@ -14,7 +14,6 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
-import android.provider.Settings
 import com.nocte.tv.BuildConfig
 import com.nocte.tv.Edition
 import com.nocte.tv.Out
@@ -247,6 +246,8 @@ class DevProvider : ContentProvider() {
             // Nocte's updates through GitHub (update/Updater.kt): states and versions, never the repository; a fake release
             // server on the computer for the emulator's tests
             "updates" -> out.putAll(com.nocte.tv.update.Updater.call(context, arg.orEmpty()))
+            // The last failure Nocte got up from (Rescue.kt); "crash" fails on purpose
+            "rescue" -> out.putString("rescue", com.nocte.tv.Rescue.call(context, arg.orEmpty()))
             // The soundbar, for the TV's checks (spike.md: Sonos): states and counts, never the speaker's address or name
             "sonos" -> if (Edition.SOUNDBAR) out.putAll(app.soundbar.call(arg.orEmpty())) else out.putString("error", "not in this edition")
             // YouTube Music's pages as the account sees them, for the PC to study: sizes alone here, the pages on the TV

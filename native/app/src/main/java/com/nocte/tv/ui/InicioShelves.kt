@@ -11,10 +11,12 @@ import java.util.UUID
  * An item another part of Nocte offers a row of Inicio (Seguir escuchando: YouTube Music; Seguir jugando: Juegos): its
  * own [key], what its card shows (its [title], a line under it, its picture as an address Coil loads, in its row's shape:
  * Seguir escuchando's square covers, Seguir jugando's 16:9, and how far it went, 0 to 1) and the picture its hero shows
- * ([backdrop], its card's when none).
+ * ([backdrop], its card's when none); [savedAt], when it was left (a game: epoch milliseconds), for its plate;
+ * [playedAt], when it was last played where its plate says no such thing (music).
  */
 data class ShelfItem(val key: String, val title: String, val subtitle: String? = null, val art: String? = null,
-                     val backdrop: String? = null, val progress: Float? = null)
+                     val backdrop: String? = null, val progress: Float? = null,
+                     val savedAt: Long? = null, val playedAt: Long? = null)
 
 /**
  * What a part of Nocte gives Inicio's row of its own: its recent items, the newest first, and what OK does. Inicio asks
@@ -78,5 +80,5 @@ object InicioShelves {
     fun title(row: String, item: ShelfItem): Title = Title(
         id = UUID.nameUUIDFromBytes("$row:${item.key}".toByteArray()), kind = Kind.OTHER, name = item.title,
         art = item.art, backdrop = item.backdrop ?: item.art, progress = item.progress,
-        special = ShelfMark(row, item.key, item.subtitle))
+        special = ShelfMark(row, item.key, item.subtitle, item.savedAt, item.playedAt ?: item.savedAt))
 }

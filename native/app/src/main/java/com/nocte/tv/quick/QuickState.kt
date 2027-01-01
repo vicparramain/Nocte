@@ -1,5 +1,7 @@
 package com.nocte.tv.quick
 
+import java.time.LocalDateTime
+
 /**
  * Panel rápido's state (docs/redesign: PanelRapido): what each tile says and which tiles show, as Android tells it
  * ([QuickReader]) or as the shots invent it. Pure, so the unit tests read it. Names (the Wi-Fi's, a device's) and a
@@ -101,29 +103,26 @@ data class Bluetooth(val present: Boolean, val on: Boolean, val allowed: Boolean
 fun ordered(devices: List<Device>): List<Device> =
     devices.sortedWith(compareBy<Device>({ !it.connected }, { it.kind.ordinal }))
 
-/** What the Bluetooth tile says under its title. */
+/** What the Bluetooth tile says under its title; a TV with no Bluetooth has no tile ([tiles]). */
 sealed interface BtLine {
-    /** The TV has no Bluetooth (never the Streamer): the tile says so. */
-    data object Absent : BtLine
     data object Off : BtLine
     /** Nocte may not see the devices yet: OK asks Android. */
     data object NotAllowed : BtLine
     data object NonePaired : BtLine
     /** "2 emparejados · ninguno conectado". */
     data class NoneConnected(val paired: Int) : BtLine
-    /** "DualSense · 80 %", with "y 1 más" when more are connected. */
+    /** The first connected and how many [others], as the panel lists them: the TV's own remote counts only where it is alone. */
     data class Connected(val device: Device, val others: Int) : BtLine
 }
 
 fun btLine(bluetooth: Bluetooth): BtLine = when {
-    !bluetooth.present -> BtLine.Absent
     !bluetooth.allowed -> BtLine.NotAllowed
     !bluetooth.on -> BtLine.Off
     bluetooth.devices.isEmpty() -> BtLine.NonePaired
     else -> {
         val connected = ordered(bluetooth.devices).filter { it.connected }
         if (connected.isEmpty()) BtLine.NoneConnected(bluetooth.devices.size)
-        else BtLine.Connected(connected.first(), connected.size - 1)
+        else BtLine.Connected(connected.first(), (connected.count { it.kind != DeviceKind.REMOTE } - 1).coerceAtLeast(0))
     }
 }
 
@@ -191,37 +190,57 @@ fun resolution(height: Int?): String? = when {
     else -> "${height}p"
 }
 
-// ----- the tiles and the Temporizador --------------------------------------------------------------------------------
+// ----- the controls and the Temporizador -----------------------------------------------------------------------------
 
-/** Panel rápido's tiles: Sonido across the panel, then two by two. */
-enum class Tile { SOUND, NETWORK, BLUETOOTH, PICTURE, SLEEP, SETTINGS }
+/** What of the TV the panel has as tiles, two to a line. */
+enum class Tile { NETWORK, BLUETOOTH, SLEEP, PICTURE }
 
 /**
- * Which tiles show and in which order: Sonido first, where the focus starts (the volume is what the panel is opened for
- * most); then Red and Bluetooth, Imagen, and last Temporizador while a video plays, else Nocte's Ajustes, which over a
- * video would leave it: two full rows under Sonido either way. Entrada is left out everywhere: no app but the system's
- * may switch the TV's input or read it (HdmiControlManager is Android's own), and Google TV's picker lived in its
- * launcher (native/docs/spike.md: Panel rápido).
+ * The tiles in their order, by lines: Red and Bluetooth, the Temporizador and Imagen; with nothing to put to sleep ([sleep]: the
+ * shared Nocte with no video) or no Bluetooth in the TV ([bluetooth]), the rest close up, the last alone on its line. Entrada is left out everywhere: no app but the system's may switch
+ * the TV's input or read it (HdmiControlManager is Android's own; native/docs/spike.md: Panel rápido).
  */
-fun tiles(playing: Boolean): List<Tile> =
-    listOf(Tile.SOUND, Tile.NETWORK, Tile.BLUETOOTH, Tile.PICTURE, if (playing) Tile.SLEEP else Tile.SETTINGS)
+fun tiles(sleep: Boolean, bluetooth: Boolean = true): List<List<Tile>> =
+    Tile.entries.filter { (it != Tile.SLEEP || sleep) && (it != Tile.BLUETOOTH || bluetooth) }.chunked(2)
 
-/** The Temporizador's choices, as the player's (Osd.kt's SleepChoices): off, at the end of what plays, or minutes. */
+/** The panel's own buttons, at its head. */
+enum class PanelKey { SETTINGS, REST, OFF }
+
+/**
+ * Those that show, in their order: Ajustes, the first, with the focus as the panel opens (the household, 31 December 2026:
+ * «que estén accesibles nada más abrir el panel rápido»), and Reposo, both of which over a video ([video]) would leave it; and
+ * Apagar where Nocte may put the TV to sleep ([mayTurnOff]: NocteOS with its key service on).
+ */
+fun panelKeys(video: Boolean, mayTurnOff: Boolean): List<PanelKey> =
+    listOfNotNull(PanelKey.SETTINGS.takeIf { !video }, PanelKey.REST.takeIf { !video }, PanelKey.OFF.takeIf { mayTurnOff })
+
+/** What is connected, for the panel's own list: never the TV's remote, which is in the hand; at most [CONNECTED_MOST]. */
+fun connected(devices: List<Device>): List<Device> =
+    ordered(devices).filter { it.connected && it.kind != DeviceKind.REMOTE }.take(CONNECTED_MOST)
+
+const val CONNECTED_MOST = 2
+
+/** The Temporizador's choices: off, at the end of what plays, in some minutes, or at an hour ([Hour.at], the wall clock's ms). */
 sealed interface SleepPick {
     data object Off : SleepPick
     data object AtEnd : SleepPick
     data class Minutes(val minutes: Int) : SleepPick
+    data class Hour(val at: Long) : SleepPick
 }
 
-/** The player's minutes (Osd.kt's SLEEP_MINUTES). */
-val SLEEP_MINUTES = listOf(15, 30, 60, 90)
+/** The Temporizador now: what is set, when it goes off (null at the end of what plays, or off), and when what plays ends (null, nothing that ends). */
+data class SleepState(val pick: SleepPick, val at: Long? = null, val end: Long? = null)
 
-/**
- * The Temporizador's next choice on OK ("OK cambia"): off, at the end (where something has an end: a channel has
- * none), 15, 30, 60, 90 minutes, and off again.
- */
-fun nextSleep(current: SleepPick, atEnd: Boolean): SleepPick = when (current) {
-    SleepPick.Off -> if (atEnd) SleepPick.AtEnd else SleepPick.Minutes(SLEEP_MINUTES.first())
-    SleepPick.AtEnd -> SleepPick.Minutes(SLEEP_MINUTES.first())
-    is SleepPick.Minutes -> SLEEP_MINUTES.firstOrNull { it > current.minutes }?.let { SleepPick.Minutes(it) } ?: SleepPick.Off
+/** The minutes offered, here and in the player (player/TracksPanel.kt). */
+val SLEEP_MINUTES = listOf(15, 30, 45, 60, 90, 120)
+
+/** «A una hora»: the half hours to come from [now], the first at least [HOUR_LEAST] minutes away. */
+fun sleepHours(now: LocalDateTime): List<LocalDateTime> {
+    val least = now.plusMinutes(HOUR_LEAST)
+    val whole = least.withSecond(0).withNano(0).withMinute(0)
+    val first = generateSequence(whole) { it.plusMinutes(30) }.first { it >= least }
+    return List(HOURS) { first.plusMinutes(30L * it) }
 }
+
+private const val HOUR_LEAST = 10L
+private const val HOURS = 16

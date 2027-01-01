@@ -20,13 +20,13 @@ import java.io.InputStream
  * a POST with the body "x\0", the request's number (rn) and the bytes wanted as a range parameter, with the visionOS
  * app's agent for its addresses. A long read goes in pieces of [CHUNK] (the length the address names, clen), so no
  * single request runs for a whole film and none is cut short by the server. Through the app's client, so the Guard
- * sees each (POST /videoplayback on googlevideo alone).
+ * sees each (POST /videoplayback on googlevideo alone). [onRefused] hears an address it refuses, and its answer's code.
  */
 @UnstableApi
-class GoogleVideoSource(private val http: OkHttpClient) : BaseDataSource(true) {
+class GoogleVideoSource(private val http: OkHttpClient, private val onRefused: (String, Int) -> Unit = { _, _ -> }) : BaseDataSource(true) {
 
-    class Factory(private val http: OkHttpClient) : DataSource.Factory {
-        override fun createDataSource(): DataSource = GoogleVideoSource(http)
+    class Factory(private val http: OkHttpClient, private val onRefused: (String, Int) -> Unit = { _, _ -> }) : DataSource.Factory {
+        override fun createDataSource(): DataSource = GoogleVideoSource(http, onRefused)
     }
 
     private var spec: DataSpec? = null
@@ -64,11 +64,7 @@ class GoogleVideoSource(private val http: OkHttpClient) : BaseDataSource(true) {
         closePiece()
         val end = if (last >= 0) minOf(last, next + CHUNK - 1) else -1L
         val url = GoogleVideoUrl.piece(dataSpec.uri.toString(), ++requests, next, end)
-        val request = Request.Builder().url(url).post(BODY.toRequestBody(null))
-            .header("User-Agent", YouTube.agentFor(url))
-            .header("Accept-Encoding", "identity")
-            .build()
-        val made = http.newCall(request)
+        val made = http.newCall(googleVideoRequest(url))
         call = made
         val got = try {
             made.execute()
@@ -79,6 +75,7 @@ class GoogleVideoSource(private val http: OkHttpClient) : BaseDataSource(true) {
         if (!got.isSuccessful) {
             val headers = got.headers.toMultimap()
             got.close()
+            onRefused(dataSpec.uri.toString(), got.code)
             throw HttpDataSource.InvalidResponseCodeException(got.code, got.message, null, headers, dataSpec, ByteArray(0))
         }
         response = got
@@ -143,17 +140,28 @@ class GoogleVideoSource(private val http: OkHttpClient) : BaseDataSource(true) {
     }
 
     companion object {
-        /** What YouTube's apps POST to googlevideo. */
-        private val BODY = byteArrayOf(0x78, 0)
+
         /** A piece of a stream asked at once: 4 MB, two seconds of a 1080p trailer's picture, a song's sound whole. */
         const val CHUNK = 4L * 1024 * 1024
     }
 }
 
+/** What YouTube's apps POST to googlevideo. */
+private val BODY = byteArrayOf(0x78, 0)
+
+/** A piece's request ([url]: the stream's address with what is wanted of it), as YouTube's apps make it. */
+internal fun googleVideoRequest(url: String): Request = Request.Builder().url(url).post(BODY.toRequestBody(null))
+    .header("User-Agent", YouTube.agentFor(url))
+    .header("Accept-Encoding", "identity")
+    .build()
+
 /** A googlevideo address's parts: its length (clen) and a piece's request (rn, range). Pure, tested. */
 object GoogleVideoUrl {
     fun contentLength(url: String): Long? =
         Regex("[?&]clen=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()?.takeIf { it > 0 }
+
+    /** The address for the last two bytes of what [url] serves, null where its length is not known. */
+    fun end(url: String): String? = contentLength(url)?.takeIf { it > 1 }?.let { piece(url, 1, it - 2, it - 1) }
 
     /** The address for request number [number] of the bytes [from] to [to] (-1: to the end). */
     fun piece(url: String, number: Int, from: Long, to: Long): String {

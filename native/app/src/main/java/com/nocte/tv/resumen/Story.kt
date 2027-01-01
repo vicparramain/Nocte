@@ -81,11 +81,11 @@ data class Story(
         /** More for a page of titles to read: Tu top 5. */
         const val TITLES_MS = 1_000L
         /**
-         * More for Tu top 5's countdown where its row runs past the screen (more than [ROW_FITS] places, Inicio's Top 10's
-         * cards): its last places first, then the row glides to its first.
+         * More for a ranking's countdown where its row runs past the screen (more than [ROW_FITS] places, posters of 288
+         * the boards' 32 apart between the gutters): its last places first, then the row glides to its first.
          */
         const val COUNTDOWN_MS = 1_500L
-        const val ROW_FITS = 3
+        const val ROW_FITS = 5
         /** Tu top 5's places at most. */
         const val TOP_PLACES = 5
 

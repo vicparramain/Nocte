@@ -5,6 +5,7 @@ import com.nocte.tv.Out
 import com.nocte.tv.ui.InicioShelf
 import com.nocte.tv.ui.ShelfItem
 import com.nocte.tv.ui.look.CardShape
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -18,6 +19,10 @@ import kotlinx.coroutines.launch
 object MusicShelf : InicioShelf {
     private val scope = MainScope()
 
+    /** The pick whose songs are being asked for, and its key. */
+    private var asking: Job? = null
+    private var asked: String? = null
+
     /** What the row last listed, by key, for OK. */
     @Volatile
     private var listed: Map<String, RecentMusic> = emptyMap()
@@ -30,16 +35,25 @@ object MusicShelf : InicioShelf {
         val name = AccountName.current
         return recent.map { item ->
             ShelfItem(item.id, item.title, AccountWords.line(item.subtitle, name).takeIf { it.isNotEmpty() },
-                art = MusicParse.sized(item.artwork, CardShape.COVER.w), backdrop = MusicParse.sizedWide(item.artwork, 1920, 1080))
+                art = MusicParse.sized(item.artwork, CardShape.COVER.w), backdrop = MusicParse.sizedWide(item.artwork, 1920, 1080),
+                playedAt = item.playedAt)
         }
     }
 
     override fun open(context: Context, item: ShelfItem) {
         val recent = listed[item.key] ?: return
-        scope.launch {
+        // Pressed again while its songs come: the same ask goes on; another one takes its place
+        if (asking?.isActive == true && asked == item.key) return
+        asking?.cancel()
+        asked = item.key
+        MusicHub.asking()
+        asking = scope.launch {
             // Played from the row, it comes first in it too, as Inicio shows again
             if (MusicRecent.play(context, recent)) MusicRecent.played(context, recent)
-            else Out.i("music: a recent listen did not start")
+            else {
+                Out.i("music: a recent listen did not start")
+                MusicHub.askedInVain()
+            }
         }
     }
 

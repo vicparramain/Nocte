@@ -24,10 +24,6 @@ import com.nocte.tv.MainActivity
 import com.nocte.tv.Out
 import com.nocte.tv.NocteApp
 import com.nocte.tv.youtube.GoogleVideoSource
-import com.nocte.tv.youtube.YouTube
-import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import java.io.IOException
 
 /**
  * Music that keeps playing while the household browses Nocte (the household's wish, 8 December 2026): Media3's
@@ -47,7 +43,7 @@ class MusicService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         val http = NocteApp.of(this).http
-        val sources = ResolvingDataSource.Factory(GoogleVideoSource.Factory(http)) { spec ->
+        val sources = ResolvingDataSource.Factory(GoogleVideoSource.Factory(http, SongStreams::refused)) { spec ->
             val uri = spec.uri
             if (uri.scheme != SongStreams.SCHEME) spec else spec.withUri(Uri.parse(SongStreams.urlBlocking(http, uri.host.orEmpty())))
         }
@@ -128,40 +124,5 @@ private class MusicSources(private val songs: MediaSource.Factory, private val s
         mediaItem.localConfiguration?.uri?.scheme == SongStreams.SCHEME -> songs.createMediaSource(mediaItem)
         mediaItem.mediaId.startsWith(MusicHub.EPISODE) -> episodes.createMediaSource(mediaItem)
         else -> stations.createMediaSource(mediaItem)
-    }
-}
-
-/**
- * A song's sound for the player: its id in, the address of its best sound out (NewPipe's streams, [YouTube.streams]),
- * kept 4 hours (YouTube's addresses last about six) and asked once for each song however often the player opens it.
- */
-object SongStreams {
-    const val SCHEME = "ytm"
-    private const val KEEP_MS = 4 * 3600_000L
-    private val kept = object : LinkedHashMap<String, Pair<Long, String>>(32, .75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, String>>?) = size > 200
-    }
-
-    fun uri(videoId: String): Uri = Uri.parse("$SCHEME://$videoId")
-
-    /** Kept, or asked now: the player's loading thread waits for it (a second or two, once a song). */
-    fun urlBlocking(http: OkHttpClient, videoId: String): String {
-        known(videoId)?.let { return it }
-        return try {
-            runBlocking { url(http, videoId) }
-        } catch (e: Exception) {
-            throw IOException("no stream for this song", e)
-        }
-    }
-
-    suspend fun url(http: OkHttpClient, videoId: String): String {
-        known(videoId)?.let { return it }
-        val chosen = YouTube.streams(http, videoId, picture = false, language = null)
-        synchronized(kept) { kept[videoId] = System.currentTimeMillis() to chosen.audio.url }
-        return chosen.audio.url
-    }
-
-    private fun known(videoId: String): String? = synchronized(kept) {
-        kept[videoId]?.takeIf { System.currentTimeMillis() - it.first < KEEP_MS }?.second
     }
 }

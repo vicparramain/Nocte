@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import com.nocte.tv.Out
+import com.nocte.tv.quick.GoodNight
 import com.nocte.tv.quick.HomeHold
 
 /**
@@ -38,6 +39,8 @@ class KeyService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_HOME) {
+            // Home in the Temporizador's last seconds: someone is there (quick/GoodNight.kt)
+            if (GoodNight.shown) GoodNight.keep(this)
             hold.key(event)
             return false
         }
@@ -66,6 +69,13 @@ class KeyService : AccessibilityService() {
         @Volatile
         var current: KeyService? = null
             private set
+
+        /**
+         * The TV to sleep: Android's lock-screen action, which on a TV with no keyguard is PowerManager.goToSleep
+         * (SystemActionPerformer), the set and the soundbar with it over HDMI-CEC. False where the service is off or Android refused.
+         */
+        fun sleepTv(): Boolean =
+            runCatching { current?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true }.getOrDefault(false)
 
         fun targets(own: String) = mapOf(
             KeyEvent.KEYCODE_BUTTON_3 to "com.google.android.youtube.tv",

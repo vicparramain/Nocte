@@ -2,6 +2,9 @@ package com.nocte.tv.dream
 
 import android.os.SystemClock
 import android.service.dreams.DreamService
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -12,9 +15,10 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.nocte.tv.Out
+import com.nocte.tv.ui.look.WarmLight
 
 /**
- * Nocte's screensaver as Android's (a dream): Inicio en reposo ([Reposo]) in a window of its own. Android starts it
+ * Nocte's screensaver as Android's (a dream): its scene ([Reposo]) in a window of its own. Android starts it
  * after the TV's idle time, never while a video plays (the player keeps the screen on), and only once the TV's settings
  * pick it (Settings.Secure screensaver_components, set on the TV with the household's OK). Not interactive, so the first
  * key ends it and goes nowhere else; the TV's energy settings put it to sleep later, as they do with Google TV's own.
@@ -45,7 +49,10 @@ class NocteDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
         setContentView(ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@NocteDream)
             setViewTreeSavedStateRegistryOwner(this@NocteDream)
-            setContent { Reposo() }
+            setContent {
+                Reposo()
+                WarmLight(free = true)
+            }
         })
     }
 
@@ -74,8 +81,7 @@ class NocteDream : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
 
     companion object {
         /** The screensaver while it shows: a phone's first key ends it, as the remote's does. */
-        @Volatile
-        var current: NocteDream? = null
+        var current by mutableStateOf<NocteDream?>(null)
             private set
     }
 }

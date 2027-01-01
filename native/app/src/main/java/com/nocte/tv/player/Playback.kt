@@ -1,7 +1,7 @@
 package com.nocte.tv.player
 
-import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.view.Surface
 import android.view.SurfaceView
@@ -50,6 +50,8 @@ import com.nocte.tv.jellyfin.NowPlaying
 import com.nocte.tv.jellyfin.Season
 import com.nocte.tv.jellyfin.Server
 import com.nocte.tv.keys.KeyService
+import com.nocte.tv.quick.GoodNight
+import com.nocte.tv.quick.TvSleep
 import com.nocte.tv.subs.SubsTrack
 import com.nocte.tv.subs.SubsTracks
 import com.nocte.tv.subs.SubtitleSearch
@@ -74,6 +76,9 @@ import com.nocte.tv.live.LibraryKeeper
 import com.nocte.tv.live.LiveKeeper
 import com.nocte.tv.live.LiveWatched
 import com.nocte.tv.live.Origin
+import com.nocte.tv.live.Iptv
+import com.nocte.tv.live.ListHttp
+import com.nocte.tv.live.StreamKind
 import com.nocte.tv.live.PlutoGuide
 import com.nocte.tv.live.Rakuten
 import com.nocte.tv.live.RakutenTv
@@ -443,6 +448,8 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
     }
 
     fun start() {
+        // An hour set before this one opened (Panel rápido's Temporizador): its warning and its fade are the player's
+        if (Edition.HOME) TvSleep.set?.let { setSleepTimer(Sleep.At(SystemClock.elapsedRealtime() + it.at - System.currentTimeMillis(), it.minutes ?: 0)) }
         display = DisplayWatch(activity) { mode, _ -> onModeChange(mode) }
         scope.launch {
             runCatching { begin() }.onFailure { error ->
@@ -692,6 +699,25 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
         Origin.APP -> error("an app's channel opens in its app")
         Origin.LIBRARY -> librarySource(channel, next = fresh)
         Origin.YOUTUBE -> youtubeSource(channel, fresh)
+        Origin.IPTV -> listSource(channel, fresh)
+    }
+
+    /**
+     * A channel of one of the household's lists (live/Iptv.kt): its address as the list gives it, with the user agent and
+     * the referrer the list names; HLS, DASH or a plain stream by its address, and HLS when that says nothing and the first
+     * try failed ([fresh]); by http or https, anywhere, by the lists' own client ([ListHttp.MARK]; the household, 29
+     * December 2026: «permite http»).
+     */
+    private fun listSource(channel: Channel, fresh: Boolean): Source {
+        val stream = channel.stream ?: error("no stream")
+        val mime = when (Iptv.kindOf(stream)) {
+            StreamKind.HLS -> MimeTypes.APPLICATION_M3U8
+            StreamKind.DASH -> MimeTypes.APPLICATION_MPD
+            null -> if (fresh) MimeTypes.APPLICATION_M3U8 else null
+        }
+        val headers = listOfNotNull("User-Agent" to (channel.agent ?: USER_AGENT), channel.referrer?.let { "Referer" to it },
+            ListHttp.MARK to "1").toMap()
+        return Source(stream, mime, headers, channel.fps)
     }
 
     /**
@@ -763,6 +789,8 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
             if (channel != next || stopped) return@launch
             val player = exo ?: return@launch
             httpSource?.setUserAgent(source.headers["User-Agent"] ?: USER_AGENT)
+            // A list's channel may name a referrer for its stream; every other channel goes with none
+            httpSource?.setDefaultRequestProperties(source.headers.filterKeys { it != "User-Agent" })
             // A library channel's lines show (its episodes in other languages); a broadcaster's subtitles stay off unless
             // the channel was watched with some. Its tracks are chosen anew as they become known, by the channel's picks
             // (Audio y subtítulos), the last channel's picks gone with it
@@ -797,7 +825,8 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
     /** The player made and, given a [source], put on it (a channel that could not be put on leaves it empty). */
     private fun build(source: Source?) {
         val headers = source?.headers.orEmpty().filterKeys { it != "User-Agent" }
-        val http = OkHttpDataSource.Factory(app.http)
+        // A list's channel's requests, marked, by the lists' own client (live/Iptv.kt's ListHttp); every other by the app's
+        val http = OkHttpDataSource.Factory(ListHttp.calls(app.lists, app.http))
             .setUserAgent(source?.headers?.get("User-Agent") ?: USER_AGENT)
             .setDefaultRequestProperties(headers)
         httpSource = http
@@ -975,7 +1004,7 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
                     // A library channel goes on to its next programme, as a channel does
                     channel?.origin == Origin.LIBRARY -> channel?.let { tune(it, fresh = true) }
                     // The Temporizador at the end of this one: no next episode, the device to sleep
-                    sleepsAfter(nowPlaying?.title?.id) -> goToSleep("the end")
+                    sleepsAfter(nowPlaying?.title?.id) -> goToSleep("the end", whole = true)
                     args.overlay == "osd" && next != null -> ended = true
                     else -> stop("ended")
                 }
@@ -993,9 +1022,10 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
                 exo?.prepare()
             } else if (untunnel(error)) {
                 mark("tunneling off", error.errorCodeName)
-            } else if (on != null && (on.origin == Origin.PLUTO || on.origin == Origin.RAKUTEN || on.origin == Origin.YOUTUBE) &&
-                !plutoRetried) {
-                // Pluto's session, the stream Rakuten gave or a YouTube live's address may have gone stale: asked for once more
+            } else if (on != null && (on.origin == Origin.PLUTO || on.origin == Origin.RAKUTEN || on.origin == Origin.YOUTUBE ||
+                    on.origin == Origin.IPTV) && !plutoRetried) {
+                // Pluto's session, the stream Rakuten gave or a YouTube live's address may have gone stale: asked for once more;
+                // a list's channel whose address says nothing of its kind, once more as HLS
                 plutoRetried = true
                 tune(on, fresh = true)
             } else if (on != null) {
@@ -1415,12 +1445,23 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
     private fun isForced(format: Format) =
         format.selectionFlags and C.SELECTION_FLAG_FORCED != 0 || FORCED_WORDS.containsMatchIn(format.label ?: "")
 
+    /** The bench's way alone, and Android 12's: the household's plays switch the display's mode, on every Android ([switchFirst]). */
     private fun setSurfaceRate(rate: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val surface: Surface = (view.videoSurfaceView as? SurfaceView)?.holder?.surface ?: return
         if (!surface.isValid) return
         surfaceRateSet = true
         surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE, Surface.CHANGE_FRAME_RATE_ALWAYS)
         mark("surface frame rate", rate)
+    }
+
+    /** The surface asks for no rate any more, its own or Media3's. */
+    private fun clearSurfaceRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val surface: Surface = (view.videoSurfaceView as? SurfaceView)?.holder?.surface ?: return
+        if (!surface.isValid) return
+        runCatching { surface.setFrameRate(0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ALWAYS) }
+        mark("surface frame rate cleared")
     }
 
     /** A mode change while it plays: the frames in the 3 s after it say whether the picture went on. */
@@ -1692,6 +1733,12 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
             is Sleep.AtEnd -> "at the end"
             is Sleep.At -> "${value.minutes} min"
         })
+        // In NocteOS the minutes are the TV's: they stand once the player is left (quick/TvSleep.kt)
+        if (Edition.HOME) {
+            if (value is Sleep.At) TvSleep.arm(app, TvSleep.Set(System.currentTimeMillis() + value.atMs - SystemClock.elapsedRealtime(),
+                value.minutes.takeIf { it > 0 }))
+            else TvSleep.clear(app)
+        }
         sleepJob = when (value) {
             null -> null
             is Sleep.At -> scope.launch {
@@ -1709,7 +1756,8 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
                     val duration = player?.duration ?: C.TIME_UNSET
                     if (player != null && duration != C.TIME_UNSET && duration > 0 && nowPlaying?.title?.id == value.item) {
                         val left = duration - player.currentPosition
-                        if (left <= SLEEP_FADE_MS) {
+                        // Buenas noches comes once the title has ended whole (STATE_ENDED, below); without it, the fade ends with it
+                        if (left <= SLEEP_FADE_MS && !GoodNight.may) {
                             goToSleep("the end")
                             return@launch
                         }
@@ -1728,40 +1776,43 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
     fun keepWatching() {
         if (sleeping && !stopped) sleeping = false
         setSleepTimer(null)
+        GoodNight.leave()
     }
 
     /**
      * The Temporizador's end: the picture fades to black ([SLEEP_FADE_MS]), then playback stops and Nocte's key
      * service puts the device to sleep, and the TV and the soundbar with it over HDMI-CEC. Without the service
-     * (accessibility off), playback only stops.
+     * (accessibility off), playback only stops. At a title's end, played [whole], NocteOS says Buenas noches first
+     * (quick/GoodNight.kt); a key then, and the title ends as any other.
      */
-    private fun goToSleep(why: String) {
+    private fun goToSleep(why: String, whole: Boolean = false) {
         if (sleeping || stopped) return
         sleeping = true
         sleepWarning = false
+        val last = if (whole && GoodNight.may) GoodNight.LAST_MS else SLEEP_FADE_MS
+        if (last > SLEEP_FADE_MS) GoodNight.open(SystemClock.elapsedRealtime() + last)
         scope.launch {
-            delay(SLEEP_FADE_MS)
-            // A key during the fade kept watching
-            if (!sleeping) return@launch
+            val until = SystemClock.elapsedRealtime() + last
+            while (sleeping && SystemClock.elapsedRealtime() < until) delay((until - SystemClock.elapsedRealtime()).coerceIn(1L, SLEEP_POLL_MS))
+            // A key during the fade, or in the last seconds, kept watching
+            if (!sleeping) {
+                if (whole && !stopped) if (args.overlay == "osd" && next != null) ended = true else stop("ended")
+                return@launch
+            }
             exo?.pause()
             sleepDevice()
             stop("sleep timer: $why")
         }
     }
 
-    /**
-     * Android's lock-screen action, through the key service (keys/KeyService.kt, an accessibility service): on a TV
-     * with no keyguard it is PowerManager.goToSleep (SystemActionPerformer), as Kodyfin's companion app did it.
-     */
+    /** The TV to sleep, through the key service ([KeyService.sleepTv]), as Kodyfin's companion app did it. */
     private fun sleepDevice() {
         // The shared Nocte has no key service (Edition.HOME): its Temporizador stops what plays, and the TV stays as it is
-        val service = if (Edition.HOME) KeyService.current else null
-        if (service == null) {
+        if (!Edition.HOME || KeyService.current == null) {
             mark("sleep", "no key service")
             return
         }
-        val asleep = runCatching { service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN) }.getOrDefault(false)
-        mark("sleep", if (asleep) "asked Android" else "Android refused")
+        mark("sleep", if (KeyService.sleepTv()) "asked Android" else "Android refused")
     }
 
     /** The series' seasons, for Episodios (kept for the session: nothing the player does changes them). */
@@ -1847,6 +1898,8 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
                         .put("renderer", handler.render != null).put("track", handler.track != null)
                         .put("render_type", handler.renderType.toString()))
                 }
+                // While the surface still stands: gone with its rate asked for, Android keeps it for all of Nocte ([RestRate])
+                clearSurfaceRate()
                 player.release()
             }
             exo = null
@@ -1878,7 +1931,6 @@ class Playback(private val activity: ComponentActivity, val args: PlayerArgs) {
             mark(if (back) "mode back" else "mode unchanged in 8 s")
         }
         if (surfaceRateSet) {
-            mark("surface frame rate cleared")
             val back = watch.await(DisplayWatch.ANY, 8000)
             mark(if (back) "mode back" else "mode unchanged in 8 s")
         }

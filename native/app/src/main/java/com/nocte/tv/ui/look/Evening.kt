@@ -14,11 +14,11 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /**
- * Nocte's Tono de noche (28 December 2026): from nightfall to sunrise the artwork of Inicio and Inicio en reposo goes
+ * Nocte's Tono de noche (28 December 2026): from nightfall to sunrise the artwork of Inicio and Galería goes
  * quieter, as a room's light does at night: a little dimmer, its colours calmer and a touch warmer ([tone]), the change
- * coming in slowly ([FADE_MS]); and the spotlight changes title no faster than every [SPOT_MS]. Nightfall is
+ * coming in slowly ([FADE_MS]). Nightfall is
  * [AFTER_SUNSET] after the forecast's sunset (the weather beside the clock's), else the month's usual one in Spain
- * ([USUAL]). On unless the household turns it off ([set]).
+ * ([USUAL]). It has no setting: Noche cálida ([Warmth]), the whole interface's, takes its place at its own hours.
  */
 object Evening {
     private const val PREFS = "evening"
@@ -27,9 +27,6 @@ object Evening {
     private const val AFTER_SUNSET = 25
     /** How long the artwork takes to turn to the night's tone, and back. */
     const val FADE_MS = 6000
-    /** The spotlight's slowest pace at night (Ajustes › Inicio says «cada 20 por la noche»). */
-    const val SPOT_MS = 20_000L
-
     /**
      * Without a forecast, each month's usual sunrise and sunset in mainland Spain, local time, in minutes of the day: the
      * middle of the month, its summer time included.
@@ -56,10 +53,16 @@ object Evening {
     /** Whether [now] is night: past nightfall or before sunrise, by [sky]'s sun where a forecast is kept, else the month's. */
     fun at(now: LocalDateTime, sky: Sky?): Boolean {
         val minute = now.hour * 60 + now.minute
+        val (rise, dusk) = night(now, sky)
+        return minute >= dusk || minute < rise
+    }
+
+    /** The sunrise and the nightfall of [now]'s day, in minutes of it. */
+    fun night(now: LocalDateTime, sky: Sky?): Pair<Int, Int> {
         val usual = USUAL[now.monthValue - 1]
         val rise = sky?.let { minuteOf(it.sunrise) } ?: usual.first
         val set = sky?.let { minuteOf(it.sunset) } ?: usual.second
-        return minute >= set + AFTER_SUNSET || minute < rise
+        return rise to set + AFTER_SUNSET
     }
 
     /** A time of the forecast's (seconds since 1970) as minutes of the local day. */
@@ -67,9 +70,6 @@ object Evening {
         val time = Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault())
         return time.hour * 60 + time.minute
     }
-
-    /** The spotlight's pace: [ms] by day, [SPOT_MS] at least at night. */
-    fun spotMs(ms: Long, evening: Boolean): Long = if (evening) maxOf(ms, SPOT_MS) else ms
 
     /**
      * The artwork's tone at [t] (0 by day, 1 at night): its colours 18 % calmer (towards their own grey), then red, green
@@ -91,7 +91,7 @@ object Evening {
     }
 }
 
-/** The night's tone, 0 to 1, coming in over [Evening.FADE_MS] as [evening] turns. */
+/** The night's tone, 0 to 1, coming in over [Evening.FADE_MS] as [evening] turns; none once Noche cálida ([Warmth]) warms all there is. */
 @Composable
 fun eveningTone(evening: Boolean): State<Float> =
-    animateFloatAsState(if (evening) 1f else 0f, tween(Evening.FADE_MS, easing = LinearEasing), label = "evening")
+    animateFloatAsState(if (evening && Warmth.level < .5f) 1f else 0f, tween(Evening.FADE_MS, easing = LinearEasing), label = "evening")

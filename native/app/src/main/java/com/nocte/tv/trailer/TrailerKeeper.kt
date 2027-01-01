@@ -49,9 +49,6 @@ data class TrailerAsk(
             return TrailerAsk(title.name, title.logo, title.backdrop, titleId = title.id.takeIf { mark == null }, kind = kind,
                 tmdb = mark?.ref ?: info?.tmdb?.let { TmdbRef(kind, it) }, info = info, known = known)
         }
-
-        /** Whether a title can have a trailer at all: a film or a series, Jellyfin's or a service's. */
-        fun offered(title: Title): Boolean = title.kind == Kind.MOVIE || title.kind == Kind.SERIES
     }
 }
 

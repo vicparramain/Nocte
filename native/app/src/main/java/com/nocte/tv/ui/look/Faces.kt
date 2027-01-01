@@ -1,5 +1,8 @@
 package com.nocte.tv.ui.look
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import android.graphics.Bitmap
 import android.graphics.PointF
 import android.media.FaceDetector
@@ -100,9 +103,6 @@ object FaceFinder {
      */
     var standIn: ((String) -> Face?)? = null
 
-    /** [key]'s face, if one was looked for. */
-    fun known(key: String): Face? = found.get(key)?.face
-
     /** The face in [bitmap], the picture at [key], found once. */
     fun find(key: String, bitmap: Bitmap): Face? {
         found.get(key)?.let { return it.face }
@@ -161,11 +161,11 @@ class FaceSquare(private val key: String) : Transformation() {
  * it ([MonogramWords]) in the kit's type at Ink.high, a third of the frame, never a cut face. The frame's shape is the
  * caller's ([modifier] clips it), round and square. [width] and [height] are what is asked of Jellyfin, whose fill keeps
  * a portrait's 2:3 whole: the cut is made here. [name] is theirs; [description] what a reader says of the picture, where
- * the page does not write the name beside it.
+ * the page does not write the name beside it; [onShown] tells that they are there, photo or monogram.
  */
 @Composable
 fun PersonPhoto(url: String?, name: String, width: Int, height: Int, modifier: Modifier = Modifier,
-                description: String? = null) {
+                description: String? = null, onShown: () -> Unit = {}) {
     var failed by remember(url) { mutableStateOf(false) }
     var tries by remember(url) { mutableIntStateOf(0) }
     LaunchedEffect(url, failed) {
@@ -175,10 +175,11 @@ fun PersonPhoto(url: String?, name: String, width: Int, height: Int, modifier: M
         tries++
     }
     val missing = url == null || (failed && tries >= PHOTO_RETRIES)
+    if (missing) LaunchedEffect(url) { onShown() }
     BoxWithConstraints(modifier.drawWithCache {
         val w = this.size.width
         val h = this.size.height
-        val night = nightGround(w, h)
+        val night = if (missing) personGround(name, w, h) else nightGround(w, h)
         val hair = 1.dp.toPx()
         onDrawBehind {
             drawRect(night)
@@ -198,7 +199,7 @@ fun PersonPhoto(url: String?, name: String, width: Int, height: Int, modifier: M
             // A new try is a new image node, which asks again for what the old one could not get
             key(tries) {
                 AsyncImage(model = request, contentDescription = description, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(), onError = { failed = true })
+                    modifier = Modifier.fillMaxSize(), onSuccess = { onShown() }, onError = { failed = true })
             }
         }
     }
@@ -206,3 +207,20 @@ fun PersonPhoto(url: String?, name: String, width: Int, height: Int, modifier: M
 
 private const val PHOTO_RETRIES = 2
 private const val PHOTO_RETRY_MS = 2000L
+
+
+/**
+ * Someone with no photo, as stage 1's boards draw them: a disc of their own hue (one of [PERSON_TONES], the name's), lit
+ * from the top: a little lighter at 18 % of its height, its deep tone at 82 % out. The same in Noche and Día.
+ */
+internal fun personGround(name: String, w: Float, h: Float): Brush {
+    val (lit, deep) = PERSON_TONES[Math.floorMod(name.hashCode(), PERSON_TONES.size)]
+    val center = Offset(w / 2f, h * .18f)
+    val reach = kotlin.math.hypot(w / 2f, h - center.y)
+    return Brush.radialGradient(0f to lerp(lit, Color.White, .1f), .82f to deep, 1f to deep, center = center, radius = reach)
+}
+
+/** The boards' tones for someone without a photo (brisa.py's TONES): tinta, vino, musgo, ocre, pizarra, ciruela. */
+private val PERSON_TONES = listOf(
+    Color(0xFF1E2A44) to Color(0xFF0C111C), Color(0xFF43202C) to Color(0xFF170A10), Color(0xFF1F3A30) to Color(0xFF0A1611),
+    Color(0xFF4A3518) to Color(0xFF1A1108), Color(0xFF2A3340) to Color(0xFF0E1217), Color(0xFF35234A) to Color(0xFF130C1C))

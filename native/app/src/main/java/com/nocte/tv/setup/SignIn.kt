@@ -189,7 +189,7 @@ class SignInClient(http: OkHttpClient, private val identity: Identity) : Jellyfi
         /** What a failed request says to the household. */
         fun troubleOf(failed: Throwable): Trouble = when (failed) {
             is Guard.CleartextRefused -> Trouble.INSECURE
-            // Android's own policy: plain http reaches the soundbar's names alone (res/xml/network_security_config.xml)
+            // Android's own policy, should a build refuse plain http again (res/xml/network_security_config.xml)
             is UnknownServiceException -> Trouble.INSECURE
             is SSLException -> Trouble.CERTIFICATE
             is UnknownHostException, is ConnectException, is NoRouteToHostException, is SocketTimeoutException ->

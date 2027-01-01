@@ -38,23 +38,6 @@ object Baked {
     private fun size(px: Float, scale: Float) = (px * scale).toInt().coerceAtLeast(1)
 
     /**
-     * The hero's three scrims over its backdrop (docs/redesign: .scrim-l, .scrim-b, .scrim-t), the
-     * backdrop 1920x800 at the top: from the left, from the bottom into the page's ground, and a light
-     * one under the clock.
-     */
-    fun heroScrims(look: Look, scale: Float): ImageBitmap = scrims(look, scale, 800, 380)
-
-    /**
-     * A title's page's scrims (docs/redesign: Pelicula, its backdrop 900 high and the bottom scrim from
-     * 470; Serie, 860 and from 300, as its episodes sit lower over the picture).
-     */
-    fun pageScrims(look: Look, scale: Float, series: Boolean): ImageBitmap =
-        if (series) scrims(look, scale, 860, 300) else scrims(look, scale, 900, 470)
-
-    /** En directo's scrims (docs/redesign: Directo, its backdrop 720 high and the bottom scrim from 200). */
-    fun liveScrims(look: Look, scale: Float): ImageBitmap = scrims(look, scale, 720, 200)
-
-    /**
      * A channel's tone where no picture of what is on is drawn (docs/redesign: Directo's .neutral): CSS's
      * radial-gradient(120% 140% at 85% 10%, light 0%, middle 42%, dark 100%) over [w] x [h] board pixels, square-cornered
      * (a card clips it to its own corners). Directo's hero draws it 1920 x 720 under its scrims.
@@ -64,25 +47,6 @@ object Baked {
         val height = size(h.toFloat(), scale)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         paintTone(Canvas(bitmap), tone, width, height)
-        bitmap
-    }
-
-    /**
-     * A title's made cover's ground ([MadeCoverArt]): its night tone, [liveTone]'s, and over its lower part the shade its
-     * words are read on ([Look.Cover.shade], deepening to the foot), one picture: no gradient drawn live on a card.
-     */
-    fun madeCover(tone: Int, w: Int, h: Int, scale: Float): ImageBitmap = cached("madecover-$tone-$w-$h-$scale") {
-        val width = size(w.toFloat(), scale)
-        val height = size(h.toFloat(), scale)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        paintTone(canvas, tone, width, height)
-        val shade = Look.Cover.shade
-        val stops = intArrayOf(Color.Transparent.toArgb(), Color.Transparent.toArgb(),
-            shade.copy(alpha = shade.alpha * .7f).toArgb(), shade.toArgb())
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), Paint(Paint.DITHER_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, height.toFloat(), stops, floatArrayOf(0f, .36f, .72f, 1f), Shader.TileMode.CLAMP)
-        })
         bitmap
     }
 
@@ -98,120 +62,6 @@ object Baked {
         gradient.setLocalMatrix(android.graphics.Matrix().apply { setScale(1f, ry / rx, cx, cy) })
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), Paint(Paint.DITHER_FLAG).apply { shader = gradient })
     }
-
-    /**
-     * A channel's mark where it has no logo (docs/redesign: Guia's and DirectoReproductor's .lg): its tone's light and
-     * middle stops at 140 degrees, [side] board pixels square with [radius] corners.
-     */
-    fun liveMark(tone: Int, side: Int, radius: Int, scale: Float): ImageBitmap = cached("livemark-$tone-$side-$radius-$scale") {
-        val px = size(side.toFloat(), scale)
-        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
-        val stops = Look.Live.tone(tone)
-        // CSS's 140 degrees: towards the bottom right, a little more down than across
-        val rad = Math.toRadians(140.0)
-        val dx = sin(rad).toFloat()
-        val dy = -cos(rad).toFloat()
-        val length = kotlin.math.abs(px * dx) + kotlin.math.abs(px * dy)
-        val c = px / 2f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        paint.shader = LinearGradient(c - dx * length / 2, c - dy * length / 2, c + dx * length / 2, c + dy * length / 2,
-            stops[0].toArgb(), stops[1].toArgb(), Shader.TileMode.CLAMP)
-        val r = radius * scale
-        Canvas(bitmap).drawRoundRect(RectF(0f, 0f, px.toFloat(), px.toFloat()), r, r, paint)
-        bitmap
-    }
-
-    /** How far the live dot's picture reaches past the dot on each side, in board pixels: its glow. */
-    const val LIVE_DOT_PAD = 8
-
-    /** The live chip's red dot, 8 px, with its glow (docs/redesign: .live i, box-shadow 0 0 8px), [LIVE_DOT_PAD] round it. */
-    fun liveDot(scale: Float): ImageBitmap = cached("livedot-$scale") {
-        val side = size(8f + 2 * LIVE_DOT_PAD, scale)
-        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val c = side / 2f
-        val glow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-        glow.color = Look.Live.dot.toArgb()
-        // CSS blur 8 is a sigma of 4 (Baked.shadow's conversion)
-        val sigma = 4f * scale
-        if (sigma > .5f) glow.maskFilter = BlurMaskFilter((sigma - .5f) / .57735f, BlurMaskFilter.Blur.NORMAL)
-        canvas.drawCircle(c, c, 4f * scale, glow)
-        canvas.drawCircle(c, c, 4f * scale, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Look.Live.dot.toArgb() })
-        bitmap
-    }
-
-    /** The left scrim over [backdrop] board pixels, the bottom one from [bottomFrom] to 4 px past it. */
-    private fun scrims(look: Look, scale: Float, backdrop: Int, bottomFrom: Int): ImageBitmap =
-        cached("scrims-${look.theme}-$scale-$backdrop-$bottomFrom") {
-            val width = size(1920f, scale)
-            val height = size(backdrop + 4f, scale)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val g = look.ground
-            val paint = Paint(Paint.DITHER_FLAG)
-            fun c(alpha: Float) = g.copy(alpha = alpha).toArgb()
-            paint.shader = LinearGradient(0f, 0f, 1320f * scale, 0f, intArrayOf(c(.92f), c(.90f), c(.78f), c(0f)),
-                floatArrayOf(0f, 640f / 1320f, 900f / 1320f, 1f), Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, width.toFloat(), backdrop * scale, paint)
-            paint.shader = LinearGradient(0f, (backdrop + 4f) * scale, 0f, bottomFrom * scale, intArrayOf(c(1f), c(.86f), c(0f)),
-                floatArrayOf(0f, .30f, 1f), Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, bottomFrom * scale, width.toFloat(), height.toFloat(), paint)
-            paint.shader = LinearGradient(0f, 0f, 0f, 170f * scale, c(.55f), c(0f), Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, width.toFloat(), 170f * scale, paint)
-            bitmap
-        }
-
-    /**
-     * A page's top once its rows have the focus (docs/redesign: PeliculaFilas): the risen backdrop
-     * darkening into the ground over 520 px, from .2 at the top to .6 at 55 % and whole at the bottom.
-     * One column of pixels, stretched across.
-     */
-    fun pageTopShade(look: Look, scale: Float): ImageBitmap = cached("pagetop-${look.theme}-$scale") {
-        val height = size(520f, scale)
-        val bitmap = Bitmap.createBitmap(1, height, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.DITHER_FLAG)
-        val g = look.ground
-        paint.shader = LinearGradient(0f, 0f, 0f, height.toFloat(),
-            intArrayOf(g.copy(alpha = .2f).toArgb(), g.copy(alpha = .6f).toArgb(), g.toArgb()),
-            floatArrayOf(0f, .55f, 1f), Shader.TileMode.CLAMP)
-        Canvas(bitmap).drawRect(0f, 0f, 1f, height.toFloat(), paint)
-        bitmap
-    }
-
-    /**
-     * The folded rail's shade, under its icons alone (the household, 29 December 2026: no glass until it opens): near
-     * black from the screen's left, 50 % at the edge, 36 % past the icons, 12 % at the rail's width and gone before the
-     * screens' gutter, so it never darkens their pieces. One row of pixels, stretched down.
-     */
-    fun railShade(scale: Float): ImageBitmap = cached("railshade-$scale") {
-        val width = size(RAIL_SHADE_W, scale)
-        val bitmap = Bitmap.createBitmap(width, 1, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.DITHER_FLAG)
-        fun ink(alpha: Float) = Color(0xFF06070A).copy(alpha = alpha).toArgb()
-        paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(ink(.5f), ink(.36f), ink(.12f), ink(0f)),
-            floatArrayOf(0f, 76f / RAIL_SHADE_W, 112f / RAIL_SHADE_W, 1f), Shader.TileMode.CLAMP)
-        Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), 1f, paint)
-        bitmap
-    }
-
-    /**
-     * The rail's shadow beside its right edge, a panel's over the artwork at the ambient depth's level ([Depth]): 22 % at
-     * the edge, 6 % 30 px out, gone by 64. One row of pixels, stretched down.
-     */
-    fun railShadow(scale: Float): ImageBitmap = cached("railshadow-$scale") {
-        val width = size(RAIL_SHADOW_W, scale)
-        val bitmap = Bitmap.createBitmap(width, 1, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.DITHER_FLAG)
-        fun ink(alpha: Float) = Color.Black.copy(alpha = alpha).toArgb()
-        paint.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(ink(.22f), ink(.065f), ink(.015f), ink(0f)),
-            floatArrayOf(0f, 30f / 64f, 48f / 64f, 1f), Shader.TileMode.CLAMP)
-        Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), 1f, paint)
-        bitmap
-    }
-
-    /** How wide the rail's shadow and its folded shade reach, in board pixels. */
-    private const val RAIL_SHADOW_W = 64f
-    private const val RAIL_SHADE_W = 156f
 
     /** How far a shadow picture reaches past its shape on each side, in board pixels. */
     const val SHADOW_PAD = 100
@@ -234,45 +84,6 @@ object Baked {
                 val r = (radius - inset).coerceAtLeast(0f) * scale
                 canvas.drawRoundRect(rect, r, r, paint)
             }
-            bitmap
-        }
-
-    /**
-     * The light on a focused card: a sheen from its top left corner (118 degrees, 34 % to nothing at
-     * 40 %), a brighter top edge and a faint rim (docs/redesign: .card.f::after).
-     */
-    fun sheen(w: Int, h: Int, radius: Int, scale: Float, angle: Float = 118f, strength: Float = .34f): ImageBitmap =
-        cached("sheen-$w-$h-$radius-$angle-$strength-$scale") {
-            val width = size(w.toFloat(), scale)
-            val height = size(h.toFloat(), scale)
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            val r = radius * scale
-            val outline = Path().apply { addRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), r, r, Path.Direction.CW) }
-            canvas.clipPath(outline)
-            // CSS's gradient line for an angle: through the centre, as long as the box's projection on it
-            val rad = Math.toRadians(angle.toDouble())
-            val dx = sin(rad).toFloat()
-            val dy = -cos(rad).toFloat()
-            val length = kotlin.math.abs(width * dx) + kotlin.math.abs(height * dy)
-            val cx = width / 2f
-            val cy = height / 2f
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-            val white = Color.White
-            paint.shader = LinearGradient(cx - dx * length / 2, cy - dy * length / 2, cx + dx * length / 2, cy + dy * length / 2,
-                intArrayOf(white.copy(alpha = strength).toArgb(), white.copy(alpha = strength * .29f).toArgb(), white.copy(alpha = 0f).toArgb()),
-                floatArrayOf(0f, .22f, .40f), Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
-            // The top edge's light: the outline less itself moved a pixel down
-            val lower = Path().apply { addRoundRect(RectF(0f, scale, width.toFloat(), height + scale), r, r, Path.Direction.CW) }
-            val edge = Path(outline).apply { op(lower, Path.Op.DIFFERENCE) }
-            canvas.drawPath(edge, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = white.copy(alpha = .55f).toArgb() })
-            val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = scale
-                color = white.copy(alpha = .10f).toArgb()
-            }
-            canvas.drawRoundRect(RectF(scale / 2, scale / 2, width - scale / 2, height - scale / 2), r, r, rim)
             bitmap
         }
 
@@ -421,26 +232,6 @@ object Baked {
 
     private const val WASH_BLUR = 2
 
-    /**
-     * Glass.Panel's sheen down a pane ([glassFinish]): light at its top, gone by its middle, a little again at
-     * its foot, as strong as [strength] (the pane's finish), a column of pixels stretched over the pane as it draws
-     * ([StretchBrush]), dithered. Live, its five stops were a gradient shader over every pixel of glass each frame: Ajustes'
-     * sheet, most of the screen, and Inicio's dock and its tiles (the TV, 14 December 2026).
-     */
-    fun glassSheen(strength: Float): ImageBitmap = cached("glass-sheen-$strength") {
-        fun white(alpha: Float) = Color.White.copy(alpha = (alpha * strength).coerceIn(0f, 1f)).toArgb()
-        val bitmap = Bitmap.createBitmap(1, SHEEN_H, Bitmap.Config.ARGB_8888)
-        val paint = Paint(Paint.DITHER_FLAG)
-        paint.shader = LinearGradient(0f, 0f, 0f, SHEEN_H.toFloat(),
-            intArrayOf(white(.17f), white(.04f), 0x00FFFFFF, white(.02f), white(.07f)),
-            floatArrayOf(0f, .22f, .48f, .84f, 1f), Shader.TileMode.CLAMP)
-        Canvas(bitmap).drawRect(0f, 0f, 1f, SHEEN_H.toFloat(), paint)
-        bitmap
-    }
-
-    /** The baked sheen's pixels down a pane: enough for a sheet's whole height to read as smooth. */
-    private const val SHEEN_H = 256
-
     /** The dark under a card's logo and bar: its bottom 62 %, from 78 % to nothing (docs/redesign: .shade). */
     fun shade(shape: CardShape, scale: Float): ImageBitmap = cached("shade-${shape.name}-$scale") {
         val height = size(shape.h * .62f, scale)
@@ -455,4 +246,32 @@ object Baked {
 /** Draws [mark] (a [Baked.libraryMark]) with its square's top left at ([x], [y]) board pixels: the picture reaches past it. */
 fun DrawScope.drawLibraryMark(mark: ImageBitmap, x: Float = 12f, y: Float = 12f) {
     drawImage(mark, topLeft = Offset((x - Baked.MARK_PAD).dp.toPx(), (y - Baked.MARK_PAD).dp.toPx()))
+}
+
+/**
+ * Ajustes › Subtítulos' sample's still frame, baked (a picture, never a piece): the sky bright down to the horizon, the
+ * low sun and its glint on a dark sea.
+ */
+fun subtitleStill(width: Int, height: Int): androidx.compose.ui.graphics.ImageBitmap {
+    val scene = Look.SubtitleScene
+    val bitmap = android.graphics.Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val w = width.toFloat()
+    val h = height.toFloat()
+    val horizon = h * .56f
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.DITHER_FLAG)
+    paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, horizon, scene.skyTop.toArgb(), scene.skyLow.toArgb(), android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawRect(0f, 0f, w, horizon, paint)
+    paint.shader = android.graphics.LinearGradient(0f, horizon, 0f, h, scene.seaTop.toArgb(), scene.seaLow.toArgb(), android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawRect(0f, horizon, w, h, paint)
+    // The sun low over the water, a little right of the middle, under the lines' first words
+    val sunX = w * .56f
+    paint.shader = android.graphics.RadialGradient(sunX, horizon, h * .62f, intArrayOf(scene.sun.toArgb(), scene.glow.toArgb(), scene.clear.toArgb()),
+        floatArrayOf(0f, .18f, 1f), android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawRect(0f, 0f, w, horizon, paint)
+    // Its glint, a band of light on the sea
+    paint.shader = android.graphics.LinearGradient(sunX - h * .5f, 0f, sunX + h * .5f, 0f,
+        intArrayOf(scene.clear.toArgb(), scene.glint.toArgb(), scene.clear.toArgb()), null, android.graphics.Shader.TileMode.CLAMP)
+    canvas.drawRect(sunX - h * .5f, horizon, sunX + h * .5f, h, paint)
+    return bitmap.asImageBitmap()
 }

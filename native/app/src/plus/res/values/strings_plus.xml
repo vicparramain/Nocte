@@ -5,11 +5,12 @@
 <resources>
     <string name="setup_phone_step_remote_for">The arrows, OK and Back, while Nocte is in front</string>
     <string name="sleep_note">When it goes off, the picture fades to black and playback stops.</string>
-    <string name="sleep_warning">Stopping in 1 minute · OK Keep watching</string>
+    <string name="sleep_warning">Stopping in 1 minute</string>
     <string name="player_ends_at_sleep">Ends at %1$s and stops</string>
     <string name="settings_sub_android">The TV\'s own settings</string>
-    <string name="quick_foot">Back Close</string>
-    <string name="quick_foot_film">Back Go on with the film</string>
-    <string name="quick_foot_episode">Back Go on with the episode</string>
-    <string name="quick_foot_channel">Back Go on with the channel</string>
+    <string name="quick_sleep_note">What you are watching stops by itself</string>
+    <string name="quick_sleep_in">Stop in</string>
+    <string name="quick_sleep_set">It stops at %s</string>
+    <string name="home_button_label">Nocte: the Home button</string>
+    <string name="home_button_description">The remote\'s Home opens Nocte; held, it goes to the TV\'s home. It hears the remote alone: it reads nothing of what the screen shows.</string>
 </resources>

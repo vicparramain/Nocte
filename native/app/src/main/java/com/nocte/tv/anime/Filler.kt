@@ -287,14 +287,6 @@ object Filler {
     fun runAfter(marks: SeriesMarks?, episode: UUID): Run? =
         marks?.runs?.firstOrNull { it.before == episode && it.ids.isNotEmpty() && it.after != null }
 
-    /**
-     * The run Seguir viendo's next episode skips: the one that starts at [episode] (the episode before it, which the
-     * viewer saw last, is not marked) and has an episode after it. Null otherwise: an episode inside a run follows one
-     * marked, which the viewer chose.
-     */
-    fun runFrom(marks: SeriesMarks?, episode: UUID): Run? =
-        marks?.runs?.firstOrNull { it.ids.firstOrNull() == episode && it.after != null }
-
     /** The episodes a run holds as the card says them: "E45–E47", "E47", or across seasons "T3 E64–T4 E2". */
     fun span(run: Run, episode: (Int) -> String, ref: (Int, Int) -> String): String = when {
         run.first == run.last -> episode(run.first.second)

@@ -38,11 +38,12 @@ fun PillsRow(bleed: Dp, gap: Dp, modifier: Modifier = Modifier, under: Dp = 0.dp
 }
 
 /**
- * Over the pills, inside the fade's layer, a pill's zoom (4 % of 68), its bump (6 dp) and its glow; under them, its bump
- * and its lift's reach ([Depth.PILL_LIFT_REACH]).
+ * Over and under the pills, inside the fade's layer and the scroll's clip, the focused one's whole light: its lift
+ * ([Lift.E2]: its deepest shadow 30 down with a blur of 64, three of its sigma past it, 66 over the pill and 126 under) and
+ * the accent's halo round it, so neither ends on a straight edge (in Día a lighter box showed round «Reproducir»).
  */
-private const val PILL_OVER = 14
-private const val PILL_UNDER = 6 + Depth.PILL_LIFT_REACH + 4
+private const val PILL_OVER = 70
+private const val PILL_UNDER = 130
 /** Past the margin, the room the focused pill keeps: before it, and after it, where the next one shows it goes on. */
 private const val KEEP_BEFORE = 24
 private const val KEEP_AFTER = 160

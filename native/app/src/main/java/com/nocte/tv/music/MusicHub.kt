@@ -45,6 +45,8 @@ object MusicHub {
     private const val RETUNE_AFTER_MS = 15_000L
     /** How often an episode's place is kept while it plays (and as it pauses, ends or gives way). */
     private const val KEEP_EVERY_MS = 15_000L
+    /** How long a song has been the one before the next is asked ahead. */
+    private const val WARM_AFTER_MS = 1_500L
 
     /** The songs queued, the one playing (its place), whether it plays, whether it is being fetched. */
     var queue by mutableStateOf<List<Song>>(emptyList())
@@ -61,6 +63,14 @@ object MusicHub {
     /** One more for each song that comes, so a screen that shows the song reads its lyrics again. */
     var changes by mutableIntStateOf(0)
         private set
+
+    /** On, or about to be: its button is Pausa from the press that puts it on, its sound still coming; else Reproducir. */
+    val on: Boolean get() = playing || loading && wantsPlay
+    /** The songs could not be heard ([SongFaults]): what shows the music says so, and Reproducir tries again. */
+    var songFailed by mutableStateOf(false)
+        private set
+    private val faults = SongFaults()
+    private var warming: Job? = null
 
     val current: Song? get() = queue.getOrNull(index)
     /** Something is queued: the clock's capsule's mark and Sonando ahora have something to show. */
@@ -112,7 +122,11 @@ object MusicHub {
 
     private fun connect(context: Context, then: (MediaController) -> Unit) {
         app = context.applicationContext
-        controller?.let { return then(it) }
+        controller?.let { made ->
+            if (made.isConnected) return then(made)
+            made.release()
+            controller = null
+        }
         waiting += then
         if (connecting) return
         connecting = true
@@ -148,6 +162,8 @@ object MusicHub {
         if (songs.isEmpty()) return
         leaveStation()
         leaveEpisode(context)
+        faults.clear()
+        songFailed = false
         queue = songs
         index = start.coerceIn(0, songs.lastIndex)
         more = moreToken
@@ -161,6 +177,20 @@ object MusicHub {
             player.play()
         }
         warmNext(context)
+    }
+
+    /** Songs are being asked for, to be put on: what shows the music waits meanwhile, until [play] or [askedInVain]. */
+    fun asking() {
+        songFailed = false
+        loading = true
+        wantsPlay = true
+    }
+
+    /** Nothing came of what was asked ([asking]). */
+    fun askedInVain() {
+        loading = false
+        wantsPlay = playing
+        songFailed = !playing
     }
 
     /** A song and what YouTube Music plays after it (its radio: next with "RDAMVM<id>"), asked first. */
@@ -185,12 +215,12 @@ object MusicHub {
      * for it, from the song it names.
      */
     fun radioFrom(context: Context, videoId: String, playlistId: String?, params: String?) {
-        loading = true
+        asking()
         scope.launch {
             val queue = runCatching { MusicParse.queue(tube(context).next(videoId, playlistId, params)) }
                 .onFailure { if (it is CancellationException) throw it; Out.i("music: no queue (${it.javaClass.simpleName})") }.getOrNull()
             if (queue == null || queue.songs.isEmpty()) {
-                loading = false
+                askedInVain()
                 return@launch
             }
             MusicLikes.learn(queue.likes)
@@ -373,11 +403,29 @@ object MusicHub {
     }
 
     /**
+     * What stands, heard from now on, whatever it stands for: paused, failed, stopped (asked for anew), at its queue's end (from its
+     * first song again; an episode, from its start), or silenced by another app's sound, which is asked for its place back.
+     */
+    private fun sound(player: MediaController) {
+        faults.clear()
+        songFailed = false
+        when (player.playbackState) {
+            Player.STATE_IDLE -> {
+                loading = true
+                player.prepare()
+            }
+            Player.STATE_ENDED -> player.seekTo(0, 0L)
+            Player.STATE_READY -> if (player.playWhenReady && !player.isPlaying) player.pause()
+        }
+        player.play()
+    }
+
+    /**
      * Pause or play. A station pauses and plays as asked (a long pause comes back to what airs now:
      * onPlayWhenReadyChanged), and one that could not be heard, or stopped, is tried again from its first stream.
      */
     fun toggle() {
-        val player = controller ?: return
+        val player = controller?.takeIf { it.isConnected } ?: return again()
         val now = station
         if (now != null) {
             when {
@@ -392,16 +440,22 @@ object MusicHub {
             }
             return
         }
-        // An episode that could not be heard, or that ended: again, from where it was (from its start once ended)
-        if (episode != null && (episodeFailed || player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED)) {
-            if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
+        if (on) player.pause() else {
             episodeFailed = false
-            loading = true
-            player.prepare()
-            player.play()
-            return
+            sound(player)
         }
-        if (player.isPlaying) player.pause() else player.play()
+    }
+
+    /** The music's service went (Android closed it): what stands is put on again, a song from its start. */
+    private fun again() {
+        val context = app ?: return
+        val now = episode
+        val live = station
+        when {
+            live != null -> playStation(context, live)
+            now != null -> playEpisode(context, now.podcast, now.episode)
+            current != null -> play(context, queue, index, radio, more)
+        }
     }
 
     fun pause() {
@@ -413,16 +467,20 @@ object MusicHub {
         controller?.takeIf { !it.playWhenReady }?.play()
     }
 
-    /** A song of the queue; a station has none to go to. */
+    /** A song of the queue, heard at once, paused or not; a station has none to go to. */
     fun skipTo(position: Int) {
         if (station != null) return
         val player = controller ?: return
-        if (position in 0 until player.mediaItemCount) player.seekTo(position, 0L)
+        if (position !in 0 until player.mediaItemCount) return
+        player.seekTo(position, 0L)
+        sound(player)
     }
 
     fun next() {
         if (station != null) return
-        controller?.takeIf { it.hasNextMediaItem() }?.seekToNextMediaItem()
+        val player = controller?.takeIf { it.hasNextMediaItem() } ?: return
+        player.seekToNextMediaItem()
+        sound(player)
     }
 
     /** Back to the song's start, or to the one before within its first 3 s (a station: nothing, it is live). */
@@ -430,6 +488,7 @@ object MusicHub {
         if (station != null) return
         val player = controller ?: return
         if (player.currentPosition > 3000 || !player.hasPreviousMediaItem()) player.seekTo(0L) else player.seekToPreviousMediaItem()
+        sound(player)
     }
 
     fun seekBy(ms: Long) {
@@ -494,6 +553,9 @@ object MusicHub {
         playing = false
         loading = false
         wantsPlay = false
+        songFailed = false
+        faults.clear()
+        warming?.cancel()
         more = null
         radio = null
         leaveStation()
@@ -508,7 +570,11 @@ object MusicHub {
                 streamsFailed = 0
                 stationFailed = false
             }
-            if (isPlaying) episodeFailed = false
+            if (isPlaying) {
+                episodeFailed = false
+                songFailed = false
+                faults.clear()
+            }
             // An episode paused (by hand, by a video, by the remote): where it was left
             if (!isPlaying && episode != null) noteEpisode()
             if (isPlaying) ping(context)
@@ -561,21 +627,39 @@ object MusicHub {
                 return
             }
             Out.failure("music: playback failed", error)
-            // A song that cannot be had gives way to the next
             val player = controller ?: return
-            if (player.hasNextMediaItem()) {
-                player.seekToNextMediaItem()
-                player.prepare()
-                player.play()
+            val at = player.currentMediaItemIndex
+            val offline = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+            when (val then = faults.failed(at, queue.getOrNull(at)?.let { SongStreams.why(it.id) }, offline, player.hasNextMediaItem())) {
+                AfterFault.Next -> {
+                    loading = true
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                    player.play()
+                }
+                is AfterFault.Stop -> {
+                    Out.i("music: stopped, the songs do not come (${error.errorCodeName})")
+                    if (then.at != at && then.at in 0 until player.mediaItemCount) player.seekTo(then.at, 0L)
+                    loading = false
+                    songFailed = true
+                }
             }
         }
     }
 
-    /** The next song's sound asked ahead, so it follows with no wait. */
+    /**
+     * The next song's sound asked ahead, so it follows with no wait: a moment after the one that plays has come, so songs passed by
+     * quickly are never asked for, and the one the household stops at waits for none of them.
+     */
     private fun warmNext(context: Context) {
+        warming?.cancel()
         val next = queue.getOrNull(index + 1) ?: return
         val http = app(context).http
-        scope.launch(Dispatchers.IO) { runCatching { SongStreams.url(http, next.id) } }
+        warming = scope.launch {
+            delay(WARM_AFTER_MS)
+            runCatching { withContext(Dispatchers.IO) { SongStreams.url(http, next.id) } }.onFailure { if (it is CancellationException) throw it }
+        }
     }
 
     /** More of a radio as it nears its end. */

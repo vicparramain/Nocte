@@ -32,6 +32,9 @@ data class ServerIndex(val builtAt: Long, val syncedAt: Long, val entries: Map<U
 
     fun find(ref: TmdbRef): UUID? = groups[key(ref.kind, ref.id.toString())]?.first()
 
+    /** Every copy of [ref] in the libraries. */
+    fun copies(ref: TmdbRef): List<UUID> = groups[key(ref.kind, ref.id.toString())].orEmpty()
+
     /**
      * Every copy of [id]'s title, itself among them, in the index's order (Kodyfin's group_ids): [id] alone when the
      * index knows no other, or knows not [id].

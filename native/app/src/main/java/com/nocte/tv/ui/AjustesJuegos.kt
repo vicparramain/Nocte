@@ -15,10 +15,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.nocte.tv.R
 import com.nocte.tv.games.Access
 import com.nocte.tv.games.Cores
 import com.nocte.tv.games.GamesKeeper
+import com.nocte.tv.games.Storage
 import com.nocte.tv.games.Systems
 import com.nocte.tv.ui.look.LocalSettingsBar
 import com.nocte.tv.ui.look.PaneList
@@ -62,6 +64,11 @@ internal fun GamesPanel(first: FocusRequester) {
         value = withContext(Dispatchers.IO) { Cores.onDevice(context.filesDir) }.also { GamesKept.cores = it }
     }
     LaunchedEffect(Unit) { GamesKeeper.scan() }
+    // Missing, looked at again as Android's question or its page gives Nocte back
+    LifecycleResumeEffect(Unit) {
+        if (GamesKeeper.access.value == Access.MISSING) GamesKeeper.scan()
+        onPauseOrDispose { }
+    }
     val count = library?.games?.size ?: 0
     // Each core named by the consoles it plays ("Game Boy, Game Boy Color · 1,7 MB")
     val consoles = remember(cores) {
@@ -75,8 +82,8 @@ internal fun GamesPanel(first: FocusRequester) {
         PaneSection(stringResource(R.string.settings_games_library), games, first = true)
         ValueSetting(stringResource(R.string.games_settings_access),
             stringResource(if (access == Access.MISSING) R.string.games_settings_access_missing else R.string.games_settings_access_granted),
-            if (access == Access.MISSING) stringResource(R.string.games_no_access_note) else null,
-            Modifier.focusRequester(first)) { openAllFilesAccess(context) }
+            if (access == Access.MISSING) stringResource(gamesAccessNote) else null,
+            Modifier.focusRequester(first)) { Storage.ask(context) }
         ValueSetting(stringResource(R.string.games_settings_folder), games, stringResource(R.string.games_empty_note)) {
             GamesKeeper.scan()
             bar.say(context.getString(R.string.settings_said_scan))

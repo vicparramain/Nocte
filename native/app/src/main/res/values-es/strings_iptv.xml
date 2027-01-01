@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ajustes › Directo: las listas IPTV de la casa (live/IptvLists.kt, ui/AjustesDirecto.kt) -->
+<resources>
+    <string name="settings_live_lists">Listas IPTV</string>
+    <plurals name="live_lists_count">
+        <item quantity="one">%d lista</item>
+        <item quantity="many">%d listas</item>
+        <item quantity="other">%d listas</item>
+    </plurals>
+    <string name="live_lists_none">Aún no tienes listas</string>
+    <string name="live_lists_none_line">Añade una lista M3U por su dirección con Añadir lista, o más cómodo, desde Nocte en el móvil. Sus canales llegan a Directo.</string>
+    <string name="live_list_add">Añadir lista</string>
+    <string name="live_list_add_help">Una lista M3U por su dirección (http o https), con su guía si la tiene. Escribir una dirección con el mando cuesta: desde el móvil es más rápido.</string>
+    <plurals name="live_list_channels">
+        <item quantity="one">%d canal</item>
+        <item quantity="many">%d canales</item>
+        <item quantity="other">%d canales</item>
+    </plurals>
+    <plurals name="live_list_skipped">
+        <item quantity="one">%d sin poder verse</item>
+        <item quantity="many">%d sin poder verse</item>
+        <item quantity="other">%d sin poder verse</item>
+    </plurals>
+    <plurals name="live_list_guided">
+        <item quantity="one">guía para %d</item>
+        <item quantity="many">guía para %d</item>
+        <item quantity="other">guía para %d</item>
+    </plurals>
+    <string name="live_list_cut">solo los primeros %d</string>
+    <string name="live_list_reading">Leyendo…</string>
+    <string name="live_list_waiting">Por leer</string>
+    <string name="live_list_unreachable">No responde</string>
+    <string name="live_list_not_list">No es una lista M3U</string>
+    <string name="live_list_row_help">Sus canales están en Directo, en su grupo o en Tus listas. OK para actualizarla, renombrarla o quitarla.</string>
+    <string name="live_list_refresh">Actualizar ahora</string>
+    <string name="live_list_rename">Renombrar</string>
+    <string name="live_list_remove">Quitar la lista</string>
+    <string name="live_list_remove_question">Sus canales salen de Directo. Puedes volver a añadirla cuando quieras.</string>
+    <string name="live_list_remove_yes">Quitar</string>
+    <string name="live_list_cancel">Cancelar</string>
+    <string name="live_list_add_title">Añadir una lista</string>
+    <string name="live_list_add_sub">Su dirección, como la da quien la publica. Nocte la guarda solo en esta tele y nunca la escribe en un registro.</string>
+    <string name="live_list_name_hint">Nombre (opcional)</string>
+    <string name="live_list_address_hint">Dirección de la lista: http:// o https://</string>
+    <string name="live_list_guide_hint">Guía XMLTV (opcional)</string>
+    <string name="live_list_add_note">Más rápido desde el móvil: Ajustes › Nocte en el móvil.</string>
+    <string name="live_list_added">Lista añadida: leyendo sus canales</string>
+    <string name="live_list_bad_address">Esa dirección no es de una lista: empieza por http:// o https://</string>
+    <string name="live_list_bad_guide">La dirección de la guía no vale: empieza por http:// o https://</string>
+    <string name="live_list_twice">Ya tienes esa lista</string>
+    <string name="live_list_full">Ya tienes %d listas: quita una para añadir otra</string>
+    <string name="live_list_default_name">Lista %d</string>
+    <string name="live_list_refreshing">Leyendo la lista otra vez</string>
+    <string name="live_list_removed">Lista quitada</string>
+    <string name="live_list_renamed">Nombre guardado</string>
+    <string name="live_list_save">Guardar</string>
+    <string name="live_list_rename_title">Renombrar la lista</string>
+    <!-- Nocte en el móvil › Enviar: una lista para Directo (phone/PhonePages.kt, assets/phone/app.js) -->
+    <string name="phone_web_list_kind">Directo</string>
+    <string name="phone_web_list_title">Una lista IPTV</string>
+    <string name="phone_web_list_note">Pega la dirección de una lista M3U, como la da quien la publica. Se guarda solo en la tele, y sus canales llegan a Directo.</string>
+    <string name="phone_web_list_address">Dirección de la lista (http:// o https://)</string>
+    <string name="phone_web_list_name">Nombre (opcional)</string>
+    <string name="phone_web_list_guide">Dirección de su guía XMLTV (opcional)</string>
+    <string name="phone_web_list_button">Añadir a Directo</string>
+    <string name="phone_web_list_sending">Enviando la lista…</string>
+    <string name="phone_web_list_added">Añadida: la tele está leyendo sus canales. En Ajustes › Directo ves cómo ha ido.</string>
+    <string name="phone_web_list_bad_address">Esa no es la dirección de una lista: empieza por http:// o https://</string>
+    <string name="phone_web_list_bad_guide">La dirección de la guía no vale: empieza por http:// o https://</string>
+    <string name="phone_web_list_twice">La tele ya tiene esa lista</string>
+    <string name="phone_web_list_full">La tele no guarda más listas: quita una en Ajustes › Directo</string>
+</resources>

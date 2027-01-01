@@ -1,6 +1,7 @@
 package com.nocte.tv.phone
 
 import com.nocte.tv.Out
+import com.nocte.tv.live.IptvLists
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -30,7 +31,13 @@ import java.util.concurrent.TimeUnit
 /** A key of the phone's Mando. */
 enum class PhoneKey(val wire: String) {
     UP("up"), DOWN("down"), LEFT("left"), RIGHT("right"), OK("ok"), BACK("back"), HOME("home"),
-    PLAY_PAUSE("playpause"), REWIND("rewind"), FORWARD("forward");
+    PLAY_PAUSE("playpause"), REWIND("rewind"), FORWARD("forward"),
+    ZERO("0"), ONE("1"), TWO("2"), THREE("3"), FOUR("4"), FIVE("5"), SIX("6"), SEVEN("7"), EIGHT("8"), NINE("9"),
+    /** The channel before, Directo's (the remote's Left over live TV, its KEYCODE_LAST_CHANNEL). */
+    LAST("last");
+
+    /** The figure of the number pad's keys, 0 to 9; null for the rest. */
+    val digit: Int? get() = wire.singleOrNull()?.digitToIntOrNull()
 
     companion object {
         fun of(wire: String?): PhoneKey? = entries.firstOrNull { it.wire == wire }
@@ -39,6 +46,9 @@ enum class PhoneKey(val wire: String) {
 
 /** What the TV made of a request: done, its screen off (the TV asleep), a video on show it will not cover, or nothing to do it. */
 enum class PhoneDone(val wire: String) { DONE("done"), ASLEEP("asleep"), BUSY("busy"), MISSING("missing") }
+
+/** What became of a list for Directo sent from the phone (live/IptvLists.kt's Added): kept, or why not. */
+enum class ListAdded(val wire: String) { DONE("done"), ADDRESS("address"), GUIDE("guide"), TWICE("twice"), FULL("full") }
 
 /**
  * What plays in Nocte, for the page's En la tele: its [kind] ("video", "music", "podcast" or "radio"), its name and its
@@ -80,6 +90,8 @@ sealed interface GameCame {
 /** The TV's side of the phone's page (PhoneHostAndroid; the tests' own): each call on one of the server's threads. */
 interface PhoneHost {
     val words: PhoneWords
+    /** The TV's look now, which the pages take: its variant and its accent. */
+    val look: PhoneLook get() = PhoneLook()
     /**
      * This install of Nocte (when it was installed): every answer names it (X-Nocte-Build) and the page carries it, so
      * a page opened before an update loads itself again rather than speak the old page's ways to the new TV.
@@ -103,6 +115,11 @@ interface PhoneHost {
     fun gameCame(file: File, name: String, unpack: Boolean): GameCame
     /** One of the page's own files (assets/phone/): its bytes, or null. */
     fun asset(name: String): ByteArray?
+    /**
+     * Enviar's list for Directo: an M3U list's [address], its [name] (empty: the TV names it) and its guide's address
+     * ([guide], else the list's own), kept on the TV and read at once.
+     */
+    fun addList(name: String, address: String, guide: String?): ListAdded
 }
 
 /** The phones paired, each by its token's SHA-256 alone. */
@@ -113,8 +130,12 @@ interface PhoneTokens {
     fun forget()
 }
 
-/** What Ajustes shows of the server: where the page is, the code that pairs a phone now, the phones paired, a code worn out. */
-data class PhoneState(val address: String? = null, val code: String? = null, val paired: Int = 0, val locked: Boolean = false)
+/**
+ * What Ajustes and the wizard show of the server: where the page is, the code that pairs a phone now and when it ends ([until],
+ * the device's clock; 0 with no code), the phones paired, a code worn out.
+ */
+data class PhoneState(val address: String? = null, val code: String? = null, val paired: Int = 0, val locked: Boolean = false,
+                      val until: Long = 0L)
 
 /**
  * Nocte en el móvil: a small web server on the home network for the household's phones (Kodyfin's companion page, its
@@ -178,7 +199,8 @@ class PhoneServer(
 
     val state: PhoneState
         get() = synchronized(lock) {
-            PhoneState(address, pairing?.takeIf { clock() < it.until }?.code, tokens.count(), locked)
+            val open = pairing?.takeIf { clock() < it.until }
+            PhoneState(address, open?.code, tokens.count(), locked, open?.until ?: 0L)
         }
 
     /** The address with the code that pairs, for the QR code; null when no code is open. */
@@ -303,12 +325,14 @@ class PhoneServer(
         val path = head.path
         if (head.method == "GET" && path in ASSETS) {
             val bytes = host.asset(path.removePrefix("/")) ?: return Answer(404, null, ByteArray(0))
-            return Answer(200, ASSETS.getValue(path), bytes)
+            // The font and the pictures, the same from build to build, kept a day; the style and the script never
+            val kept = if (path.endsWith(".ttf") || path.endsWith(".png")) listOf("Cache-Control" to "max-age=$KEPT_S") else emptyList()
+            return Answer(200, ASSETS.getValue(path), bytes, kept)
         }
         val paired = paired(head)
         return when {
             path == "/" && head.method == "GET" ->
-                if (paired) renewed(head, html(PhonePages.app(host.words, build))) else html(PhonePages.pair(host.words, null))
+                if (paired) renewed(head, html(PhonePages.app(host.words, build, host.look))) else html(PhonePages.pair(host.words, null, host.look))
             path == "/pair" && (head.method == "GET" || head.method == "POST") -> {
                 val typed = if (head.method == "GET") head.query["code"] else form(readText(head, body) ?: "")["code"]
                 pairWith(typed.orEmpty().filter(Char::isDigit))
@@ -380,13 +404,13 @@ class PhoneServer(
                 Answer(303, null, ByteArray(0), listOf("Location" to "/",
                     "Set-Cookie" to "$COOKIE=$token; Max-Age=$COOKIE_AGE; Path=/; HttpOnly; SameSite=Lax"))
             }
-            PairOutcome.WRONG -> html(PhonePages.pair(host.words, host.words.wrongCode), 403)
+            PairOutcome.WRONG -> html(PhonePages.pair(host.words, host.words.wrongCode, host.look), 403)
             PairOutcome.LOCKED -> {
                 Out.i("phone: too many wrong codes, pairing closed")
                 onChange()
-                html(PhonePages.pair(host.words, host.words.closed), 403)
+                html(PhonePages.pair(host.words, host.words.closed, host.look), 403)
             }
-            PairOutcome.CLOSED -> html(PhonePages.pair(host.words, host.words.closed), 403)
+            PairOutcome.CLOSED -> html(PhonePages.pair(host.words, host.words.closed, host.look), 403)
         }
     }
 
@@ -433,6 +457,17 @@ class PhoneServer(
         "/api/now" -> {
             val action = asked.optString("do").takeIf { it in CONTROLS } ?: return json(400, JSONObject().put("error", "do"))
             done(host.control(action))
+        }
+        "/api/list" -> {
+            // An address as pasted, never made into another one: a line's end goes, a space inside is refused as no address
+            val address = asked.optString("address").filterNot { it.isISOControl() }.trim()
+            val guide = asked.optString("guide").filterNot { it.isISOControl() }.trim()
+            if (address.isEmpty() || address.length > IptvLists.LONGEST_ADDRESS) return json(400, JSONObject().put("error", "address"))
+            if (guide.length > IptvLists.LONGEST_ADDRESS) return json(400, JSONObject().put("error", "guide"))
+            val added = host.addList(clean(asked.optString("name")).take(IptvLists.LONGEST_NAME), address, guide.ifEmpty { null })
+            // Its kind of answer alone: a list's address is the household's
+            Out.i("phone: a list for Directo (${added.wire})")
+            json(200, JSONObject().put("list", added.wire))
         }
         "/api/game/check" -> json(200, gameCheck(asked))
         "/api/game/opening" -> json(200, opening(asked.optString("id")))
@@ -600,7 +635,7 @@ class PhoneServer(
             answer.type?.let { append("Content-Type: ").append(it).append("\r\n") }
             append("Content-Length: ").append(answer.body.size).append("\r\n")
             answer.headers.forEach { (name, value) -> append(name).append(": ").append(value).append("\r\n") }
-            append("Cache-Control: no-store\r\n")
+            if (answer.headers.none { it.first == "Cache-Control" }) append("Cache-Control: no-store\r\n")
             if (build.isNotEmpty()) append("X-Nocte-Build: ").append(build).append("\r\n")
             append("Referrer-Policy: no-referrer\r\n")
             append("X-Content-Type-Options: nosniff\r\n")
@@ -647,11 +682,18 @@ class PhoneServer(
         const val COOKIE = "nocte"
         private const val COOKIE_AGE = 400 * 86_400
         val CONTROLS = setOf("toggle", "back", "ahead", "previous", "next")
-        /** The page's own files: its style and its script. */
-        private val ASSETS = mapOf("/app.css" to "text/css; charset=utf-8", "/app.js" to "text/javascript; charset=utf-8",
-            "/icon.png" to "image/png")
+        /**
+         * The page's own files: its style, its script, its font (the app's Plus Jakarta Sans), its manifest and Nocte's
+         * icons (native/tools/brand.py), each at a path of its own so a phone that kept the old icon.png asks again.
+         */
+        internal val ASSETS = mapOf("/app.css" to "text/css; charset=utf-8", "/app.js" to "text/javascript; charset=utf-8",
+            "/font.ttf" to "font/ttf", "/manifest.webmanifest" to "application/manifest+json",
+            "/icon-192.png" to "image/png", "/icon-512.png" to "image/png", "/icon-maskable.png" to "image/png",
+            "/apple-touch-icon.png" to "image/png")
+        /** How long a phone keeps the font and the icons: a day. */
+        const val KEPT_S = 86_400
         private const val POLICY = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
-            "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+            "font-src 'self'; manifest-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
         private val REASONS = mapOf(200 to "OK", 202 to "Accepted", 303 to "See Other", 400 to "Bad Request", 401 to "Unauthorized",
             403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed", 409 to "Conflict", 411 to "Length Required",
             413 to "Content Too Large", 415 to "Unsupported Media Type", 421 to "Misdirected Request", 500 to "Internal Server Error",

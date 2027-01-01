@@ -4,29 +4,27 @@ import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.modifier.ModifierLocalMap
+import androidx.compose.ui.modifier.ModifierLocalModifierNode
+import androidx.compose.ui.modifier.modifierLocalMapOf
+import androidx.compose.ui.modifier.modifierLocalOf
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isUnspecified
@@ -37,10 +35,8 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.size.Scale
 import coil3.toBitmap
-import com.nocte.tv.Tuning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
 /**
  * What lies under the screens, MainActivity's ([LocalFrost], its name kept from the days it was a blur): the screen's
@@ -65,14 +61,24 @@ class Frost {
     /** How much of [now] shows over [before], 0 to 1: read where the glass draws, so it changes in the canvas's frame. */
     internal val mix: Float get() = lead?.invoke() ?: own.value
 
-    /** The artwork itself, for what lies over it whole ([ArtUnder]) and the pages opening over it; null over the bare ground. */
-    var art by mutableStateOf<ImageBitmap?>(null)
-        private set
+    /** The artwork itself, for the page opening over it ([artOf]); null over the bare ground. */
+    private var art by mutableStateOf<ImageBitmap?>(null)
+    /** The address of the picture [art] is. */
+    private var address: String? = null
+
+    /**
+     * The artwork under a page as it opens, where it is the page's own ([url]): it stands there whole from the first
+     * frame. Another title's is never shown as this one's (the TV, 31 December 2026: a film opened from Películas came with the
+     * artwork Inicio had told last, half a second before its own).
+     */
+    fun artOf(url: String?): ImageBitmap? = art.takeIf { url != null && url == address }
 
     /** Shows [next]'s colour (null: no artwork), crossfading from the last over [FADE_MS]; [picture] the artwork. */
     suspend fun show(next: Color?, picture: ImageBitmap?) {
         settle()
         art = picture
+        address = null
+        if (next != null) Brisa.art = next
         if (next == now) return
         own.snapTo(0f)
         before = now
@@ -83,11 +89,13 @@ class Frost {
 
     /**
      * Shows [next]'s colour in step with the canvas's own crossfade, [fade] (its new picture's alpha, 0 to 1); [settle] at
-     * its end. Call it in the step that starts the canvas's fade, with the colour read.
+     * its end. Call it in the step that starts the canvas's fade, with the colour read. [url]: whose the picture is.
      */
-    fun follow(next: Color?, picture: ImageBitmap?, fade: () -> Float) {
+    fun follow(next: Color?, picture: ImageBitmap?, url: String? = null, fade: () -> Float) {
         settle()
         art = picture
+        address = url
+        if (next != null) Brisa.art = next
         if (next == now) return
         before = now
         now = next
@@ -105,12 +113,14 @@ class Frost {
     fun over(): Frost = Frost().also {
         it.now = now
         it.art = art
+        it.address = address
     }
 
     /** [tone] and [picture] at once, without the crossfade (the PC's shots). */
     fun preset(tone: Color?, picture: ImageBitmap?) {
         now = tone
         art = picture
+        if (tone != null) Brisa.art = tone
     }
 
     /** The colour the glass takes from the artwork (El color sigue a la imagen): [now]'s and [before]'s, as they mix. */
@@ -166,31 +176,69 @@ class Frost {
 val LocalFrost = staticCompositionLocalOf<Frost?> { null }
 
 /**
- * Nocte's one glass (cristal honesto, the household, 29 December 2026: «que toda use el mismo tipo de cristal», Panel
- * rápido's, «precioso con el contenido de fondo tal cual»): the theme's translucent tint ([Look.glass]) over what really
- * lies behind the piece, its light from above, its fine lines and its grain ([glassFinish]); while El color sigue a la
- * imagen is on, a breath of the artwork's hue, never its light ([followedTint]). No blur, so never a picture of what isn't
- * there: the same over the artwork, over rows passing and over playing video. Every panel, sheet, pill, menu and the open
- * rail is this one, and a still moment dims the screen behind it evenly as well ([stillDim]). Its words read over a white
- * page (GlassTest). [radius] its corners, Nocte's 12 if not said; [pane] the rail's, which draws its own finish ([Pane.RAIL]);
- * [shown] fades it, read where it draws; [morph], the piece's focus, rounds its corners a little more as it comes
- * ([morphed]).
+ * A Brisa surface under what the piece holds (its name, [glass], kept from the one glass it replaced on 29 December 2026):
+ * solid, never a tint of what lies behind it. A piece (a button, a chip, a field, a key, a card's ground, a hint) is
+ * [Look.surface] resting on its contact ([Lift.E1]); a floating surface (a sheet, a panel, a dialog, a menu, a note, the
+ * open rail: corners of [FLOAT_RADIUS] or more, or none) is [Look.panel] over the floating level's shadow ([Lift.E3]).
+ * Both take Brisa's light along the top and a rim all round ([rim]). [radius] its corners, Nocte's 12 if not said;
+ * [shown] fades it, read where it draws; [morph] is kept for the callers (Brisa's corners never change with the focus).
+ *
+ * Inside another surface (any glass above it in the layout: a panel's button, a dialog's field), a piece to be seen at
+ * rest ([seen]: an action, a tile, a field) is the same piece on it; any other ([seen] false: a list's row, a hint, a
+ * sentence) lies flat on the surface, its words alone. Either way its focus is the kit's ([cinemaGlass], [cinemaSurface]).
  */
-fun Modifier.glass(radius: Dp = Dp.Unspecified, pane: Pane = Pane.SHEET, shown: () -> Float = WHOLE,
-                   morph: () -> Float = STILL): Modifier =
-    composed {
-        val look = LocalLook.current
-        val frost = LocalFrost.current
-        drawBehind {
-            val alpha = shown()
-            if (alpha <= .01f) return@drawBehind
-            val base = if (radius.isUnspecified) GLASS_RADIUS.dp.toPx() else radius.toPx()
-            val p = morph()
-            val corner = if (p <= 0f) base else (base + FOCUS_MORPH.dp.toPx() * p).roundToInt().toFloat()
-            drawRoundRect(followed(look.glass, frost), cornerRadius = CornerRadius(corner), alpha = alpha)
-            glassFinish(corner, pane, alpha)
-        }
+fun Modifier.glass(radius: Dp = Dp.Unspecified, shown: () -> Float = WHOLE, morph: () -> Float = STILL,
+                   seen: Boolean = true, lifted: Boolean = true): Modifier = this then GlassElement(radius, shown, morph, seen, lifted)
+
+/** Whether a piece lies inside a surface: every surface tells what lies inside it ([Modifier.glass]). */
+private val OnGlass = modifierLocalOf { false }
+
+private data class GlassElement(val radius: Dp, val shown: () -> Float, val morph: () -> Float, val seen: Boolean,
+                                val lifted: Boolean) :
+    ModifierNodeElement<GlassNode>() {
+    override fun create() = GlassNode(radius, shown, morph, seen, lifted)
+
+    override fun update(node: GlassNode) {
+        node.radius = radius
+        node.shown = shown
+        node.morph = morph
+        node.seen = seen
+        node.lifted = lifted
+        node.invalidateDraw()
     }
+}
+
+/**
+ * The surface's drawing ([Modifier.glass]) under what the piece holds. The look and the fade are read where it draws: a
+ * change draws it again and composes nothing.
+ */
+private class GlassNode(var radius: Dp, var shown: () -> Float, var morph: () -> Float, var seen: Boolean,
+                        var lifted: Boolean) : Modifier.Node(),
+    DrawModifierNode, ModifierLocalModifierNode {
+    override val providedValues: ModifierLocalMap = modifierLocalMapOf(OnGlass to true)
+
+    /** Another surface lies above it in the layout: read once, as it comes. */
+    private var inside = false
+
+    override fun onAttach() {
+        inside = OnGlass.current
+    }
+
+    override fun ContentDrawScope.draw() {
+        val alpha = shown()
+        if (alpha > .01f && (seen || !inside)) {
+            val look = Brisa.look
+            val floating = !radius.isUnspecified && (radius.value == 0f || radius.value >= FLOAT_RADIUS)
+            val corner = if (radius.isUnspecified) GLASS_RADIUS.dp.toPx() else radius.toPx()
+            if (floating) surface(look.panel, corner, Lift.E3.takeIf { lifted }, alpha)
+            else surface(look.surface, corner, Lift.E1, alpha)
+        }
+        drawContent()
+    }
+}
+
+/** The corners from which a surface floats ([Modifier.glass]): a sheet's, a panel's, a dialog's. */
+const val FLOAT_RADIUS = 18f
 
 private val WHOLE = { 1f }
 private val STILL = { 0f }
@@ -198,29 +246,9 @@ private val STILL = { 0f }
 /** Nocte's corners: a button's, a panel's row, the menu's; the large panels take more. */
 const val GLASS_RADIUS = 12
 
-/** The glass's tint with the artwork's breath while El color sigue a la imagen is on ([followedTint]). */
-private fun followed(tint: Color, frost: Frost?): Color = if (Looks.follows) followedTint(tint, frost?.tone()) else tint
-
-/**
- * [tint] with a breath of [tone]'s hue at the glass's own light, never the picture's: [tone] taken to [FOLLOW_LIGHT] at
- * its brightest channel, then [FOLLOW] of the way, so the glass stays as dark over a pale sky as over the night and its
- * words read over a white page (GlassTest).
- */
-internal fun followedTint(tint: Color, tone: Color?): Color {
-    tone ?: return tint
-    val most = maxOf(tone.red, tone.green, tone.blue)
-    if (most <= 1e-3f) return tint
-    val k = FOLLOW_LIGHT / most
-    return lerp(tint, Color(tone.red * k, tone.green * k, tone.blue * k, tint.alpha), FOLLOW)
-}
-
-/** How much of the artwork's hue the glass takes, and the light that hue is taken to. */
-private const val FOLLOW = .3f
-private const val FOLLOW_LIGHT = .14f
-
 /**
  * A still moment (whatever opens over a screen and waits there: a card's menu, a dialog, a confirmation, Ordenar's and
- * Género's lists, the open rail, En directo's groups, Panel rápido): the screen behind dimmed evenly, as [shown] has it,
+ * Género's lists, En directo's groups, Panel rápido): the screen behind dimmed evenly, as [shown] has it,
  * under the moment's glass (Panel rápido's, the household's choice, 29 December 2026). The same over the video.
  */
 fun Modifier.stillDim(shown: () -> Float = WHOLE): Modifier = drawBehind {
@@ -228,29 +256,12 @@ fun Modifier.stillDim(shown: () -> Float = WHOLE): Modifier = drawBehind {
     if (a > .01f) drawRect(STILL_DIM, alpha = a)
 }
 
-/** How a still moment dims the screen behind it: evenly, as Panel rápido does (its words read over a white page: GlassTest). */
-val STILL_DIM = Color(0x8C000000)
+/**
+ * How a still moment dims the screen behind it: evenly, Brisa's scrim (a near black at 60 % over Noche, a slate at 36 %
+ * over Día); the moment's surface is solid, so its words never depend on it.
+ */
+val STILL_DIM: Color get() = if (Brisa.look.light) Color(0x5C141A22) else Color(0x99030406)
 
 /** What a still moment holds ([stillDim]): its glass the theme's tint alone, the artwork's breath left to the screen under it. */
 @Composable
 fun StillMoment(content: @Composable () -> Unit) = CompositionLocalProvider(LocalFrost provides null, content = content)
-
-/**
- * The last artwork full screen, dimmed by [dim], under what lies over it whole (a grid, Mi lista, a person without a
- * title); nothing over the bare ground (a fresh install, before any picture). The dim is the picture's own colour filter,
- * one full-screen layer where a black one over it was two; the bench's "dimfilter" off draws the two, to measure.
- */
-@Composable
-fun ArtUnder(dim: Float = .45f) {
-    val art = LocalFrost.current?.art ?: return
-    if (!Tuning.on("dimfilter")) {
-        Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        Spacer(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
-        return
-    }
-    val darker = remember(dim) {
-        val keep = (1f - dim).coerceIn(0f, 1f)
-        if (keep >= 1f) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(keep, keep, keep, 1f) })
-    }
-    Image(art, contentDescription = null, contentScale = ContentScale.Crop, colorFilter = darker, modifier = Modifier.fillMaxSize())
-}

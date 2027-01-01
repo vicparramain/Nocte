@@ -1,19 +1,23 @@
 package com.nocte.tv.ui
 
 import android.content.Context
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,20 +29,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
@@ -49,6 +48,9 @@ import com.nocte.tv.R
 import com.nocte.tv.Tuning
 import com.nocte.tv.apps.AppCatalog
 import com.nocte.tv.live.Channel
+import com.nocte.tv.live.ChannelSet
+import com.nocte.tv.live.Iptv
+import com.nocte.tv.live.IptvLists
 import com.nocte.tv.live.LibraryArt
 import com.nocte.tv.live.LiveCatalog
 import com.nocte.tv.live.Origin
@@ -56,32 +58,36 @@ import com.nocte.tv.live.PlutoGuide
 import com.nocte.tv.live.Programme
 import com.nocte.tv.live.Rakuten
 import com.nocte.tv.live.Samsung
-import com.nocte.tv.ui.look.BUTTON_H
+import com.nocte.tv.live.Schedule
+import com.nocte.tv.ui.look.ArtPiece
+import com.nocte.tv.ui.look.plateGround
 import com.nocte.tv.ui.look.Baked
-import com.nocte.tv.ui.look.BegunBar
+import com.nocte.tv.ui.look.Brisa
+import com.nocte.tv.ui.look.CARD_RADIUS
+import com.nocte.tv.ui.look.CardNumber
+import com.nocte.tv.ui.look.Cinema
 import com.nocte.tv.ui.look.Frost
 import com.nocte.tv.ui.look.Icon
 import com.nocte.tv.ui.look.Icons
-import com.nocte.tv.ui.look.Ink
+import com.nocte.tv.ui.look.LineWays
+import com.nocte.tv.ui.look.LiveTag
 import com.nocte.tv.ui.look.LocalFrost
+import com.nocte.tv.ui.look.LocalLook
+import com.nocte.tv.ui.look.Motion
 import com.nocte.tv.ui.look.PageEyebrow
 import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.PageHead
+import com.nocte.tv.ui.look.SEPARATOR
 import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.StillCard
 import com.nocte.tv.ui.look.Type
-import com.nocte.tv.ui.look.HouseMark
-import com.nocte.tv.ui.look.Monogram
-import com.nocte.tv.ui.look.CARD_RADIUS
-import androidx.compose.ui.unit.Dp
-import com.nocte.tv.ui.look.night
-import com.nocte.tv.ui.look.pillBar
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
+import com.nocte.tv.ui.look.corners
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
-import com.nocte.tv.ui.look.Motion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * The apps on the TV as En directo needs them: every TV app's name by package (an app channel shows only while its
@@ -109,18 +115,25 @@ class LiveApps(val labels: Map<String, String>, val icons: Map<String, ImageBitm
     }
 }
 
-/** The time as En directo reads it, in seconds since the epoch: again at every half minute, for "quedan" and the bars. */
+/**
+ * The time as En directo reads it, in seconds since the epoch: again at every half minute, for "quedan" and the bars. Read
+ * where it is needed, never as a page composes, so the half minute composes only the words that say it.
+ */
 @Composable
-internal fun rememberLiveNow(): Long {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
+internal fun rememberLiveClock(): () -> Long {
+    val now = remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000L - System.currentTimeMillis() % 30_000L + 50L)
-            now = System.currentTimeMillis() / 1000
+            now.longValue = System.currentTimeMillis() / 1000
         }
     }
-    return now
+    return remember { { now.longValue } }
 }
+
+/** [rememberLiveClock] read here: what calls it composes again at every half minute. */
+@Composable
+internal fun rememberLiveNow(): Long = rememberLiveClock()()
 
 /**
  * A channel's name where the room is short (the guide's column): a library channel's without the brand its mark already
@@ -142,7 +155,10 @@ internal fun timesOf(programme: Programme): String = clockOf(programme.start) + 
 internal fun fullTitle(programme: Programme): String =
     programme.subtitle?.let { "${programme.title} · $it" } ?: programme.title
 
-/** Where a channel comes from, said under its name: its group (a broadcaster's), its service, or the app it opens in. */
+/**
+ * Where a channel comes from, said under its name: its group (a broadcaster's), its service, the app it opens in, or the
+ * household's list it is in.
+ */
 @Composable
 internal fun sourceOf(channel: Channel, apps: LiveApps): String = when (channel.origin) {
     Origin.PLUTO -> PlutoGuide.NAME
@@ -151,6 +167,8 @@ internal fun sourceOf(channel: Channel, apps: LiveApps): String = when (channel.
     Origin.YOUTUBE -> "YouTube"
     Origin.APP -> channel.app?.let { apps.labels[it] } ?: stringResource(channel.group.label)
     Origin.BROADCASTER, Origin.LIBRARY -> stringResource(channel.group.label)
+    // A channel of the household's lists: its list's name, as they called it
+    Origin.IPTV -> Iptv.listOf(channel.key)?.let { IptvLists.find(it)?.name } ?: stringResource(R.string.live_group_lists)
 }
 
 /**
@@ -160,155 +178,156 @@ internal fun sourceOf(channel: Channel, apps: LiveApps): String = when (channel.
 internal fun artAt(url: String, width: Int, height: Int): String =
     if (url.contains("fillWidth=")) LibraryArt.sized(url, width, height) else PlutoGuide.sized(url, width, height)
 
-/** The red dot's side, in board pixels. */
-internal const val LIVE_DOT = Space.S8
-
-/** The red dot with its glow, [LIVE_DOT] board pixels; the glow spills round it without taking room. */
-@Composable
-internal fun LiveDot(dot: ImageBitmap = Baked.liveDot(LocalDensity.current.density)) {
-    val scale = LocalDensity.current.density
-    Spacer(Modifier.size(LIVE_DOT.dp).drawBehind {
-        val pad = (Baked.LIVE_DOT_PAD * scale).roundToInt()
-        drawImage(dot, dstOffset = IntOffset(-pad, -pad), dstSize = IntSize(dot.width, dot.height))
-    })
-}
-
 
 /**
- * En directo's and its guide's head, the scaffold's ([PageHead]) over the canvas at the grid's places: the live dot while
- * it is on and [eyebrow] (the channel and where it comes from) on its first line; [title], what is on; under it its [line]
- * (when, what kind) after how far along it is ([progress]) and before the bell that says the household will be told
- * ([told]); then [more] (what comes after, or its plot) on a line of its own, its place kept where there is none, so the
- * actions under the head stand still as the focus moves ([LIVE_ACTIONS_TOP]).
+ * The head of a page that tells a channel over its list (the guide), the scaffold's ([PageHead]) at the grid's places:
+ * [eyebrow], the channel by its number and where it comes from, in a title's own (the accent's); [title], what is on; under
+ * it the tag of what is on the air while it is ([live], the kit's [LiveTag]) and its [line] (how long is left, when, what
+ * kind), the bell after it where the household will be told ([told]); then its [plot], its place kept where there is none,
+ * so the actions under the head stand still as the focus moves. A denser guide leaves out the eyebrow (null: its line then
+ * begins with the channel) and the plot's line ([plotLine]). It starts [LIVE_UP] over the grid's top, so the tag, taller
+ * than its line, stands clear of the title's own feet.
  */
 @Composable
-internal fun LiveHead(eyebrow: String, live: Boolean, title: String, line: String?, progress: Float?, told: Boolean, more: String?) {
+internal fun LiveHead(eyebrow: String?, live: Boolean, title: String, line: String?, told: Boolean, plot: String?,
+                      plotLine: Boolean = true) {
     val words = Modifier.padding(start = PageGrid.GUTTER.dp).widthIn(max = PageGrid.HEAD_W.dp).height(PageGrid.LINE_H.dp)
     Column {
-        PageHead(title, first = {
-            if (live) {
-                LiveDot()
-                Spacer(Modifier.width(LIVE_DOT_GAP.dp))
-            }
-            PageEyebrow(eyebrow)
-        })
+        PageHead(title, Modifier.offset(y = -LIVE_UP.dp), first = eyebrow?.let { { PageEyebrow(it) } })
         Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-        Row(words, verticalAlignment = Alignment.CenterVertically) {
-            if (progress != null) {
-                BegunBar(progress)
-                Spacer(Modifier.width(LIVE_BAR_GAP.dp))
-            }
+        Row(words, Arrangement.spacedBy(Space.S16.dp), Alignment.CenterVertically) {
+            // A tag is a little taller than a line of words: it keeps its height over the line's
+            if (live) LiveTag(stringResource(R.string.live_no_guide), Modifier.wrapContentHeight(unbounded = true))
             if (line != null) {
                 BasicText(line, Modifier.weight(1f, fill = false), style = Type.pageLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (told) {
-                Spacer(Modifier.width(LIVE_BELL_GAP.dp))
-                Icon(Icons.bell, Ink.high, LIVE_BELL.dp)
-                Spacer(Modifier.width(PageGrid.LINE_GAP.dp))
+            if (told) Row(Modifier, Arrangement.spacedBy(Space.S8.dp), Alignment.CenterVertically) {
+                Icon(Icons.bell, { Brisa.accent }, Space.S24.dp)
                 BasicText(stringResource(R.string.live_reminded), style = Type.pageLine, maxLines = 1)
             }
         }
-        Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-        Box(words, contentAlignment = Alignment.CenterStart) {
-            if (more != null) BasicText(more, style = Type.pageLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (plotLine) {
+            Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
+            Box(words, contentAlignment = Alignment.CenterStart) {
+                if (plot != null) BasicText(plot, style = Type.pageLine, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
 
-/** Under [LiveHead], its actions (Ver ahora, Guía or Avísame, the heart): the pills' line under a head of two lines. */
-internal const val LIVE_ACTIONS_TOP = PageGrid.TOP + PageGrid.EYEBROW_H + PageGrid.FIRST_GAP + PageGrid.TITLE_H +
-    2 * (PageGrid.LINE_GAP + PageGrid.LINE_H) + PageGrid.HEAD_GAP
-/** And what comes under the actions: the groups' chips, the guide's sheet. */
-internal const val LIVE_CONTENT_TOP = LIVE_ACTIONS_TOP + BUTTON_H + PageGrid.CONTENT_GAP
+/**
+ * What a set of channels is called: Favoritos, a group of the household's own by its name, or the catalog's; Todos for
+ * none (Directo's rows, the guide's groups, the list over the channel).
+ */
+@Composable
+internal fun setLabel(set: ChannelSet?): String = when {
+    set == null -> stringResource(R.string.live_all)
+    set.own != null -> set.own.name
+    else -> set.group?.let { stringResource(it.label) } ?: stringResource(R.string.live_all)
+}
 
-/** The head's line: the live dot and the eyebrow, how far along and the words, the words and the bell. */
-internal const val LIVE_DOT_GAP = Space.S12
-private const val LIVE_BAR_GAP = Space.S16
-private const val LIVE_BELL_GAP = Space.S20
-private const val LIVE_BELL = Space.S24
+/** How far over the grid's top [LiveHead]'s first lines stand. */
+private const val LIVE_UP = Space.S12
 
 /**
- * A channel's mark (docs/redesign: Guia's and DirectoReproductor's .lg): its own logo once the daily pass has measured it
- * ([ChannelLogo], docs/live-tv.md §7: on the night, on a light tile or whole on its own colour, every one of one weight),
- * an app's channel's with its app's icon small in the corner; else its app's icon, else its monogram, the kit's
- * ([Monogram]: its own letters on the night's ground, the kit's rounded square), as every channel without a logo or whose
- * logo cannot be had; Nocte's own channels (Tu biblioteca) where the mark is too small for letters, the library's own
- * mark, the kit's ([HouseMark]: a house on smoked glass). [letters] is no longer read: the monogram sizes its letters by the
- * mark (a third of it); kept for its callers.
+ * A channel small, beside words or in a picture's corner: the kit's plate ([ChannelOnPlate]) [side] high and 16:9, as
+ * everywhere, its logo as large as the plate lets it or its name, never letters another channel could share. [radius], its
+ * corners. [apps] and [letters] are no longer read (an app's channel says its app in words): kept for its callers.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
-internal fun ChannelMark(channel: Channel, apps: LiveApps, side: Int, radius: Int, letters: Int = 0, modifier: Modifier = Modifier) {
-    val shape = remember(radius) { RoundedCornerShape(radius.dp) }
-    // An app's channel takes its app's icon; La Séptima, played in Nocte, its monogram (YouTube's app only its fallback)
-    val icon = channel.app?.takeIf { channel.origin == Origin.APP }?.let { apps.icons[it] }
-    // Its logo once measured: never one fetched as a screen opens (ChannelLogo reads Coil's disk cache alone)
-    val logo = channel.logo?.takeIf { channel.origin != Origin.LIBRARY && Tuning.on("pictures") }
-    val plate = channel.plate
-    Box(modifier.size(side.dp).clip(shape), contentAlignment = Alignment.Center) {
-        // The mark without its logo: its app's icon, the library's house, its monogram
-        val bare: @Composable () -> Unit = {
-            when {
-                icon != null -> Image(icon, contentDescription = channel.name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                // Its house as the player's top line draws it (20 across on 30)
-                channel.origin == Origin.LIBRARY && side < LIBRARY_MARK_UNDER -> HouseMark(side = side, letter = side * 2 / 3)
-                else -> Monogram(channel.name, Modifier.fillMaxSize(), round = false, corner = radius.dp, letters = lettersOf(channel))
-            }
-        }
-        if (logo != null && plate != null) {
-            ChannelLogo(logo, plate, side, Modifier.fillMaxSize(), channel.name, badge = icon, missing = bare)
-        } else bare()
+internal fun ChannelMark(channel: Channel, apps: LiveApps, side: Int, radius: Int, letters: Int = 0, modifier: Modifier = Modifier) =
+    ChannelOnPlate(channel, side * 16 / 9, side, modifier, radius)
+
+/**
+ * A channel's card (Brisa's board 19), the kit's landscape one ([StillCard]): the picture of what is on, its channel's mark
+ * at its top right, or the channel's own plate where it has none ([ChannelFace]); its number at the top left, how far along
+ * at the foot; under it what is on and «7 · Norte · hasta las 22:30» ([liveWays]). A channel with no guide says its name,
+ * and where it comes from or opens.
+ */
+@Composable
+internal fun LiveCard(channel: Channel, number: Int?, programmes: List<Programme>, apps: LiveApps, now: () -> Long, onClick: () -> Unit,
+                      modifier: Modifier = Modifier, onFocused: (Boolean) -> Unit = {}) {
+    val moment = now()
+    val on = Schedule.now(programmes, moment)
+    val line = if (on != null) null else {
+        val source = if (channel.origin == Origin.APP) inAppLine(channel, apps) else sourceOf(channel, apps)
+        listOfNotNull(number?.toString(), source).joinToString(SEPARATOR)
+    }
+    StillCard(on?.let { fullTitle(it) } ?: channel.name, line, onClick = onClick, modifier = modifier,
+        progress = on?.let { Schedule.progress(it, moment) } ?: 0f, ways = on?.let { liveWays(number, channel.name, it.stop) },
+        onFocused = onFocused) {
+        val art = on?.art?.takeIf { Tuning.on("pictures") }
+        if (art != null) {
+            Picture(artAt(art, Cinema.TILE_W, Cinema.TILE_H), Cinema.TILE_W, Cinema.TILE_H, Modifier.matchParentSize())
+            ChannelMark(channel, apps, CORNER_MARK, CORNER_MARK_RADIUS,
+                modifier = Modifier.align(Alignment.TopEnd).padding(CORNER_MARK_INSET.dp))
+            if (number != null) CardNumber(number)
+        } else ChannelFace(channel, apps, Cinema.TILE_W, Cinema.TILE_H, 0.dp, Modifier.matchParentSize(), number = number)
     }
 }
 
 /**
- * What a channel's monogram shows: its own few letters as they are (its short, LiveCatalog's: «24h», «La 2», where the
- * initials took «2» and «L2»); a library channel (Tu biblioteca's) its name's initials, as ever.
+ * What a channel's card says under what is on: «12 · Océano · hasta las 22:30» (board 19). Where it does not fit, whole
+ * parts go, never the hour: the number first (it is on the picture), then «hasta las»; last of all the channel's name ends
+ * in an ellipsis.
  */
-private fun lettersOf(channel: Channel): String? = channel.short.takeIf { channel.origin != Origin.LIBRARY }
-
-/** A library channel's mark smaller than this shows the library's house ([HouseMark]); this or larger, its monogram. */
-private const val LIBRARY_MARK_UNDER = 44
+@Composable
+internal fun liveWays(number: Int?, channel: String, stop: Long): LineWays {
+    val hour = Instant.ofEpochSecond(stop).atZone(ZoneId.systemDefault()).hour
+    val clock = clockOf(stop)
+    val until = stringResource(if (hour == 1) R.string.live_until_one else R.string.live_until, clock)
+    return remember(number, channel, until) {
+        LineWays(listOfNotNull(number?.let { listOf(it.toString(), channel, until) }, listOf(channel, until), listOf(channel, clock)))
+    }
+}
 
 /**
- * What a channel's card shows (docs/redesign: Directo's .card.land): what is on, where the guide has its picture
- * (Pluto's, Samsung's, Rakuten's), with the channel's mark in its corner where [apps] is given; else, on the night's
- * ground, the channel's own mark (its app's icon, its logo) where it has one, else its monogram, the kit's ([Monogram]),
- * as every channel without one. [corner], the card's.
+ * What a channel's card shows (docs/redesign: Directo's .card.land; the household, 29 December 2026: «los logos ya se ven
+ * pero en la pantalla de en directo principal se ven muy pequeños»): what is on, where the guide has its picture (Pluto's,
+ * Samsung's, Rakuten's), filling the card, with the channel's mark in its corner where [apps] is given; else the channel
+ * itself ([ChannelFace]): its logo the card's subject, its monogram where it has none. [corner], the card's.
  */
 @Composable
 internal fun ChannelArt(channel: Channel, programme: Programme?, width: Int, height: Int, modifier: Modifier,
                         corner: Dp = CARD_RADIUS.dp, apps: LiveApps? = null) {
     val art = programme?.art?.takeIf { Tuning.on("pictures") }
     Box(modifier) {
-        when {
-            art != null -> {
-                Picture(artAt(art, width, height), width, height, Modifier.fillMaxSize())
-                if (apps != null) {
-                    ChannelMark(channel, apps, side = CORNER_MARK, radius = CORNER_MARK_RADIUS,
-                        modifier = Modifier.align(Alignment.TopStart).padding(CORNER_MARK_INSET.dp))
-                }
+        if (art != null) {
+            Picture(artAt(art, width, height), width, height, Modifier.fillMaxSize())
+            if (apps != null) {
+                ChannelMark(channel, apps, side = CORNER_MARK, radius = CORNER_MARK_RADIUS,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(CORNER_MARK_INSET.dp))
             }
-            apps != null && ownMark(channel, apps) -> Box(Modifier.fillMaxSize().night(round = false, corner = corner),
-                contentAlignment = Alignment.Center) {
-                ChannelMark(channel, apps, side = MIDDLE_MARK, radius = MIDDLE_MARK_RADIUS)
-            }
-            else -> Monogram(channel.name, Modifier.fillMaxSize(), round = false, corner = corner, letters = lettersOf(channel))
+        } else ChannelFace(channel, apps, width, height, corner, Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * A channel's card where no picture of what is on is drawn (Inicio's Ahora en directo, a reminder's card): the channel on the
+ * kit's plate over the whole card ([ChannelOnPlate]), its logo the card's subject, or its name; an app's channel's icon in
+ * the top right corner, in proportion ([FaceFit.badge]), so the card tells it opens in its app. [room], the height its logo
+ * stands in from the card's top (a card with its name on its foot); [number], the channel's, at the plate's top left.
+ */
+@Composable
+internal fun ChannelFace(channel: Channel, apps: LiveApps?, width: Int, height: Int, corner: Dp, modifier: Modifier = Modifier,
+                         room: Int = height, number: Int? = null) {
+    // An app's channel takes its app's icon in the corner; La Séptima, played in Nocte, none
+    val icon = channel.app?.takeIf { channel.origin == Origin.APP }?.let { apps?.icons?.get(it) }
+    Box(modifier) {
+        ChannelOnPlate(channel, width, height, radius = corner.value.roundToInt(), room = room, badge = icon != null, number = number)
+        if (icon != null) {
+            val place = remember(width, height) { FaceFit.badge(width.toFloat(), height.toFloat()) }
+            Image(icon, contentDescription = null, contentScale = ContentScale.Fit,
+                modifier = Modifier.offset(place.x.dp, place.y.dp).size(place.width.dp).corners((place.width * LogoFit.ROUND).dp))
         }
     }
 }
 
-/** Whether [channel] has a mark of its own to show ([ChannelMark]): its app's icon, or its measured logo; a library channel none. */
-private fun ownMark(channel: Channel, apps: LiveApps): Boolean =
-    (channel.origin == Origin.APP && channel.app?.let { apps.icons[it] } != null) ||
-        (channel.origin != Origin.LIBRARY && channel.logo != null && channel.plate != null && Tuning.on("pictures"))
-
-/** A channel's mark on its card: in the corner of what is on (and how far in), or in the middle of the night. */
-private const val CORNER_MARK = Space.S40
+/** A channel's mark in the corner of what is on: a quarter of the card's height, so its logo reads from the sofa. */
+private const val CORNER_MARK = Space.S48
 private const val CORNER_MARK_RADIUS = 10
 private const val CORNER_MARK_INSET = Space.S12
-private const val MIDDLE_MARK = 60
-private const val MIDDLE_MARK_RADIUS = 14
 
 /**
  * The canvas of En directo, its guide and Inicio's Ahora en directo: what is on, faded in over the last one once it has
@@ -367,13 +386,36 @@ internal fun LiveBackdrop(art: String?, tone: Int, height: Int, start: ImageBitm
 }
 
 /**
- * A thin bar of how much of what is on has gone by (docs/redesign: Directo's hero line, 300 x 6 on the line's colour):
- * a pill, as every bar that runs ([pillBar]).
+ * What a channel's window holds (Brisa's framed window: Inicio's spotlight on a channel, Inicio without Jellyfin's «Ahora en
+ * directo», Directo's head): what is on, where the guide has its picture ([LiveBackdrop]); else the channel itself, its logo
+ * or its name large on its tone, with no plate nor frame ([ChannelOnPlate]'s bare), never an empty tone. A channel or a picture told anew crossfades
+ * in.
  */
 @Composable
-internal fun LiveProgress(progress: Float, width: Int, height: Int, track: Color, fill: Color, modifier: Modifier = Modifier) {
-    Spacer(modifier.size(width.dp, height.dp).drawBehind { pillBar(progress, track, fill) })
+internal fun LiveWindow(channel: Channel, programme: Programme?, apps: LiveApps?) {
+    val art = programme?.art?.takeIf { Tuning.on("pictures") }
+    // The ground and the accent take their light from what the window holds: the plate's own tone while it holds one
+    val frost = LocalFrost.current
+    val day = LocalLook.current.light
+    if (art == null) LaunchedEffect(channel.key, day) { frost?.show(headTone(channel, day).light, null) }
+    Crossfade(WindowShows(channel, art), animationSpec = Motion.fade(), label = "window") { shows ->
+        if (shows.art != null) LiveBackdrop(shows.art, shows.channel.tone, WINDOW_TONE_H)
+        else Box(Modifier.fillMaxSize().plateGround(headTone(shows.channel, day)))
+    }
+    // The channel's own sign, large and with nothing round it, on the tone that dissolves into the ground as any art does
+    if (art == null) ArtPiece(channel.key, 16f / 9f, card = false) {
+        ChannelOnPlate(channel, PLATE_W, PLATE_W * 9 / 16, bare = true)
+    }
 }
+
+/** The room a channel's sign has in a head ([ArtPiece]'s, 16:9). */
+private const val PLATE_W = 626
+
+/** What [LiveWindow] shows: [channel]'s plate, or [art], the picture of what is on. */
+private data class WindowShows(val channel: Channel, val art: String?)
+
+/** The tone a window's picture stands on while it loads: the canvas's, baked once at the screen's height. */
+private const val WINDOW_TONE_H = 1080
 
 /**
  * OK on a channel of a broadcaster's app (the user's rule: what Nocte cannot play openly opens in its official app): the

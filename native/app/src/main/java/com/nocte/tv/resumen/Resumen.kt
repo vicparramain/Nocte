@@ -1,7 +1,6 @@
 package com.nocte.tv.resumen
 
 import com.nocte.tv.ai.Genres
-import com.nocte.tv.ai.Plain
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -492,7 +491,4 @@ object Resumen {
     } catch (e: Exception) {
         Record()
     }
-
-    /** "Shōgun" -> "shogun": how titles and genres are compared (the AI's checks). */
-    fun plain(text: String): String = Plain.of(text)
 }

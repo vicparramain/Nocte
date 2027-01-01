@@ -1,5 +1,8 @@
 package com.nocte.tv.ui
 
+import androidx.compose.animation.ExitTransition
+import com.nocte.tv.ui.look.panelComes
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Handler
@@ -10,32 +13,21 @@ import android.view.MotionEvent
 import android.view.PixelCopy
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -46,15 +38,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -64,7 +56,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -72,43 +63,43 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.swordfish.libretrodroid.GLRetroView
-import com.swordfish.libretrodroid.GLRetroViewData
-import com.swordfish.libretrodroid.ShaderConfig
 import com.nocte.tv.Out
 import com.nocte.tv.R
+import com.nocte.tv.games.GameMode
 import com.nocte.tv.games.Launch
 import com.nocte.tv.games.PadInput
 import com.nocte.tv.games.Pads
 import com.nocte.tv.games.Saves
 import com.nocte.tv.games.StartFrom
-import com.nocte.tv.player.EDGE
-import com.nocte.tv.player.PANEL_MS
-import com.nocte.tv.player.PLAYING_W
-import com.nocte.tv.player.PanelColumn
-import com.nocte.tv.player.PanelHead
-import com.nocte.tv.player.PanelRow
-import com.nocte.tv.player.SHEET_FROM
-import com.nocte.tv.player.SOFT
-import com.nocte.tv.ui.look.KeyHint
-import com.nocte.tv.player.VideoEyebrow
-import com.nocte.tv.player.VideoSheet
-import com.nocte.tv.player.rowFocus
 import com.nocte.tv.ui.look.Board
-import com.nocte.tv.ui.look.CardShape
-import com.nocte.tv.ui.look.Gaps
-import com.nocte.tv.ui.look.PageGrid
-import com.nocte.tv.ui.look.Icon
+import com.nocte.tv.ui.look.BrisaGround
+import com.nocte.tv.ui.look.GameArt
+import com.nocte.tv.ui.look.HINT_H
 import com.nocte.tv.ui.look.Icons
+import com.nocte.tv.ui.look.KeyHint
 import com.nocte.tv.ui.look.LoadingMark
-import com.nocte.tv.ui.look.Look
+import com.nocte.tv.ui.look.LocalLook
+import com.nocte.tv.ui.look.MarkSize
 import com.nocte.tv.ui.look.Motion
-import com.nocte.tv.ui.look.PlayerStyles
-import com.nocte.tv.ui.look.PANEL_RADIUS
-import com.nocte.tv.ui.look.StillMoment
-import com.nocte.tv.ui.look.focusLift
-import com.nocte.tv.ui.look.glass
-import com.nocte.tv.ui.look.stillDim
+import com.nocte.tv.ui.look.RowPicture
+import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.Tag
+import com.nocte.tv.ui.look.VideoGrid
+import com.nocte.tv.ui.look.VideoLine
+import com.nocte.tv.ui.look.VideoPanel
+import com.nocte.tv.ui.look.VideoPanelList
+import com.nocte.tv.ui.look.VideoPanelRow
+import com.nocte.tv.ui.look.VideoPanelTitle
+import com.nocte.tv.ui.look.VideoTitle
+import com.nocte.tv.ui.look.panelShade
+import com.nocte.tv.ui.look.screenNight
+import com.nocte.tv.ui.look.videoShade
+import com.swordfish.libretrodroid.GLRetroView
+import com.swordfish.libretrodroid.GLRetroViewData
+import com.swordfish.libretrodroid.ShaderConfig
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
@@ -116,10 +107,6 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import kotlin.coroutines.resume
-import com.nocte.tv.ui.look.bumps
 
 /**
  * What the activity's keys and a pad's sticks reach while a game plays (MainActivity.dispatchKeyEvent and
@@ -266,8 +253,8 @@ private enum class PauseView { MENU, LOAD }
 
 /**
  * A game playing (Kodyfin's retro study: the household's games played inside Nocte): the game full screen, its picture
- * LibretroDroid's; the PS button or Back opens Nocte's pause over the frozen picture (its glass frosted once), in the
- * player's look, dark in every mode: Continuar, Guardar partida, Cargar partida, Reiniciar, Salir. Leaving writes
+ * LibretroDroid's; the PS button or Back opens Nocte's pause over the frozen picture, the player's own
+ * pieces (board 22): Continuar, Guardar partida, Cargar partida, Reiniciar, Salir. Leaving writes
  * where it was left and the cartridge's memory; the TV going to sleep or another app coming in front does too.
  */
 @Composable
@@ -324,6 +311,13 @@ fun JugarScreen(launch: Launch, onLeave: () -> Unit) {
             run.destroy()
         }
     }
+    // The TV's game mode, and the pads' lights in the household's accent, while the game is on the screen (games/GameMode.kt)
+    val accent = LocalLook.current.accentNight.toArgb()
+    DisposableEffect(run) {
+        val mode = GameMode(context, (context as? Activity)?.window)
+        mode.begin(accent)
+        onDispose { mode.end() }
+    }
     // Nocte paused (the TV asleep, another app or the Assistant in front): the game pauses as Lemuroid's does, where it
     // was is written, and the pause waits for the return
     val owner = LocalLifecycleOwner.current
@@ -368,14 +362,14 @@ fun JugarScreen(launch: Launch, onLeave: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Look.Player.night)) {
+    Box(Modifier.fillMaxSize().screenNight()) {
         AndroidView(factory = { run.view }, modifier = Modifier.fillMaxSize())
         Board {
             // The game's name until its first frame, fading out as the game comes
             AnimatedVisibility(!run.started && run.failed == null && !run.paused, enter = EnterTransition.None,
-                exit = fadeOut(tween(220))) { Opening(launch) }
-            // The pause brings its own dim and panel in; going on, it fades out over the game playing again
-            AnimatedVisibility(run.paused && run.failed == null, enter = EnterTransition.None, exit = fadeOut(tween(160))) {
+                exit = fadeOut(Motion.fade())) { Opening(launch) }
+            // The pause brings its own shade and panel in; going on, it fades out over the game playing again
+            AnimatedVisibility(run.paused && run.failed == null, enter = EnterTransition.None, exit = fadeOut(Motion.fade())) {
                 PauseScreen(launch.game.title, launch.system.name, run.frozen, view, slots, note, pauseFocus,
                     onContinue = { resume() },
                     onSave = {
@@ -480,74 +474,84 @@ object GameFrames {
     }
 }
 
-/** Cargar partida's moments: their picture at the apps' small tile ([CardShape.APP_SMALL]), a row as tall with the kit's room. */
-private val SLOT = CardShape.APP_SMALL
-private val SLOT_ROW_H = SLOT.h + 2 * Gaps.KEYS
-
-/** The game's name over a dark ground while its core and its first frame come. */
+/**
+ * A game's words over its picture or the night it comes out of (board 23, the player's places): its console at the top left;
+ * at the foot what it is doing ([line], with [icon]), its name, and the keys it takes ([hint]). [clear]: what a panel at the
+ * right takes of the screen.
+ */
 @Composable
-private fun Opening(launch: Launch) {
-    Box(Modifier.fillMaxSize().background(Look.Player.night)) {
-        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-            VideoEyebrow(launch.system.name)
-            Spacer(Modifier.height(PageGrid.FIRST_GAP.dp))
-            BasicText(launch.game.title, style = PlayerStyles.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(PageGrid.LINE_GAP.dp))
-            BasicText(stringResource(if (launch.from == StartFrom.Beginning) R.string.game_opening_fresh else R.string.game_opening),
-                style = PlayerStyles.hint, maxLines = 1)
-            // Nocte's loading mark (the loading agent's), should the core take its time
-            Spacer(Modifier.height(PageGrid.CONTENT_GAP.dp))
-            LoadingMark(true, color = Look.Dark.text)
+private fun GameWords(title: String, systemName: String, line: String, modifier: Modifier = Modifier, icon: ImageVector? = null,
+                      hint: String? = null, clear: Int = 0) {
+    Box(modifier.fillMaxSize()) {
+        Tag(systemName, Modifier.offset(VideoGrid.SIDE.dp, VideoGrid.TAG_TOP.dp), icon = Icons.game, onArt = true)
+        Column(Modifier.align(Alignment.BottomStart)
+            .padding(start = VideoGrid.SIDE.dp, end = (clear + VideoGrid.SIDE).dp, bottom = VideoGrid.FOOT.dp)) {
+            VideoLine(line, Modifier.padding(bottom = VideoGrid.FACTS_GAP.dp), icon = icon)
+            VideoTitle(title)
+            Spacer(Modifier.height(VideoGrid.GROUP_GAP.dp))
+            Box(Modifier.height(HINT_H.dp), contentAlignment = Alignment.CenterStart) { hint?.let { KeyHint(it) } }
         }
     }
 }
 
-/** The core or the game would not start: said plainly, Back or OK going back to Juegos. */
+/** The game's words on the night while its core and its first frame come, and Nocte's wait should they take their time. */
+@Composable
+private fun Opening(launch: Launch) {
+    OpeningFace(launch.game.title, launch.system.name, fresh = launch.from == StartFrom.Beginning)
+}
+
+@Composable
+internal fun OpeningFace(title: String, systemName: String, fresh: Boolean) {
+    Box(Modifier.fillMaxSize().screenNight()) {
+        GameWords(title, systemName, stringResource(if (fresh) R.string.game_opening_fresh else R.string.game_opening))
+        LoadingMark(true, Modifier.fillMaxSize(), MarkSize.LARGE, night = true)
+    }
+}
+
+/** The core or the game would not start (board 28), on the page's ground: said plainly, and the way back to Juegos. */
 @Composable
 private fun GameFailed(launch: Launch, code: Int, onLeave: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        awaitFrame()
-        runCatching { focus.requestFocus() }
-    }
     val why = when (code) {
         GLRetroView.ERROR_LOAD_LIBRARY -> stringResource(R.string.game_failed_core, launch.system.name)
         GLRetroView.ERROR_LOAD_GAME -> stringResource(R.string.game_failed_game, launch.game.title)
         GLRetroView.ERROR_GL_NOT_COMPATIBLE -> stringResource(R.string.game_failed_gl, launch.system.name)
         else -> stringResource(R.string.game_failed_other, launch.game.title)
     }
-    Box(Modifier.fillMaxSize().background(Look.Player.night)
+    GameFailedFace(launch.game.title, why, onLeave)
+}
+
+@Composable
+internal fun GameFailedFace(title: String, why: String, onLeave: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        awaitFrame()
+        runCatching { focus.requestFocus() }
+    }
+    Box(Modifier.fillMaxSize()
         .onPreviewKeyEvent { event ->
-            if (event.type == KeyEventType.KeyUp && (event.key == Key.Back || event.key == Key.DirectionCenter || event.key == Key.Enter)) {
-                onLeave()
-                true
-            } else event.key == Key.Back || event.key == Key.DirectionCenter || event.key == Key.Enter
-        }
-        .focusRequester(focus)
-        .focusable()) {
-        Column(Modifier.align(Alignment.Center).width((PageGrid.WORDS_END - PageGrid.GUTTER).dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(launch.game.title, style = PlayerStyles.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(PageGrid.HEAD_GAP.dp))
-            BasicText(why, style = PlayerStyles.plot, maxLines = 3)
-            Spacer(Modifier.height(PageGrid.HEAD_GAP.dp))
-            BasicText(stringResource(R.string.game_failed_back), style = PlayerStyles.hint, maxLines = 1)
-        }
+            // Back's release too: Juegos under it would take it as its own Back once this is gone
+            if (event.key != Key.Back && event.key != Key.Escape) return@onPreviewKeyEvent false
+            if (event.type == KeyEventType.KeyUp) onLeave()
+            true
+        }) {
+        BrisaGround()
+        WayOut(title, why, Icons.game, stringResource(R.string.game_failed_back), Icons.arrowLeft, onLeave,
+            Modifier.align(Alignment.Center), Modifier.focusRequester(focus))
     }
 }
 
 /**
- * The pause, as the player's panels (a floating card, look.md §7): the frozen frame, the panels' even dim, the game and that
- * it waits top left, and at the right, in the screen's middle, the card of glass as tall as its menu, growing in from 94 %
- * as the dim fades in (look.md §9; only a fade with Menos animaciones). The frame is a still picture, so the card shows its
- * frost (made once from it: [Frost]) under its matte tint and grain.
+ * The pause (board 22, the panel over a picture): the frozen frame whole under the video's own shades, the game and that it
+ * waits in the player's places, their words white over it, and at the right the one panel with its menu, or Cargar partida's
+ * moments.
  */
 @Composable
 private fun PauseScreen(title: String, systemName: String, frozen: ImageBitmap?, view: PauseView, slots: List<Saves.Slot>,
                         note: String?, focus: FocusRequester, onContinue: () -> Unit, onSave: () -> Unit, onLoadList: () -> Unit,
                         onLoad: (Saves.Slot) -> Unit, onRestart: () -> Unit, onQuit: () -> Unit, onBack: () -> Unit) {
     val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, tween(PANEL_MS, easing = SOFT)) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, Motion.fade()) }
+    val panel = remember { MutableTransitionState(false).apply { targetState = true } }
     Box(Modifier.fillMaxSize()
         .onPreviewKeyEvent { event ->
             val pauseKey = event.key == Key.Back || event.key == Key.Escape || event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_BUTTON_MODE
@@ -556,44 +560,20 @@ private fun PauseScreen(title: String, systemName: String, frozen: ImageBitmap?,
             true
         }) {
         frozen?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize()) }
-        // A still moment, as Panel rápido is: the frozen frame dimmed evenly under the kit's one glass
-        Spacer(Modifier.fillMaxSize().stillDim { appear.value })
-        val from = if (Motion.less) 1f else SHEET_FROM
-        StillMoment {
-            // The game and that it waits, top left on the card's glass: a game's own bright pixels lie under that corner (a
-            // Game Boy's screen starts at x 360, a Mega Drive's fills the width), and bare words ran into them
-            Column(Modifier.offset(EDGE.dp, PageGrid.TOP.dp).graphicsLayer { alpha = appear.value }
-                .widthIn(max = PLAYING_W.dp)
-                .glass(PANEL_RADIUS.dp)
-                .padding(horizontal = Gaps.CARDS.dp, vertical = Gaps.PIECES.dp)) {
-                BasicText(listOf(title, systemName).joinToString(" · "), style = PlayerStyles.playing, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-                BasicText(stringResource(R.string.game_paused_note), style = PlayerStyles.playingNote, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.align(Alignment.CenterEnd)
-                .padding(end = VideoSheet.MARGIN.dp)
-                .graphicsLayer {
-                    alpha = appear.value
-                    val grown = from + (1f - from) * appear.value
-                    scaleX = grown
-                    scaleY = grown
-                }
-                .width(VideoSheet.WIDTH.dp)
-                .heightIn(max = VideoSheet.MAX_H.dp)
-                .animateContentSize(tween(PANEL_MS, easing = SOFT))
-                .glass(VideoSheet.RADIUS.dp)
-                .clip(RoundedCornerShape(VideoSheet.RADIUS.dp))
-                .padding(horizontal = VideoSheet.PAD.dp)
-                .focusProperties {
-                    left = FocusRequester.Cancel
-                    right = FocusRequester.Cancel
-                }) {
-                PanelColumn {
-                    when (view) {
-                        PauseView.MENU -> PauseMenu(slots, note, focus, onContinue, onSave, onLoadList, onRestart, onQuit)
-                        PauseView.LOAD -> LoadList(slots, focus, onLoad)
-                    }
+        val shade = remember { { appear.value } }
+        Spacer(Modifier.fillMaxSize().videoShade(shade).panelShade(alpha = shade))
+        GameWords(title, systemName, stringResource(R.string.game_paused_note), Modifier.graphicsLayer {
+            alpha = appear.value
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }, Icons.pause, stringResource(R.string.game_pause_hint), VideoGrid.PANEL_SPAN)
+        AnimatedVisibility(panel, Modifier.align(Alignment.CenterEnd), enter = EnterTransition.None, exit = ExitTransition.None) {
+            VideoPanel(panelComes().focusProperties {
+                left = FocusRequester.Cancel
+                right = FocusRequester.Cancel
+            }) {
+                when (view) {
+                    PauseView.MENU -> PauseMenu(slots, note, focus, onContinue, onSave, onLoadList, onRestart, onQuit)
+                    PauseView.LOAD -> LoadList(slots, focus, onLoad)
                 }
             }
         }
@@ -601,40 +581,39 @@ private fun PauseScreen(title: String, systemName: String, frozen: ImageBitmap?,
 }
 
 @Composable
-private fun PauseMenu(slots: List<Saves.Slot>, note: String?, focus: FocusRequester, onContinue: () -> Unit, onSave: () -> Unit,
-                      onLoadList: () -> Unit, onRestart: () -> Unit, onQuit: () -> Unit) {
-    Column(Modifier.focusGroup()) {
-        BasicText(stringResource(R.string.game_pause_title), style = PlayerStyles.panelTitle, maxLines = 1,
-            modifier = Modifier.padding(start = VideoSheet.INSET.dp, bottom = PageGrid.HEAD_GAP.dp))
-        PanelRow(stringResource(R.string.game_continue), null, checked = false, onClick = onContinue,
-            modifier = Modifier.focusRequester(focus), icon = Icons.play)
-        PanelRow(stringResource(R.string.game_save), note ?: stringResource(R.string.game_save_note), checked = false, onClick = onSave,
-            icon = Icons.save)
+private fun ColumnScope.PauseMenu(slots: List<Saves.Slot>, note: String?, focus: FocusRequester, onContinue: () -> Unit,
+                                  onSave: () -> Unit, onLoadList: () -> Unit, onRestart: () -> Unit, onQuit: () -> Unit) {
+    VideoPanelTitle(stringResource(R.string.game_pause_title), Modifier.padding(bottom = Space.S8.dp))
+    VideoPanelList(Modifier.focusGroup()) {
+        // The first row's own growth, clear of the list's edge
+        Spacer(Modifier.height(Space.S8.dp))
+        VideoPanelRow(stringResource(R.string.game_continue), onContinue, Modifier.focusRequester(focus), icon = Icons.play)
+        VideoPanelRow(stringResource(R.string.game_save), onSave, line = note ?: stringResource(R.string.game_save_note), icon = Icons.save)
         val count = slots.size
-        PanelRow(stringResource(R.string.game_load),
-            if (count == 0) stringResource(R.string.game_no_saves) else pluralStringResource(R.plurals.game_saves_count, count, count),
-            checked = false, onClick = { if (count > 0) onLoadList() }, icon = Icons.layers)
-        PanelRow(stringResource(R.string.game_restart), stringResource(R.string.game_restart_note), checked = false, onClick = onRestart,
-            icon = Icons.restart)
-        PanelRow(stringResource(R.string.game_quit), stringResource(R.string.game_quit_note), checked = false, onClick = onQuit,
-            icon = Icons.exit)
-        // The keys, the panels' hint at the sofa's 20 px
-        Spacer(Modifier.height(Gaps.CARDS.dp))
-        KeyHint(stringResource(R.string.game_pause_hint), lines = 2)
+        VideoPanelRow(stringResource(R.string.game_load), { if (count > 0) onLoadList() },
+            line = if (count == 0) stringResource(R.string.game_no_saves) else pluralStringResource(R.plurals.game_saves_count, count, count),
+            icon = Icons.layers)
+        VideoPanelRow(stringResource(R.string.game_restart), onRestart, line = stringResource(R.string.game_restart_note), icon = Icons.restart,
+            lines = 2)
+        VideoPanelRow(stringResource(R.string.game_quit), onQuit, line = stringResource(R.string.game_quit_note), icon = Icons.exit)
     }
 }
 
-/** Cargar partida: the game's saved moments, the newest first, each with its picture. */
+/** Cargar partida: the game's saved moments, the newest first, each with its picture whole ([GameArt]). */
 @Composable
-private fun LoadList(slots: List<Saves.Slot>, focus: FocusRequester, onLoad: (Saves.Slot) -> Unit) {
+private fun ColumnScope.LoadList(slots: List<Saves.Slot>, focus: FocusRequester, onLoad: (Saves.Slot) -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.focusGroup()) {
-        BasicText(stringResource(R.string.game_load), style = PlayerStyles.panelTitle, maxLines = 1,
-            modifier = Modifier.padding(start = VideoSheet.INSET.dp, bottom = PageGrid.LINE_GAP.dp))
-        PanelHead(stringResource(R.string.game_load_head), top = PageGrid.LINE_GAP)
+    VideoPanelTitle(stringResource(R.string.game_load), Modifier.padding(bottom = Space.S8.dp), note = stringResource(R.string.game_load_head))
+    VideoPanelList(Modifier.focusGroup()) {
+        Spacer(Modifier.height(Space.S8.dp))
         slots.take(8).forEachIndexed { index, slot ->
-            SlotRow(slot, slotName(context, slot), spokenWhen(context, slot.at),
-                if (index == 0) Modifier.focusRequester(focus) else Modifier) { onLoad(slot) }
+            VideoPanelRow(slotName(context, slot), { onLoad(slot) }, if (index == 0) Modifier.focusRequester(focus) else Modifier,
+                line = spokenWhen(context, slot.at), leading = {
+                    RowPicture {
+                        GameArt(slot.picture?.let { fileAddress(it) + "?v=" + slot.at }, slot.state.path, VideoGrid.STILL_W, VideoGrid.STILL_H,
+                            Modifier.matchParentSize(), Icons.save)
+                    }
+                })
         }
     }
 }
@@ -647,46 +626,8 @@ internal fun slotName(context: Context, slot: Saves.Slot): String = when {
 }
 
 /**
- * A row of Cargar partida: the moment's picture (a moment without one, its plate with the save's mark), its name and when;
- * focused, the panel's rows' focus, the theme's light beneath it, its words staying light.
- */
-@Composable
-private fun SlotRow(slot: Saves.Slot, name: String, whenSaved: String, modifier: Modifier, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val lift = focusLift(focused)
-    val picture by androidx.compose.runtime.produceState<ImageBitmap?>(null, slot.picture) {
-        value = withContext(Dispatchers.IO) {
-            slot.picture?.let { runCatching { android.graphics.BitmapFactory.decodeFile(it.path)?.asImageBitmap() }.getOrNull() }
-        }
-    }
-    Row(modifier
-        .fillMaxWidth()
-        .height(SLOT_ROW_H.dp)
-        .bumps()
-        .onFocusChanged { focused = it.isFocused }
-        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-        .rowFocus(lift)
-        .padding(horizontal = VideoSheet.INSET.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
-        Box(Modifier.size(SLOT.w.dp, SLOT.h.dp).clip(RoundedCornerShape(SLOT.radius.dp)).background(Look.Dark.chip),
-            contentAlignment = Alignment.Center) {
-            val shown = picture
-            // The moment whole, as Partidas shows it (look.md §3: pictures stay whole): a Game Boy's 10:9 sits in the dark
-            if (shown != null) Image(shown, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-            else Icon(Icons.save, Look.Dark.quiet, size = 30.dp)
-        }
-        Column {
-            BasicText(name, style = PlayerStyles.row, maxLines = 1)
-            BasicText(whenSaved, style = PlayerStyles.rowNote.copy(color = lerp(Look.Dark.meta, Look.Dark.body, lift.value)),
-                maxLines = 1)
-        }
-    }
-}
-
-/**
  * The pause as the shots draw it (docs/pc-shots.md): over a painted frame, its menu, then Cargar partida with
- * [slots] (their files need not be there: a moment with no picture shows its plate).
+ * [slots] (their files need not be there: a moment with no picture shows Nocte's own cover).
  */
 @Composable
 internal fun PauseShot(game: com.nocte.tv.games.Game, frame: Bitmap, slots: List<Saves.Slot> = emptyList()) {
@@ -697,7 +638,7 @@ internal fun PauseShot(game: com.nocte.tv.games.Game, frame: Bitmap, slots: List
         runCatching { focus.requestFocus() }
     }
     val frozen = remember(frame) { frame.asImageBitmap() }
-    Box(Modifier.fillMaxSize().background(Look.Player.night)) {
+    Box(Modifier.fillMaxSize().screenNight()) {
         PauseScreen(game.title, com.nocte.tv.games.Systems.BY_KEY[game.system]?.name.orEmpty(), frozen, view, slots, null, focus,
             onContinue = {}, onSave = {}, onLoadList = { view = PauseView.LOAD }, onLoad = {}, onRestart = {}, onQuit = {},
             onBack = { view = PauseView.MENU })

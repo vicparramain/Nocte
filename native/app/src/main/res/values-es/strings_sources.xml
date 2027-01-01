@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Las fuentes a la carta (Sources.kt: el asistente y Ajustes › Fuentes), Inicio sin Jellyfin, el menú en Ajustes › Inicio
+     y Acerca de: la interfaz en español, de tú. -->
+<resources>
+    <!-- Las fuentes, en Ajustes › Fuentes y en el asistente -->
+    <string name="section_sources">Fuentes</string>
+    <string name="settings_sub_sources">De dónde saca Nocte lo que ves</string>
+    <string name="section_sources_note">Cada fuente trae sus sitios al dock, sus filas a Inicio y sus resultados a Buscar. OK la enciende o la apaga.</string>
+    <string name="sources_group">Lo que ves en Nocte</string>
+    <string name="sources_count">%1$d de %2$d</string>
+    <string name="source_jellyfin">Tu Jellyfin</string>
+    <string name="source_jellyfin_note">Tus películas y series: Películas, Series, Anime y Documentales, sus filas en Inicio y sus títulos en Buscar.</string>
+    <string name="source_jellyfin_unset">Aún sin conectar: Ajustes › Configuración › Volver a configurar.</string>
+    <string name="source_jellyfin_next">Tus películas y series. Lo conectas en el paso siguiente.</string>
+    <string name="source_live">En directo</string>
+    <string name="source_live_note">Los canales gratuitos y su guía, en el dock y en Inicio.</string>
+    <string name="source_music">Música</string>
+    <string name="source_music_note">YouTube Music, la radio y los pódcasts, y Seguir escuchando en Inicio.</string>
+    <string name="source_games">Juegos</string>
+    <string name="source_games_note">Los juegos de la carpeta Juegos de la tele, y Seguir jugando en Inicio.</string>
+    <string name="source_services">Tus apps y servicios</string>
+    <string name="source_services_note">Las apps de la tele en Inicio, lo que dejaste a medias en ellas y los títulos de tus servicios junto a los tuyos.</string>
+    <!-- Lo que trae cada fuente, en una frase (Listo, sin Jellyfin) -->
+    <string name="source_live_phrase">la tele en directo</string>
+    <string name="source_music_phrase">tu música</string>
+    <string name="source_games_phrase">tus juegos</string>
+    <string name="source_services_phrase">tus apps</string>
+    <string name="sources_said_on">Fuente encendida: %1$s</string>
+    <string name="sources_said_off">Fuente apagada: %1$s</string>
+
+    <!-- El paso de Fuentes del asistente -->
+    <string name="setup_step_sources">Fuentes</string>
+    <string name="setup_step_sources_done">%1$d de %2$d encendidas</string>
+    <string name="setup_step_jellyfin_off">Sin Jellyfin</string>
+    <string name="setup_sources_title">¿Qué quieres ver?</string>
+    <string name="setup_sources_body">Enciende lo que tengas. Cada fuente trae sus sitios al dock y sus filas a Inicio; lo cambias cuando quieras en Ajustes › Fuentes.</string>
+    <string name="setup_done_without">Sin Jellyfin, Inicio te trae %1$s. Si un día lo quieres, enciéndelo en Ajustes › Fuentes.</string>
+    <string name="setup_done_nothing">Nocte no tiene ninguna fuente encendida: enciende alguna en Ajustes › Fuentes.</string>
+
+    <!-- Inicio sin Jellyfin -->
+    <string name="alone_live_coming_title">En directo, en un momento</string>
+    <string name="alone_live_coming_note">Nocte está preparando los canales y su guía: llegan en cuanto los tenga.</string>
+    <string name="alone_live_off_title">Tu Inicio, sin tele en directo</string>
+    <string name="alone_live_off_note">Para ver aquí lo que echan ahora, enciende En directo en Ajustes › Fuentes.</string>
+    <string name="alone_live_none_title">Sin canales por ahora</string>
+    <string name="alone_live_none_note">Nocte no ha podido traer los canales. Vuelve a buscarlos en un rato, o al abrir En directo.</string>
+    <string name="live_next_line">Después · %1$s · %2$s</string>
+
+    <!-- El menú en Ajustes › Inicio: sus sitios, ocultos y en el orden de la casa -->
+    <string name="home_menu">Dock</string>
+    <string name="home_menu_note">Lo muestra u oculta en el dock; Mover lo cambia de sitio.</string>
+    <string name="home_menu_home">Buscar es siempre el primero del dock. Mi lista está sobre el reloj, y Ajustes en el Panel rápido.</string>
+
+    <!-- Acerca de -->
+    <string name="about_lead">Nocte reúne en la tele lo que ves: tu Jellyfin, la tele en directo, tu música, tus juegos y tus apps.</string>
+    <string name="about_version">Versión %1$s</string>
+    <string name="about_group_data">Datos</string>
+    <string name="about_group_live">Tele en directo</string>
+    <string name="about_group_licences">Diseño y licencias</string>
+    <string name="credit_weather">El tiempo, de Open-Meteo.com (CC BY 4.0), y las ciudades, de GeoNames (CC BY 4.0); el lugar de tu red, de GeoJS.</string>
+    <string name="credit_tmdb">El Top 10, las sagas, las fichas de tus servicios y dónde ver cada título, con datos de TMDB: este producto usa la API de TMDB, pero TMDB no lo respalda ni lo certifica. Dónde ver: datos de JustWatch.</string>
+    <string name="credit_trakt">Nocte usa Trakt, pero Trakt no la respalda ni la certifica.</string>
+    <string name="credit_anime">Relleno y resúmenes del anime: MyAnimeList, a través de Jikan; sus equivalencias, de anime-lists de Fribb.</string>
+    <string name="credit_skips">Saltar la intro y los créditos: TheIntroDB, IntroDB y AniSkip.</string>
+    <string name="credit_music">YouTube y YouTube Music son marcas de Google LLC, que no respalda Nocte. Las letras, de LRCLIB; los pódcasts, del directorio de Apple Podcasts.</string>
+    <string name="credit_games">Juegos: las carátulas, de libretro-thumbnails; los nombres, de libretro-database; los núcleos, de libretro.</string>
+    <string name="credit_live">Los canales y su guía: las listas y la guía de TDTChannels (licencia Apache 2.0) y la guía de dobleM; los canales gratuitos de Pluto TV, de Samsung TV Plus (a través de i.mjh.nz) y de Rakuten TV.</string>
+    <string name="credit_logos">Los logos de los canales: los picons de dobleM y el servicio de imágenes de Mediaset; cada logo es marca de su cadena.</string>
+    <string name="credit_look">El aspecto y la marca son de Nocte. Iconos de Phosphor (licencia MIT). Letras: Plus Jakarta Sans, e Inter en los subtítulos (licencia SIL Open Font).</string>
+    <string name="credit_code">Partes del código vienen de Vesper Home: Copyright (c) 2026 Horizon Home Kit contributors y Vesper Home contributors (licencia MIT).</string>
+</resources>

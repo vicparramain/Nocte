@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NocteOS's own, over the main manifest: what it asks of the TV that the shared Nocte never does. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <queries>
+        <!-- The TV's keyboards, to give back the one there was as Nocte's is switched off (keyboard/KeyboardSwitch.kt) -->
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- The remote's microphone: Android gives it to the TV's assistant, whose place Nocte may take (keys/MicSwitch.kt) -->
+        <activity android:name=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

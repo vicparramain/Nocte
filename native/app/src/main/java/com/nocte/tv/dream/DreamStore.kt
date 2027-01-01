@@ -12,8 +12,8 @@ import java.io.File
 import java.util.UUID
 
 /**
- * What Inicio keeps for the screensaver, so it asks for nothing but pictures: the carousel's picks as Inicio last listed
- * them (Para esta noche first while it leads), each trimmed to what the spotlight draws, and this week's Top 10, which
+ * What Inicio keeps for the screensaver, so it asks for nothing but pictures: the day's pictures as Inicio last listed
+ * them (Para esta noche first), each trimmed to what is drawn, and this week's Top 10, which
  * Buscar shows while nothing is typed. In the app's own files; the library's titles alone.
  */
 object DreamStore {
@@ -21,13 +21,6 @@ object DreamStore {
     private const val VERSION = 2
     /** The most of a row kept. */
     private const val KEEP = 30
-
-    /**
-     * The pick Inicio's spotlight showed last ([Title.id]), so the screensaver opens on it and the change from Inicio to
-     * the screensaver is the dock and the rows fading away. In memory only: the screensaver runs in Nocte's process.
-     */
-    @Volatile
-    var lastPick: String? = null
 
     fun keepInicio(context: Context, data: InicioData) {
         val picks = (listOfNotNull(data.tonight) + data.picks).distinctBy { it.id }.filter { it.elsewhere == null }.take(KEEP)
@@ -47,7 +40,7 @@ object DreamStore {
     fun top10(context: Context): List<Title> =
         TitleJson.list(readJson(File(context.filesDir, INICIO))?.optJSONObject("rows")?.optJSONArray("top10"))
 
-    /** The carousel's picks as Inicio kept them, and which of them is Para esta noche (none until Inicio first listed). */
+    /** The day's pictures as Inicio kept them, and which of them is Para esta noche (none until Inicio first listed). */
     fun picks(context: Context): KeptPicks {
         val kept = readJson(File(context.filesDir, INICIO)) ?: return KeptPicks(emptyList(), null)
         return KeptPicks(TitleJson.list(kept.optJSONArray("picks")), kept.optString("tonight").takeIf { it.isNotEmpty() && it != "null" })

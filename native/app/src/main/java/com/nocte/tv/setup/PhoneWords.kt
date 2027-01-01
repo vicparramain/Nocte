@@ -2,11 +2,14 @@ package com.nocte.tv.setup
 
 import android.content.Context
 import com.nocte.tv.R
+import com.nocte.tv.phone.PhoneHostAndroid
+import com.nocte.tv.phone.PhoneLook
+import com.nocte.tv.ui.look.Brisa
 
 /**
  * The phone page's words in the TV's language (setup_strings.xml, English and Spanish) and its pages: the form, the done page and
- * the closed one. The look on the phone: Nocte's night (Look.Night, the brand's canvas) and a pane of glass,
- * written out whole, with no script, no font and no picture to load from anywhere.
+ * the closed one. The look on the phone: the TV's own, Brisa (phone/PhoneLook.kt and
+ * assets/phone/brisa.css), written out whole within the page ([style], [mark]), with no script, no font and no picture to load.
  */
 data class PhoneWords(
     val lang: String,
@@ -28,6 +31,10 @@ data class PhoneWords(
     val failed: String,
     val closedTitle: String,
     val closedNote: String,
+    /** The TV's look ([PhoneLook]) with Brisa's pieces, the brand's mark in its accent, and the phone's own controls' scheme. */
+    val style: String = "",
+    val mark: String = "",
+    val scheme: String = "dark",
 ) {
     /** The form for [ask]: [note] over it, the code [prefilled] when the QR code brought it, [kept] values back in. */
     fun formPage(ask: PhoneAsk, note: String? = null, kept: Map<String, String> = emptyMap(), prefilled: String? = null): String {
@@ -47,7 +54,7 @@ data class PhoneWords(
         val body = "<p class=\"eyebrow\">${escape(eyebrow)}</p><h1>${escape(titles[ask].orEmpty())}</h1>" +
             "<p>${escape(intros[ask].orEmpty())}</p>" +
             (note?.let { "<p class=\"note\">${escape(it)}</p>" } ?: "") +
-            "<form method=\"post\" action=\"/\">$rows<button type=\"submit\">${escape(send)}</button></form>" +
+            "<form method=\"post\" action=\"/\">$rows<button type=\"submit\" class=\"wide\">${escape(send)}</button></form>" +
             "<p class=\"small\">${escape(privacy)}</p>"
         return page(titles[ask].orEmpty(), body)
     }
@@ -68,32 +75,23 @@ data class PhoneWords(
     private fun page(title: String, body: String): String = """<!doctype html>
 <html lang="$lang"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="$scheme">
 <meta name="robots" content="noindex">
 <title>${escape(title)}</title>
 <style>
-html{background:#07080B}
-body{margin:0;min-height:100vh;color:#F4F5F7;font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-background:radial-gradient(120% 95% at 72% 26%,#1A2232 0%,#0C0F15 58%,#07080B 100%) fixed}
-main{max-width:480px;margin:0 auto;padding:28px 16px 40px}
-.mark{margin:0 0 18px 4px;font:32px/1 "Iowan Old Style",Georgia,serif;letter-spacing:.01em}
-.card{padding:24px 20px 22px;border-radius:24px;background:rgba(18,20,26,.62);border:1px solid rgba(255,255,255,.12);
-box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
-.eyebrow{margin:0;font-size:12px;font-weight:650;letter-spacing:.12em;text-transform:uppercase;color:#A3A7B0}
-h1{margin:8px 0 8px;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.01em}
-p{margin:0 0 16px;color:#C9CCD3}
-label{display:block;margin:16px 0 7px;font-weight:600;font-size:15px}
-input{box-sizing:border-box;width:100%;padding:14px 16px;border:1px solid rgba(255,255,255,.16);border-radius:14px;
-background:rgba(10,11,14,.66);color:#F4F5F7;font:16px ui-monospace,"SF Mono",Menlo,monospace}
-input::placeholder{color:#8A8F99}
-input:focus{outline:none;border-color:#F4F5F7}
-button{width:100%;margin-top:24px;padding:16px;border:0;border-radius:999px;background:#F4F5F7;color:#0A0B0E;
-font:600 17px system-ui,-apple-system,sans-serif}
-.note{padding:12px 14px;border-radius:14px;background:rgba(255,138,112,.14);border:1px solid rgba(255,138,112,.4);color:#F4F5F7}
-.done{padding:14px 16px;border-radius:14px;background:rgba(94,230,184,.12);border:1px solid rgba(94,230,184,.45);color:#F4F5F7}
-.small{margin:18px 0 0;font-size:13px;color:#A3A7B0}
+$style
+main{max-width:480px;margin:0 auto;padding:22px 16px 40px}
+.brand{margin:0 0 18px}
+.card{padding:26px 20px 24px}
+h1{margin:10px 0 12px}
+.card p{margin:0 0 16px;color:var(--t2)}
+.card p.eyebrow{margin:0;color:var(--accent)}
+.card p.note{color:var(--danger)}
+.card p.done{margin:0;color:var(--t1)}
+.card p.small{margin:18px 0 0;font-size:14px;color:var(--t3)}
+.wide{margin-top:26px}
 </style></head>
-<body><main><p class="mark">Nocte</p><div class="card">$body</div></main></body></html>
+<body><main><div class="brand">$mark<span>Nocte</span></div><div class="card">$body</div></main></body></html>
 """
 
     companion object {
@@ -111,7 +109,9 @@ font:600 17px system-ui,-apple-system,sans-serif}
         /** The words in the TV's language. */
         fun of(context: Context): PhoneWords {
             fun s(id: Int) = context.getString(id)
+            val look = PhoneLook(Brisa.look, Brisa.accent)
             return PhoneWords(
+                style = look.tokens() + PhoneHostAndroid.piece(context).toString(Charsets.UTF_8), mark = look.mark(), scheme = look.scheme,
                 lang = context.resources.configuration.locales[0]?.language ?: "es",
                 eyebrow = s(R.string.setup_phone_eyebrow),
                 titles = mapOf(PhoneAsk.ADDRESS to s(R.string.setup_phone_address_title),

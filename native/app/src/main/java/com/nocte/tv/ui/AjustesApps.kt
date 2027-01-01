@@ -2,7 +2,6 @@ package com.nocte.tv.ui
 
 import android.content.Context
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,7 +25,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -53,6 +50,8 @@ import com.nocte.tv.apps.AppCatalog
 import com.nocte.tv.apps.AppRow
 import com.nocte.tv.apps.AppRowStore
 import com.nocte.tv.apps.AppTile
+import com.nocte.tv.ui.look.carried
+import com.nocte.tv.ui.look.picture
 import com.nocte.tv.ui.look.CardShape
 import com.nocte.tv.ui.look.Grow
 import com.nocte.tv.ui.look.Icon
@@ -65,11 +64,11 @@ import com.nocte.tv.ui.look.PaneSection
 import com.nocte.tv.ui.look.Space
 import com.nocte.tv.ui.look.Type
 import com.nocte.tv.ui.look.bumps
-import com.nocte.tv.ui.look.cinemaFocus
 import com.nocte.tv.ui.look.cinemaRing
 import com.nocte.tv.ui.look.focusRise
 import com.nocte.tv.ui.look.helps
 import com.nocte.tv.ui.look.innerRing
+import com.nocte.tv.ui.look.rememberFocusGlide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
@@ -218,11 +217,10 @@ fun AppsPanel(first: FocusRequester, onMoving: (Boolean) -> Unit, onAsk: (Asking
 
     fun menu(app: AppTile) {
         val now = tiles ?: return
-        val options = listOf(context.getString(R.string.apps_move)) +
-            if (AppRow.removable(app.packageName)) listOf(context.getString(R.string.apps_remove)) else emptyList()
+        val options = listOf(context.getString(R.string.apps_move), context.getString(R.string.apps_remove))
         onAsk(Asking(app.label, context.getString(R.string.apps_menu_sub, now.indexOf(app) + 1, now.size), null, options,
             chosen = -1, pick = { picked -> if (picked == 0) startMoving(app.packageName) else remove(app.packageName) },
-            from = requester(app.packageName)))
+            from = requester(app.packageName), takesAway = 1))
     }
 
     fun addMenu() {
@@ -275,7 +273,7 @@ fun AppsPanel(first: FocusRequester, onMoving: (Boolean) -> Unit, onAsk: (Asking
                     val into = remember { BringIntoViewRequester() }
                     // Carried past the pane's edge, the tile scrolls into view
                     if (lifted) LaunchedEffect(index) { runCatching { into.bringIntoView() } }
-                    val help = stringResource(if (AppRow.removable(app.packageName)) R.string.apps_caption else R.string.apps_caption_always,
+                    val help = stringResource(R.string.apps_caption,
                         app.label, index + 1, count)
                     BannerTile(app.label, lifted, onClick = { if (moving == null) menu(app) },
                         modifier = Modifier
@@ -323,12 +321,13 @@ fun AppsPanel(first: FocusRequester, onMoving: (Boolean) -> Unit, onAsk: (Asking
  */
 @Composable
 private fun BannerTile(label: String, lifted: Boolean, onClick: () -> Unit, modifier: Modifier, art: @Composable BoxScope.() -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val p by cinemaFocus(focused)
+    val glide = rememberFocusGlide()
+    val p by glide
     Box(modifier
         .semantics { contentDescription = label }
+        .carried(lifted, glides = true)
         .bumps()
-        .onFocusChanged { focused = it.isFocused }
+        .onFocusChanged { glide.focus(it.isFocused) }
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
         .size((TILE_W + 2 * PAD).dp, (TILE_H + 2 * PAD).dp)
         .graphicsLayer {
@@ -339,7 +338,7 @@ private fun BannerTile(label: String, lifted: Boolean, onClick: () -> Unit, modi
             cinemaRing(20.dp.toPx(), p)
             if (lifted) innerRing(Ink.mid, 20.dp.toPx(), 3.dp.toPx())
         }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(TILE_W.dp, TILE_H.dp).clip(RoundedCornerShape(CardShape.APP_SMALL.radius.dp)).background(Ink.edge), content = art)
+        Box(Modifier.size(TILE_W.dp, TILE_H.dp).picture(CardShape.APP_SMALL.radius.dp), content = art)
     }
 }
 

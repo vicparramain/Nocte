@@ -9,11 +9,9 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -23,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,13 +28,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.nocte.tv.Out
 import com.nocte.tv.R
-import com.nocte.tv.ui.look.LocalLook
+import com.nocte.tv.ui.look.BrisaGround
 import com.nocte.tv.ui.look.PANEL_RADIUS
 import com.nocte.tv.ui.look.Page
 import com.nocte.tv.ui.look.PageEyebrow
 import com.nocte.tv.ui.look.PageGrid
 import com.nocte.tv.ui.look.PageHead
 import com.nocte.tv.ui.look.Type
+import com.nocte.tv.ui.look.picture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,7 +60,6 @@ private const val SIGN_IN = "https://accounts.google.com/ServiceLogin?ltmpl=musi
 @Composable
 fun MusicSignIn(onDone: (Boolean) -> Unit) {
     val context = LocalContext.current
-    val look = LocalLook.current
     val scope = rememberCoroutineScope()
     var web by remember { mutableStateOf<WebView?>(null) }
     var noWebView by remember { mutableStateOf(false) }
@@ -103,9 +100,9 @@ fun MusicSignIn(onDone: (Boolean) -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
 
-    // The scaffold's page on the night (no artwork, no shade): its head (YouTube Music, the title), the help in two of the
+    // The scaffold's page on Brisa's plain ground: its head (YouTube Music, the title), the help in two of the
     // head's lines, Google's page under them from gutter to gutter down to the page's foot
-    Page(Modifier.background(look.ground), shade = false) {
+    Page(canvas = { BrisaGround() }, shade = false) {
         PageHead(stringResource(R.string.music_sign_in_title), first = { PageEyebrow(stringResource(R.string.music_eyebrow)) })
         BasicText(stringResource(if (noWebView) R.string.music_sign_in_no_web else R.string.music_sign_in_help),
             style = Type.pageLine, maxLines = HELP_LINES, overflow = TextOverflow.Ellipsis,
@@ -147,7 +144,7 @@ fun MusicSignIn(onDone: (Boolean) -> Unit) {
                 }
             }, modifier = Modifier.offset(PageGrid.GUTTER.dp, WEB_TOP.dp)
                 .size((PageGrid.W - 2 * PageGrid.GUTTER).dp, (PageGrid.H - PageGrid.BOTTOM - WEB_TOP).dp)
-                .clip(RoundedCornerShape(PANEL_RADIUS.dp)))
+                .picture(PANEL_RADIUS.dp))
         }
     }
 }

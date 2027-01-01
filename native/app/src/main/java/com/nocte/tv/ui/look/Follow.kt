@@ -3,6 +3,7 @@ package com.nocte.tv.ui.look
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.FloatAnimationSpec
 import androidx.compose.animation.core.FloatSpringSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -10,14 +11,30 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView as askOn
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlin.math.abs
 
 /**
@@ -111,11 +128,12 @@ fun rememberRowPivot(lead: Dp): BringIntoViewSpec {
  * list glides under it, a row a press, its headings riding along; near either end the list rests at that end and the focus
  * goes on, so nothing is left empty past the last row nor before the first ([ends], the list's: a lazy list's are known
  * once its first or last row is in sight). A row the pivot would cut shows whole with [before] over it and [after] under
- * it, its top first where it is taller than the list.
+ * it, its top first where it is taller than the list. While it is [still] (a page on its way in, which comes with its list
+ * already standing at its row) the place is taken at once, never glided to.
  */
 @OptIn(ExperimentalFoundationApi::class)
-class ListPivot(private val before: Float, private val after: Float = before, private val ends: ScrollEnds? = null) :
-    BringIntoViewSpec {
+class ListPivot(private val before: Float, private val after: Float = before, private val ends: ScrollEnds? = null,
+                private val still: () -> Boolean = { false }) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
         var distance = offset - containerSize * PIVOT
         // Whole, with its room: its foot first, then its top, which wins where the row is taller than the list
@@ -127,7 +145,7 @@ class ListPivot(private val before: Float, private val after: Float = before, pr
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
     override val scrollAnimationSpec: AnimationSpec<Float>
-        get() = Motion.follow()
+        get() = if (still()) snap() else Motion.follow()
 
     companion object {
         /** How far down a list its focused row settles: a third, Compose's own TV pivot's (.3). */
@@ -145,11 +163,15 @@ fun rememberListPivot(before: Dp, after: Dp = before, ends: ScrollEnds? = null):
     return remember(over, under, ends) { ListPivot(over, under, ends) }
 }
 
-/** [rememberListPivot] resting at [scroll]'s ends. */
+/** [rememberListPivot] resting at [scroll]'s ends, taking its place at once while it is [still]. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun rememberListPivot(before: Dp, after: Dp = before, scroll: ScrollState): BringIntoViewSpec =
-    rememberListPivot(before, after, remember(scroll) { scroll.ends() })
+fun rememberListPivot(before: Dp, after: Dp = before, scroll: ScrollState, still: () -> Boolean = { false }): BringIntoViewSpec {
+    val density = LocalDensity.current
+    val over = with(density) { before.toPx() }
+    val under = with(density) { after.toPx() }
+    return remember(over, under, scroll) { ListPivot(over, under, scroll.ends(), still) }
+}
 
 /** [rememberListPivot] resting at [list]'s ends, the lazy list moving on the follow ([FollowedBy]). */
 @OptIn(ExperimentalFoundationApi::class)
@@ -194,7 +216,7 @@ class LazyFollow(private val state: ScrollableState, private val scope: Coroutin
         job = scope.launch { glide() }
     }
 
-    private suspend fun glide() {
+    private suspend fun glide() = Glides.during {
         try {
             state.scroll {
                 var last = -1L
@@ -225,6 +247,33 @@ class LazyFollow(private val state: ScrollableState, private val scope: Coroutin
         const val THERE_PX = .5f
         const val FRAME_NS = 16_666_667L
     }
+}
+
+/**
+ * Whether a list, row or grid glides now ([LazyFollow]'s, Inicio's column): a page's hero, which tells the card the
+ * focus rests on with its words and its backdrop (a picture the size of the screen, fading in), tells it once the glide
+ * has settled, never over a moving row; so a walk of quick presses swaps it at none of them (as Netflix's rows).
+ */
+object Glides {
+    private val running = mutableIntStateOf(0)
+
+    /** [block], a glide: counted while it runs, however it ends. */
+    suspend fun <T> during(block: suspend () -> T): T {
+        running.intValue++
+        try {
+            return block()
+        } finally {
+            running.intValue--
+        }
+    }
+
+    /** Until no glide runs, [MOST_MS] at most (a glide that never ends never holds the hero for good). */
+    suspend fun settled() {
+        if (running.intValue == 0) return
+        kotlinx.coroutines.withTimeoutOrNull(MOST_MS) { snapshotFlow { running.intValue }.first { it == 0 } }
+    }
+
+    private const val MOST_MS = 700L
 }
 
 /** A [LazyFollow] for [state], its glides in this composition's scope. */
@@ -282,4 +331,46 @@ private fun pitch(info: LazyListLayoutInfo): Float {
     val items = info.visibleItemsInfo
     if (items.isEmpty()) return 0f
     return items.sumOf { it.size }.toFloat() / items.size + info.mainAxisItemSpacing
+}
+
+/**
+ * On a page's rows, one under another: a held Up or Down come before the column is nearly where the last one sent it ([behind],
+ * how far it still has to go, in the board's pixels) waits, so the rows go by in one even glide with the focus in sight. The
+ * remote repeats twenty times a second, faster than any glide: the rows jumped, the focus out of sight under the screen (the
+ * household, 31 December 2026: «si bajo y subo dejando los botones pulsados es aún más evidente»). A press of its own never waits.
+ */
+fun Modifier.heldWaits(behind: () -> Float): Modifier = onPreviewKeyEvent { event ->
+    event.type == KeyEventType.KeyDown && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) &&
+        event.nativeKeyEvent.repeatCount > 0 && !Motion.less && abs(behind()) > HELD_NEAR
+}
+
+/** How near its line the focused row is before a held Up or Down goes on to the next: ten rows a second. */
+private const val HELD_NEAR = 160f
+
+/**
+ * A row's card asks for its place only while it is the one with the focus ([mine]). Compose's search for a row still out of
+ * sight tries the row's last card on its way to the first, and that card's asking, come a frame late, set the row gliding
+ * towards it with the focus on the first (the household, 30 and 31 December 2026, of Mi lista above all: «como que las filas
+ * se mueven de su inicio»; the PC's walk with the keys held, shots/FocusWalk.kt, up to four cards away).
+ */
+fun Modifier.asksWhile(mine: () -> Boolean): Modifier = this then AsksWhile(mine)
+
+private data class AsksWhile(private val mine: () -> Boolean) : ModifierNodeElement<AsksWhileNode>() {
+    override fun create() = AsksWhileNode(mine)
+    override fun update(node: AsksWhileNode) {
+        node.mine = mine
+    }
+}
+
+private class AsksWhileNode(var mine: () -> Boolean) : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {
+        // It asks as the focus comes, before its row is told of it: once this key's work is done, the row knows whose the focus is
+        if (!mine()) yield()
+        if (!mine()) return
+        askOn {
+            val here = if (isAttached) requireLayoutCoordinates().takeIf { it.isAttached } else null
+            if (here == null || !childCoordinates.isAttached) null
+            else boundsProvider()?.let { it.translate(here.localBoundingBoxOf(childCoordinates, false).topLeft) }
+        }
+    }
 }

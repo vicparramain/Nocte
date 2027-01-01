@@ -3,6 +3,7 @@ package com.nocte.tv.ui.look
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,16 +19,15 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
-import androidx.compose.ui.node.requireDensity
-import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
@@ -45,17 +45,21 @@ object EdgeBump {
     /** The focused piece, as it said so; none while the focus is on something that does not bump. */
     internal var focused: BumpNode? = null
 
-    /** A screen's own stop (a key it takes and goes nowhere with, as Left on Ajustes' rail): the focused piece bumps. */
-    fun bump(direction: FocusDirection) {
-        focused?.bump(direction)
+    internal fun took(piece: BumpNode) {
+        focused = piece
+        Sounds.moved(piece)
     }
 
-    /**
-     * Whether the focused piece stands at the screen's left, by the content's gutter ([Cinema.EDGE] and 48): Left past it
-     * opens the rail, and nowhere else (not from a dialog in the middle of the screen, nor from a row's fifth card). A
-     * focus on no piece of the kit (an empty page's own) stands nowhere in particular: Left opens it too.
-     */
-    fun atLeftEdge(): Boolean = focused?.leftWithin(Cinema.EDGE + 48f) ?: true
+    /** The key on its way goes up or down: a row then stands for all its width in the focus's search (RowFocus.across). */
+    internal var vertical = false
+
+    /** A screen's own stop (a key it takes and goes nowhere with, as Left on Ajustes' rail): the focused piece bumps. */
+    fun bump(direction: FocusDirection) {
+        focused?.let {
+            it.bump(direction)
+            Sounds.edge()
+        }
+    }
 }
 
 /** How far a piece goes against an edge: Vesper Home's nudge's 6 dp. */
@@ -77,7 +81,7 @@ private data object BumpElement : ModifierNodeElement<BumpNode>() {
 
 /**
  * A piece's bump, and its handle on the piece's focus: as a requester node before the piece's focus target, it can give the
- * focus back to the piece (the rail's Right, TopMenu's RailState.leave).
+ * focus back to the piece (the status corner's Down, StatusCorner.back).
  */
 internal class BumpNode : Modifier.Node(), FocusEventModifierNode, FocusRequesterModifierNode, LayoutModifierNode {
     /** Where the bump has the piece now, in dp; read where it is placed, so a bump re-places it alone. */
@@ -85,14 +89,9 @@ internal class BumpNode : Modifier.Node(), FocusEventModifierNode, FocusRequeste
     private var job: Job? = null
 
     override fun onFocusEvent(focusState: FocusState) {
-        if (focusState.isFocused) EdgeBump.focused = this
+        if (focusState.isFocused) EdgeBump.took(this)
         else if (EdgeBump.focused === this) EdgeBump.focused = null
     }
-
-    /** Whether the piece's left stands within [reach] dp of the screen's. */
-    internal fun leftWithin(reach: Float): Boolean = isAttached && runCatching {
-        requireLayoutCoordinates().positionInRoot().x <= with(requireDensity()) { reach.dp.toPx() }
-    }.getOrDefault(false)
 
     override fun onDetach() {
         if (EdgeBump.focused === this) EdgeBump.focused = null
@@ -130,20 +129,26 @@ internal class BumpNode : Modifier.Node(), FocusEventModifierNode, FocusRequeste
 }
 
 /**
- * What Left does past a screen's left edge, where nothing of the screen lies further left: MainActivity's root and the shots'
- * stage give the rail's way in (TopMenu's RailState.focus); true where it took the focus. None elsewhere (Panel rápido).
+ * What Up does past a page's top, where nothing of the page lies further up: the status corner's way in (MainActivity's root
+ * and the shots' stage give it), on every page alike; true where it took the focus.
  */
-val LocalLeftEdge = staticCompositionLocalOf<(() -> Boolean)?> { null }
+val LocalTopEdge = staticCompositionLocalOf<(() -> Boolean)?> { null }
 
 /**
- * The screen's root: an arrow no piece took moves the focus, as Compose would; where the focus cannot move, Left goes to
- * the rail ([LocalLeftEdge]) where there is one, and otherwise the focused piece bumps ([bumps]) and the key goes on as
+ * The screen's root: an arrow no piece took moves the focus, as Compose would; where the focus cannot move, Up goes to
+ * the status corner ([LocalTopEdge]), and otherwise the focused piece bumps ([bumps]) and the key goes on as
  * before, so what an unmoved focus did still happens.
  */
 fun Modifier.edgeBumps(): Modifier = composed {
     val focus = LocalFocusManager.current
-    val leftEdge = LocalLeftEdge.current
-    onKeyEvent { event ->
+    val topEdge = LocalTopEdge.current
+    // One language of sounds: Nocte's own ([Sounds]), never Android's beside them
+    val view = LocalView.current
+    SideEffect { view.isSoundEffectsEnabled = false }
+    onPreviewKeyEvent { event ->
+        EdgeBump.vertical = event.key == Key.DirectionUp || event.key == Key.DirectionDown
+        false
+    }.onKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
         val direction = when (event.key) {
             Key.DirectionLeft -> FocusDirection.Left
@@ -153,8 +158,8 @@ fun Modifier.edgeBumps(): Modifier = composed {
             else -> return@onKeyEvent false
         }
         if (focus.moveFocus(direction)) return@onKeyEvent true
-        if (direction == FocusDirection.Left && leftEdge?.invoke() == true) return@onKeyEvent true
-        EdgeBump.focused?.bump(direction)
+        if (direction == FocusDirection.Up && topEdge?.invoke() == true) return@onKeyEvent true
+        EdgeBump.bump(direction)
         false
     }
 }

@@ -28,8 +28,8 @@ data class TileMark(val shelf: Shelf, val films: Int? = null, val series: Int? =
 /** A favourite channel with what is on it now (Ahora en directo): its key, its name and the programme's start and end. */
 data class LiveMark(val channel: String, val channelName: String, val start: Long? = null, val stop: Long? = null) : Special
 
-/** An item of another part of Nocte's ([com.nocte.tv.ui.InicioShelf]): its row's key, its own and its line. */
-data class ShelfMark(val row: String, val key: String, val subtitle: String? = null) : Special
+/** An item of another part of Nocte's ([com.nocte.tv.ui.InicioShelf]): its row's key, its own, its line, and when it was left and played (epoch ms). */
+data class ShelfMark(val row: String, val key: String, val subtitle: String? = null, val savedAt: Long? = null, val playedAt: Long? = savedAt) : Special
 
 /**
  * A card of another service's in Seguir viendo (Kodyfin's rule 10, [com.nocte.tv.ui.ServiceCards]): what the household
@@ -225,6 +225,18 @@ object InicioRows {
     const val UPCOMING = "upcoming"
     const val GAMES = "games"
     const val SAGA = "saga"
+
+    /**
+     * Seguir escuchando has two places, each with a switch of its own: its plate on the desktop ([LISTENING], as while that was
+     * its only place) and, with this one, its row under the dock (the household, 31 December 2026).
+     */
+    const val LISTENING_ROW = "listening_row"
+
+    /** The switch of the row [row] under the dock. */
+    fun switchOf(row: String): String = if (row == LISTENING) LISTENING_ROW else row
+
+    /** Whether [row] shows nowhere, with [hidden] switched off, and so asks for nothing. */
+    fun nowhere(row: String, hidden: Set<String>): Boolean = row in hidden && switchOf(row) in hidden
 }
 
 /** A library's tile and row as its one request told them ([Server.libraryShelf]): its newest titles, count and picture. */
@@ -236,14 +248,15 @@ data class LibraryShelf(val titles: List<Title>, val count: Int, val art: String
  * its card is in, and Para esta noche's title with its reason ([tonight]), which leads the carousel in the evening.
  */
 data class InicioData(val picks: List<Title>, val rows: List<Row>, val libraries: List<Library> = emptyList(),
-                      val coming: Map<UUID, Coming> = emptyMap(), val tonight: Title? = null)
+                      val coming: Map<UUID, Coming> = emptyMap(), val tonight: Title? = null,
+                      /** Mi lista's titles, for its widget: there with its row hidden too. */
+                      val list: List<Title> = emptyList())
 
 /**
- * Someone in a title's credits, with their photo at the drawn size: the cast row's, and [photoLarge] for
- * their own page, which so draws it from its first frame.
+ * Someone in a title's credits, with their photo at the drawn size: the cast row's, which their own page draws too, so
+ * from its first frame.
  */
-data class Person(val id: UUID, val name: String, val role: String?, val photo: String?, val director: Boolean = false,
-                  val photoLarge: String? = null)
+data class Person(val id: UUID, val name: String, val role: String?, val photo: String?, val director: Boolean = false)
 
 /** What someone does most in the library's credits; words that say no one's gender. */
 enum class Part { ACTING, DIRECTING, WRITING, PRODUCTION, MUSIC, OTHER }
@@ -391,7 +404,7 @@ fun spokenMinutes(minutes: Int): String {
 fun spokenRating(rating: Float): String = String.format(java.util.Locale.forLanguageTag("es-ES"), "%.1f", rating)
 
 /**
- * A day's picks for the carousel: the same all day, another set the next (a seeded shuffle of the
+ * A day's pictures for the screensaver's Galería: the same all day, another set the next (a seeded shuffle of the
  * candidates), those with both a backdrop and a logo first.
  */
 fun dailyPicks(candidates: List<Title>, day: Long, count: Int = 8): List<Title> {

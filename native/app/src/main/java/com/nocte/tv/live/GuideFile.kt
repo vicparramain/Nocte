@@ -15,6 +15,9 @@ object GuideFile {
     const val PLUTO = "pluto"
     const val RAKUTEN = "rakuten"
 
+    /** One of the household's IPTV lists' guide, by the list's id. */
+    fun list(id: String): String = "list:$id"
+
     class Kept(val guide: Guide, val sources: Map<String, Long>, val asked: Map<String, Set<String>> = emptyMap())
 
     fun write(kept: Kept): String {

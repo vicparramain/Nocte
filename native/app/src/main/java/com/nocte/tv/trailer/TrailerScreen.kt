@@ -1,21 +1,24 @@
 package com.nocte.tv.trailer
 
+import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.glass
+import com.nocte.tv.ui.look.PANEL_RADIUS
+import com.nocte.tv.ui.look.NothingState
 import android.os.SystemClock
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -34,15 +37,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -55,26 +56,25 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.size.Scale
+import com.nocte.tv.NocteApp
 import com.nocte.tv.Out
 import com.nocte.tv.R
-import com.nocte.tv.NocteApp
-import com.nocte.tv.player.ClockCapsule
-import com.nocte.tv.player.EDGE
-import com.nocte.tv.player.PlayerGrid
 import com.nocte.tv.player.PlayerLogo
 import com.nocte.tv.player.PlayerTime
-import com.nocte.tv.player.TOP_LINE
-import com.nocte.tv.player.VideoEyebrow
-import com.nocte.tv.player.VideoFoot
+import com.nocte.tv.player.WaitName
+import com.nocte.tv.player.WaitScreen
+import com.nocte.tv.ui.look.BUTTON_H
 import com.nocte.tv.ui.look.Icons
-import com.nocte.tv.ui.look.LoadingMark
-import com.nocte.tv.ui.look.Look
-import com.nocte.tv.ui.look.MarkSize
-import com.nocte.tv.ui.look.PlayerStyles
+import com.nocte.tv.ui.look.KeyHint
+import com.nocte.tv.ui.look.Motion
+import com.nocte.tv.ui.look.Tag
+import com.nocte.tv.ui.look.VideoClock
+import com.nocte.tv.ui.look.VideoGrid
+import com.nocte.tv.ui.look.VideoLine
+import com.nocte.tv.ui.look.VideoTimeline
+import com.nocte.tv.ui.look.VideoTimes
+import com.nocte.tv.ui.look.videoGround
+import com.nocte.tv.ui.look.videoShade
 import com.nocte.tv.youtube.Unplayable
 import com.nocte.tv.youtube.YouTubeMedia
 import kotlinx.coroutines.CancellationException
@@ -92,8 +92,8 @@ private const val FAILED_HOLD_MS = 2600L
 
 /**
  * A title's trailer over the screen it was opened from (the household's wish of 8 December 2026; Kodyfin's Trailers),
- * dark in every mode: while it loads, the title's backdrop dimmed with its logo and "Preparando el tráiler…"; then the
- * video, with the controls for 4 s after a key (what it is, the clock, the logo, the bar and its times, the keys' hint).
+ * dark in every mode: while it loads, the player's wait with its logo and "Preparando el tráiler…"; then the video, with
+ * the controls for 4 s after a key, the player's (what it is, the clock, the logo, the bar and its times, the keys' hint).
  * OK pauses and plays, Left and Right step 10 s, Back goes back to where it was opened, and it closes by itself at its
  * end. It plays in Media3 as it is: no display mode switched for a trailer (no HDMI resync before two minutes of
  * picture), nothing reported to Jellyfin or anyone, and music that played stops for it (its own audio focus).
@@ -211,11 +211,13 @@ fun TrailerScreen(ask: TrailerAsk, onClose: () -> Unit) {
         hidden = false
     }
 
-    val controls by animateFloatAsState(if (started && !hidden) 1f else 0f, tween(220), label = "controls")
-    val cover by animateFloatAsState(if (started) 0f else 1f, tween(300), label = "cover")
+    val controls = animateFloatAsState(if (started && !hidden) 1f else 0f, Motion.fade(), label = "controls")
+    val cover = animateFloatAsState(if (started) 0f else 1f, Motion.fade(), label = "cover")
+    val controlsShown by remember { derivedStateOf { controls.value > .01f } }
+    val coverShown by remember { derivedStateOf { cover.value > .01f } }
     Box(Modifier
         .fillMaxSize()
-        .background(Look.Player.night)
+        .videoGround()
         .focusRequester(root)
         .focusable()
         .onPreviewKeyEvent { event ->
@@ -256,57 +258,51 @@ fun TrailerScreen(ask: TrailerAsk, onClose: () -> Unit) {
             }
         }, modifier = Modifier.fillMaxSize())
         // A wait once it plays (a seek, the network): the player's mark over the picture, after 400 ms of it (PlayerWait.kt)
-        LoadingMark(started && buffering, Modifier.fillMaxSize(), MarkSize.LARGE, Look.Dark.text, halo = Look.Player.knobShadow)
-        if (cover > 0.01f) {
+        WaitScreen(started && buffering, { 0f }) {}
+        if (coverShown) {
             TrailerCover(ask, failure, Modifier.fillMaxSize().graphicsLayer {
-                alpha = cover
+                alpha = cover.value
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             })
         }
-        if (controls > 0.01f) {
-            TrailerControls(ask, current?.ref, paused, position, duration, now, Modifier.fillMaxSize().graphicsLayer {
-                alpha = controls
+        if (controlsShown) {
+            TrailerControls(ask, current?.ref, paused, { position }, { duration }, { now }, Modifier.fillMaxSize().graphicsLayer {
+                alpha = controls.value
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             })
         }
-    }
-}
-
-/** While the trailer loads, or when none could be opened: the title's backdrop dimmed, its logo and what happens. */
-@Composable
-internal fun TrailerCover(ask: TrailerAsk, failure: NoTrailer?, modifier: Modifier) {
-    val context = LocalPlatformContext.current
-    Box(modifier.background(Look.Player.night)) {
-        ask.backdrop?.let { url ->
-            val request = remember(url) { ImageRequest.Builder(context).data(url).size(1280, 720).scale(Scale.FILL).build() }
-            AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = .42f })
-        }
-        // Flat, as it fades away over the video's first frames
-        Box(Modifier.fillMaxSize().background(Look.Player.recapDim.last()))
-        // The player's wait: the loading mark, large and light, in the picture's middle (player/PlayerWait.kt)
-        LoadingMark(failure == null, Modifier.fillMaxSize(), MarkSize.LARGE, Look.Dark.text, halo = Look.Player.knobShadow)
-        TrailerLine(null, ask.shared, Modifier.offset(EDGE.dp, COVER_LINE_TOP.dp))
-        PlayerLogo(ask.logo, ask.name, 480, 110, Modifier.offset(EDGE.dp, (COVER_LINE_TOP + TOP_LINE + PlayerGrid.NEAR).dp))
-        val words = when {
-            failure == null -> stringResource(if (ask.shared) R.string.trailer_shared_loading else R.string.trailer_loading)
-            ask.shared -> stringResource(R.string.trailer_shared_failed)
-            failure.none -> stringResource(R.string.trailer_none, ask.name)
-            else -> stringResource(R.string.trailer_failed)
-        }
-        BasicText(words, style = PlayerStyles.playingNote, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.offset(EDGE.dp, PlayerGrid.COVER_NOTE_TOP.dp).width(PlayerGrid.WORDS_W.dp))
     }
 }
 
 /**
- * "TRÁILER · EN ESPAÑOL" with its clapperboard: what plays, in which language where it is known; a video a phone shared,
- * "DESDE EL MÓVIL" with the phone. Vesper Home's eyebrow over the video ([VideoEyebrow]).
+ * While the trailer loads: the player's own wait ([WaitScreen]), black, with the title's logo or its name in the middle,
+ * what it does under it and the moon; and where none could be opened, what is so (board 28), where the household can read it
+ * until the screen goes back.
  */
 @Composable
-private fun TrailerLine(ref: TrailerRef?, shared: Boolean, modifier: Modifier) {
+internal fun TrailerCover(ask: TrailerAsk, failure: NoTrailer?, modifier: Modifier) {
+    if (failure == null) WaitScreen(true, { 1f }, modifier) {
+        WaitName(ask.logo, ask.name, stringResource(if (ask.shared) R.string.trailer_shared_loading else R.string.trailer_loading))
+    } else Box(modifier.videoGround(), contentAlignment = Alignment.Center) {
+        // On the player's black in every look: the kit's panel keeps the state's words in the look's tones
+        Box(Modifier.glass(PANEL_RADIUS.dp).padding(Space.S40.dp)) {
+            NothingState(if (ask.shared) Icons.phone else Icons.clap, when {
+                ask.shared -> stringResource(R.string.trailer_shared_failed)
+                failure.none -> stringResource(R.string.trailer_none, ask.name)
+                else -> stringResource(R.string.trailer_failed)
+            }, line = stringResource(R.string.trailer_going_back))
+        }
+    }
+}
+
+/**
+ * "Tráiler · En español" with its clapperboard: what plays, in which language where it is known; a video a phone shared,
+ * "Desde el móvil" with the phone. The tag over a video (board 23).
+ */
+@Composable
+private fun TrailerTag(ref: TrailerRef?, shared: Boolean, modifier: Modifier) {
     if (shared) {
-        VideoEyebrow(stringResource(R.string.trailer_shared_eyebrow), modifier, icon = Icons.phone)
+        Tag(stringResource(R.string.trailer_shared_eyebrow), modifier, Icons.phone, onArt = true)
         return
     }
     val language = ref?.let { Trailers.spanish(it) }
@@ -317,24 +313,35 @@ private fun TrailerLine(ref: TrailerRef?, shared: Boolean, modifier: Modifier) {
             language == false -> stringResource(R.string.trailer_english)
             else -> null
         }).joinToString(" · ")
-    VideoEyebrow(words, modifier, icon = Icons.clap)
+    Tag(words, modifier, Icons.clap, onArt = true)
 }
 
-/** The controls over the trailer (the player's, Reproductor's places): what it is, the clock, the logo, the bar, the times. */
+/**
+ * The controls over the trailer, the player's own places (board 23): at the top what it is and the time; at the foot the
+ * title's logo, the bar with its times and, where the player's buttons stand, the keys. [position], [duration] and [now]
+ * are read where they draw.
+ */
 @Composable
-internal fun TrailerControls(ask: TrailerAsk, ref: TrailerRef?, paused: Boolean, position: Long, duration: Long, now: Long,
-                            modifier: Modifier) {
-    VideoFoot(paused, position, duration, stringResource(R.string.trailer_hint), modifier) {
-        TrailerLine(ref, ask.shared, Modifier.offset(EDGE.dp, PlayerGrid.TOP.dp))
-        // The clock in its capsule, level with the line
-        ClockCapsule(Modifier.align(Alignment.TopEnd)) {
-            BasicText(PlayerTime.clock(now), style = PlayerStyles.clock, maxLines = 1)
+internal fun TrailerControls(ask: TrailerAsk, ref: TrailerRef?, paused: Boolean, position: () -> Long, duration: () -> Long,
+                             now: () -> Long, modifier: Modifier) {
+    Box(modifier.videoShade()) {
+        TrailerTag(ref, ask.shared, Modifier.padding(start = VideoGrid.SIDE.dp, top = VideoGrid.TAG_TOP.dp))
+        val time by remember { derivedStateOf { PlayerTime.clock(now()) } }
+        val ends by remember { derivedStateOf { if (duration() > 0) PlayerTime.endsAt(now(), position(), duration()) else null } }
+        VideoClock(time, ends?.let { stringResource(R.string.player_ends_at, it) })
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()
+            .padding(start = VideoGrid.SIDE.dp, end = VideoGrid.SIDE.dp, bottom = VideoGrid.FOOT.dp)) {
+            PlayerLogo(ask.logo, ask.name, LOGO_W, LOGO_H)
+            VideoTimeline({ if (duration() > 0) position().toFloat() / duration() else 0f }, Modifier.padding(top = VideoGrid.BAR_GAP.dp))
+            VideoTimes({ PlayerTime.of(position()) }, { PlayerTime.left(position(), duration()) },
+                Modifier.padding(top = VideoGrid.TIMES_GAP.dp)) { if (paused) VideoLine(stringResource(R.string.trailer_paused), icon = Icons.pause) }
+            Box(Modifier.padding(top = VideoGrid.GROUP_GAP.dp).height(BUTTON_H.dp), contentAlignment = Alignment.BottomStart) {
+                KeyHint(stringResource(if (paused) R.string.trailer_hint_paused else R.string.trailer_hint))
+            }
         }
-        // The logo over the paused line, ending where an episode's name ends
-        PlayerLogo(ask.logo, ask.name, 320, 80, Modifier.offset(EDGE.dp, (PlayerGrid.PAUSED_TOP - PlayerGrid.TIGHT - LOGO_H).dp))
     }
 }
 
-/** The cover's line (what it is), the logo under it; the controls' logo's height. */
-private const val COVER_LINE_TOP = 640
+/** The title's logo over its trailer, the player's own size. */
+private const val LOGO_W = 420
 private const val LOGO_H = 80

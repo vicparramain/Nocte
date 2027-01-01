@@ -8,9 +8,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import androidx.core.app.AlarmManagerCompat
 import com.nocte.tv.Edition
 import com.nocte.tv.Out
 import com.nocte.tv.apps.AdbTls
+import com.nocte.tv.live.IptvLists
 import com.nocte.tv.live.LibraryKind
 import com.nocte.tv.live.ReminderReceiver
 import com.nocte.tv.music.MusicAccount
@@ -64,6 +66,8 @@ internal object Move {
 
     const val LOOK = "look"
     const val INICIO = "inicio"
+    /** The sources chosen (Jellyfin, Directo, Música, Juegos, the services) and the rail's places as ordered: Sources.kt. */
+    const val SOURCES = "sources"
     const val APPS = "apps"
     const val SERVICES = "services"
     const val SIGNINS = "signins"
@@ -71,6 +75,7 @@ internal object Move {
     const val MUSIC = "music"
     const val PLAYER = "player"
     const val CHANNELS = "channels"
+    const val IPTV = "iptv"
     const val REST = "reposo"
     const val WEATHER = "weather"
     const val PHONE = "phone"
@@ -134,12 +139,14 @@ internal object Move {
     /** Every store the move carries, under the same names in the old app and here (spike.md: the household's move). */
     val PARTS: List<Part> = listOf(
         // The look: the theme and El color sigue a la imagen (look), Menos animaciones (motion), the evening's warmth
-        // (evening), Ambiente (atmosphere)
-        Part(LOOK, Prefs("look")), Part(LOOK, Prefs("motion")), Part(LOOK, Prefs("evening")), Part(LOOK, Prefs("atmosphere")),
+        // (evening), Buenos días (morning), Ambiente (atmosphere)
+        Part(LOOK, Prefs("look")), Part(LOOK, Prefs("motion")), Part(LOOK, Prefs("evening")), Part(LOOK, Prefs("morning")), Part(LOOK, Prefs("atmosphere")),
         // Inicio: its rows' order and switches and the carousel (inicio), Seguir viendo's services (tv-rows), the grids'
         // orders (shelves), the libraries switched off or taken out of a place (libraries)
         Part(INICIO, Prefs("inicio")), Part(INICIO, Prefs("tv-rows")), Part(INICIO, Prefs("shelves")),
-        Part(INICIO, Prefs("libraries")),
+        Part(INICIO, Prefs("libraries")), Part(INICIO, Prefs("widgets")),
+        // What Nocte draws from (Ajustes › Fuentes), and the rail's places as Ajustes › Inicio hid and ordered them
+        Part(SOURCES, Prefs(com.nocte.tv.Sources.FILE)),
         // The apps: Inicio's row and the dock in the household's order (app-row.json), Todas las apps' sections and hidden
         // apps (all-apps), when each was last opened (apps-opened)
         Part(APPS, AppFile("app-row.json")), Part(APPS, Prefs("all-apps")), Part(APPS, Prefs("apps-opened")),
@@ -162,6 +169,11 @@ internal object Move {
         // The channels: the favourites and those watched lately (live), the reminders, and whether Android asked for
         // their notifications (reminders)
         Part(CHANNELS, Prefs("live")), Part(CHANNELS, AppFile("reminders.json")), Part(CHANNELS, Prefs("reminders")),
+        // Editar canales: the household's order (the numbers), hidden channels and their own groups (live/Arrangement.kt)
+        Part(CHANNELS, AppFile("channels.json")),
+        // The household's IPTV lists (live/IptvLists.kt): their names and addresses, kept out of backups as the adb key is,
+        // an address may carry their own name and password for a list; what the keeper read of them is read again
+        Part(IPTV, Private(IptvLists.FILE)),
         // Reposo's own choices: the screensaver's scene and its effects; and, while music holds the TV awake, the
         // household's own sleep to put back (NocteOS's alone: Edition.TV_SETTINGS)
         Part(REST, Prefs("dream_scene")), Part(REST, Prefs("music-awake"), Edition.TV_SETTINGS),
@@ -609,7 +621,7 @@ internal object Move {
         val pending = PendingIntent.getBroadcast(app, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val at = System.currentTimeMillis() + REMINDERS_AFTER_MS
         runCatching {
-            if (alarms.canScheduleExactAlarms()) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+            if (AlarmManagerCompat.canScheduleExactAlarms(alarms)) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
         }.onFailure { Out.failure("move: the reminders' alarm", it) }
     }

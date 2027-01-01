@@ -23,9 +23,6 @@ sealed class Shelf {
     /** Anime, Documentales and a genre hold films and series, from every library: a pill picks one kind. */
     val mixed get() = this == ANIME || this == DOCUMENTARIES || this is Genre
 
-    /** Opened from Inicio's tiles, not from the rail: Inicio's place stays marked, and Back goes back to it. */
-    val fromInicio get() = this is Library || this is Genre
-
     /** Its name in the device's preferences (each grid keeps its order): the rail's as they always were. */
     val key: String
         get() = when (this) {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Buscar en todo (ui/Buscar.kt, ui/BuscarFound.kt, ui/SettingsIndex.kt): una búsqueda para todo lo que tiene Nocte. -->
+<resources>
+    <string name="find_titles">Películas y series</string>
+    <string name="find_live">Directo y radio</string>
+    <string name="find_music">Música y juegos</string>
+    <string name="find_apps">Apps</string>
+    <string name="find_settings">Ajustes</string>
+    <string name="find_settings_note">Se abren donde están</string>
+    <string name="find_radio">Radio</string>
+    <string name="find_app">App</string>
+    <string name="find_installed">Instalada</string>
+    <!-- Un programa encontrado: su canal, y si ya se emite o a qué hora empieza -->
+    <string name="find_on_now">%1$s · ahora</string>
+    <string name="find_on_at">%1$s · %2$s</string>
+    <!-- La página de la red de Android, como la nombra Buscar -->
+    <string name="find_wifi">Red wifi</string>
+</resources>

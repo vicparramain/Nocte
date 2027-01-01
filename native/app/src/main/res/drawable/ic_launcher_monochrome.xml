@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The icon's monochrome layer for Android 13's themed icons (native/tools/brand.py, from native/docs/brand/marca.html's
-     one colour): the disc's outline and the crescent, where the mark lies on the icon's layers -->
+     one colour): the crescent whole and the night faint, where the mark lies on the icon's layers -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="450"
     android:viewportHeight="450">
     <path
-        android:fillType="evenOdd"
         android:fillColor="#FFFFFFFF"
-        android:pathData="M151,225a74,74 0 1,0 148,0a74,74 0 1,0 -148,0ZM157,225a68,68 0 1,0 136,0a68,68 0 1,0 -136,0Z" />
+        android:pathData="M183.117,193.575A54.152,54.152 0 1,1 256.425,266.883A51.986,51.986 0 0,0 183.117,193.575Z" />
     <path
+        android:fillAlpha="0.28"
         android:fillColor="#FFFFFFFF"
-        android:pathData="M153.697,198.697A76,76 0 1,1 251.303,296.303A72,72 0 1,0 153.697,198.697Z" />
+        android:pathData="M165,233.014a51.986,51.986 0 1,0 103.971,0a51.986,51.986 0 1,0 -103.971,0Z" />
 </vector>

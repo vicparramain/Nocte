@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What comes by itself: the status corner's notices, the morning, the warm night and the night's end (spike.md: Notices...). -->
+<resources>
+    <string name="notice_now">Empieza ahora</string>
+    <string name="notice_soon">Empieza en %d min</string>
+    <string name="notice_battery">%d %% de batería</string>
+    <string name="notice_connected">Conectados</string>
+    <string name="notice_episode">Episodio nuevo</string>
+    <string name="notice_season">Temporada nueva</string>
+    <string name="notice_today">Episodio hoy</string>
+    <string name="notice_today_season">Nueva temporada hoy</string>
+    <string name="notice_today_premiere">Se estrena hoy</string>
+    <string name="notice_fell">Se ha cerrado sola</string>
+    <string name="notice_update">Lista para instalar</string>
+    <string name="morning">Buenos días</string>
+    <string name="morning_note">La primera vez que se enciende la tele por la mañana: el día, el cielo y lo nuevo, antes del escritorio.</string>
+    <string name="morning_sky">%1$s, %2$s</string>
+    <string name="morning_sky_morning">%1$s, %2$s toda la mañana</string>
+    <string name="morning_sky_day">%1$s, %2$s todo el día</string>
+    <string name="morning_sky_then">%1$s a partir de las %2$d</string>
+    <string name="sky_word_fair">sol</string>
+    <string name="sky_word_clouds">nubes</string>
+    <string name="sky_word_fog">niebla</string>
+    <string name="sky_word_rain">lluvia</string>
+    <string name="sky_word_snow">nieve</string>
+    <string name="sky_word_storm">tormenta</string>
+    <string name="morning_episode">episodio nuevo</string>
+    <string name="morning_season">temporada nueva</string>
+    <string name="morning_episode_today">episodio nuevo hoy</string>
+    <string name="morning_season_today">nueva temporada hoy</string>
+    <string name="morning_at">hoy a las %s</string>
+    <string name="morning_added">añadida hoy</string>
+    <string name="warm_title">Noche cálida</string>
+    <string name="warm_note">Toda la interfaz más cálida y algo más tenue, poco a poco y hasta que amanece. Nunca un vídeo, un juego ni una foto.</string>
+    <string name="warm_never">Nunca</string>
+    <string name="warm_dusk">Al anochecer</string>
+    <string name="warm_from">Desde las %d:00</string>
+    <string name="good_night">Buenas noches</string>
+    <string name="good_night_in">La tele se apaga en %d s</string>
+</resources>

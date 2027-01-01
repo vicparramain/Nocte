@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nocte's splash (native/docs/brand/marca.html, A · Eclipse: «la luz asoma por el filo en 0,7 s, sin rebote»), drawn
-     by native/tools/brand.py: the mark on the splash's 288 dp, its symbol's box the 192 dp circle the splash shows, on
-     the night's ground (res/values/themes.xml). Its light rises along the rim: the crescent's inner edge moves from the
-     rim's own circle to its place in 700 ms, its light coming up in 350 and its glow with it, eased in
-     and out. Google TV draws a splash without its icon: there the ground shows alone -->
+<!-- Nocte's splash (native/docs/brand/marca.html: «la noche se aparta y la luz asoma por su filo»), drawn by
+     native/tools/brand.py: the mark on the splash's 288 dp, its symbol's box the 192 dp circle the splash shows, on the
+     night's ground (res/values/themes.xml). The night starts over the whole light and moves aside to its place in
+     700 ms, eased, no bounce, the halo coming up with it. Google TV draws a splash without its icon: there
+     Nocte draws its own (opening.xml) -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt">
     <aapt:attr name="android:drawable">
@@ -13,255 +13,97 @@
             android:viewportWidth="300"
             android:viewportHeight="300">
             <path
-                android:name="disc"
-                android:pathData="M76,150a74,74 0 1,0 148,0a74,74 0 1,0 -148,0Z">
-                <aapt:attr name="android:fillColor">
-                    <gradient android:type="radial" android:centerX="167.76" android:centerY="129.28" android:gradientRadius="111">
-                        <item android:offset="0" android:color="#FF262F40" />
-                        <item android:offset="1" android:color="#FF0C1017" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-            <path
-                android:name="rim"
-                android:strokeColor="#1FFFFFFF"
-                android:strokeWidth="1.5"
-                android:pathData="M76,150a74,74 0 1,0 148,0a74,74 0 1,0 -148,0Z" />
-            <path
-                android:name="glow_inside_0"
+                android:name="halo"
                 android:fillAlpha="0"
-                android:pathData="M74,150a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z">
+                android:pathData="M65.4,144.6a90,90 0 1,0 180,0a90,90 0 1,0 -180,0Z">
                 <aapt:attr name="android:fillColor">
-                    <gradient android:type="radial" android:centerX="121.716" android:centerY="178.284" android:gradientRadius="117">
-                        <item android:offset="0" android:color="#00F7E8D0" />
-                        <item android:offset="0.406" android:color="#00F7E8D0" />
-                        <item android:offset="0.761" android:color="#01F7E8D0" />
-                        <item android:offset="0.812" android:color="#0CF8EAD4" />
-                        <item android:offset="0.863" android:color="#23F7E9D2" />
-                        <item android:offset="0.915" android:color="#27F6E8D0" />
-                        <item android:offset="0.932" android:color="#25F7EAD2" />
-                        <item android:offset="0.944" android:color="#1EF8EAD3" />
-                        <item android:offset="0.966" android:color="#03F9ECD6" />
-                        <item android:offset="0.97" android:color="#00F9ECD6" />
-                        <item android:offset="0.979" android:color="#06F9EDD8" />
-                        <item android:offset="0.991" android:color="#00F9EDD8" />
-                        <item android:offset="1" android:color="#00F9EDD8" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-            <path
-                android:name="glow_inside_1"
-                android:fillAlpha="0"
-                android:pathData="M74,150a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z">
-                <aapt:attr name="android:fillColor">
-                    <gradient android:type="radial" android:centerX="114.547" android:centerY="156.251" android:gradientRadius="113">
-                        <item android:offset="0" android:color="#00F5E5CB" />
-                        <item android:offset="0.226" android:color="#00F5E5CB" />
-                        <item android:offset="0.743" android:color="#02F5E5CB" />
-                        <item android:offset="0.779" android:color="#06F5E5CA" />
-                        <item android:offset="0.81" android:color="#0FF5E5CB" />
-                        <item android:offset="0.881" android:color="#35F5E6CB" />
-                        <item android:offset="0.889" android:color="#26F4E3C7" />
-                        <item android:offset="0.894" android:color="#24F3E3C5" />
-                        <item android:offset="0.92" android:color="#29F6E8CF" />
-                        <item android:offset="0.938" android:color="#28F7E9D1" />
-                        <item android:offset="0.965" android:color="#19F7E9D1" />
-                        <item android:offset="0.982" android:color="#14F7EAD2" />
-                        <item android:offset="1" android:color="#06F8EBD4" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-            <path
-                android:name="glow_inside_2"
-                android:fillAlpha="0"
-                android:pathData="M74,150a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z">
-                <aapt:attr name="android:fillColor">
-                    <gradient android:type="radial" android:centerX="143.749" android:centerY="185.453" android:gradientRadius="113">
-                        <item android:offset="0" android:color="#00F5E5CB" />
-                        <item android:offset="0.226" android:color="#00F5E5CB" />
-                        <item android:offset="0.743" android:color="#02F5E5CB" />
-                        <item android:offset="0.779" android:color="#06F5E5CA" />
-                        <item android:offset="0.81" android:color="#0FF5E5CB" />
-                        <item android:offset="0.881" android:color="#35F5E6CB" />
-                        <item android:offset="0.889" android:color="#26F4E3C7" />
-                        <item android:offset="0.894" android:color="#24F3E3C5" />
-                        <item android:offset="0.92" android:color="#29F6E8CF" />
-                        <item android:offset="0.938" android:color="#28F7E9D1" />
-                        <item android:offset="0.965" android:color="#19F7E9D1" />
-                        <item android:offset="0.982" android:color="#14F7EAD2" />
-                        <item android:offset="1" android:color="#06F8EBD4" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-            <path
-                android:name="glow_outside_0"
-                android:fillAlpha="0"
-                android:fillType="evenOdd"
-                android:pathData="M50,50H250V250H50ZM74,150a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z">
-                <aapt:attr name="android:fillColor">
-                    <gradient android:type="radial" android:centerX="161.314" android:centerY="138.686" android:gradientRadius="108">
-                        <item android:offset="0" android:color="#3EFAEEDA" />
-                        <item android:offset="0.551" android:color="#3EFAEEDA" />
-                        <item android:offset="0.569" android:color="#30FAEED9" />
-                        <item android:offset="0.583" android:color="#26F9EDD9" />
-                        <item android:offset="0.597" android:color="#1DF9EDD8" />
-                        <item android:offset="0.611" android:color="#15F9ECD7" />
-                        <item android:offset="0.625" android:color="#0FF9ECD6" />
-                        <item android:offset="0.639" android:color="#0AF8ECD5" />
-                        <item android:offset="0.657" android:color="#06F8EBD4" />
-                        <item android:offset="0.671" android:color="#03F8EAD3" />
-                        <item android:offset="0.694" android:color="#01F7EAD2" />
-                        <item android:offset="0.722" android:color="#00F7EAD2" />
-                        <item android:offset="1" android:color="#00F7EAD2" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-            <path
-                android:name="glow_outside_1"
-                android:fillAlpha="0"
-                android:fillType="evenOdd"
-                android:pathData="M50,50H250V250H50ZM74,150a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z">
-                <aapt:attr name="android:fillColor">
-                    <gradient android:type="radial" android:centerX="168.794" android:centerY="156.84" android:gradientRadius="122">
-                        <item android:offset="0" android:color="#34F4E4C8" />
-                        <item android:offset="0.455" android:color="#34F4E4C8" />
-                        <item android:offset="0.488" android:color="#1FF4E4C8" />
-                        <item android:offset="0.496" android:color="#1AF4E4C8" />
-                        <item android:offset="0.508" android:color="#14F4E4C8" />
-                        <item android:offset="0.516" android:color="#10F4E4C9" />
-                        <item android:offset="0.533" android:color="#0AF4E5C9" />
-                        <item android:offset="0.545" android:color="#06F4E5CA" />
-                        <item android:offset="0.557" android:color="#04F4E5CA" />
-                        <item android:offset="0.574" android:color="#02F5E5CA" />
-                        <item android:offset="0.586" android:color="#01F1DFC5" />
-                        <item android:offset="0.607" android:color="#00F1DFC5" />
-                        <item android:offset="1" android:color="#00F1DFC5" />
-                    </gradient>
-                </aapt:attr>
-            </path>
-            <path
-                android:name="glow_outside_2"
-                android:fillAlpha="0"
-                android:fillType="evenOdd"
-                android:pathData="M50,50H250V250H50ZM74,150a76,76 0 1,0 152,0a76,76 0 1,0 -152,0Z">
-                <aapt:attr name="android:fillColor">
-                    <gradient android:type="radial" android:centerX="143.16" android:centerY="131.206" android:gradientRadius="122">
-                        <item android:offset="0" android:color="#34F4E4C8" />
-                        <item android:offset="0.455" android:color="#34F4E4C8" />
-                        <item android:offset="0.488" android:color="#1FF4E4C8" />
-                        <item android:offset="0.496" android:color="#1AF4E4C8" />
-                        <item android:offset="0.508" android:color="#14F4E4C8" />
-                        <item android:offset="0.516" android:color="#10F4E4C9" />
-                        <item android:offset="0.533" android:color="#0AF4E5C9" />
-                        <item android:offset="0.545" android:color="#06F4E5CA" />
-                        <item android:offset="0.557" android:color="#04F4E5CA" />
-                        <item android:offset="0.574" android:color="#02F5E5CA" />
-                        <item android:offset="0.586" android:color="#01F1DFC5" />
-                        <item android:offset="0.607" android:color="#00F1DFC5" />
-                        <item android:offset="1" android:color="#00F1DFC5" />
+                    <gradient android:type="radial" android:centerX="155.4" android:centerY="144.6" android:gradientRadius="90">
+                        <item android:offset="0" android:color="#8C45B5F2" />
+                        <item android:offset="0.264" android:color="#8B45B5F2" />
+                        <item android:offset="0.322" android:color="#8945B5F2" />
+                        <item android:offset="0.367" android:color="#8445B5F2" />
+                        <item android:offset="0.411" android:color="#7C45B5F2" />
+                        <item android:offset="0.433" android:color="#7645B5F2" />
+                        <item android:offset="0.456" android:color="#6E45B5F2" />
+                        <item android:offset="0.5" android:color="#5C45B5F2" />
+                        <item android:offset="0.581" android:color="#3445B5F2" />
+                        <item android:offset="0.614" android:color="#2645B5F2" />
+                        <item android:offset="0.653" android:color="#1745B5F2" />
+                        <item android:offset="0.692" android:color="#0D45B5F2" />
+                        <item android:offset="0.736" android:color="#0645B5F2" />
+                        <item android:offset="0.792" android:color="#0245B5F2" />
+                        <item android:offset="0.861" android:color="#0045B5F2" />
+                        <item android:offset="1" android:color="#0045B5F2" />
                     </gradient>
                 </aapt:attr>
             </path>
             <path
                 android:name="light"
-                android:fillAlpha="0"
-                android:pathData="M80.731,118.731A76,76 0 1,1 181.269,219.269A76,76 0 1,0 80.731,118.731Z">
+                android:pathData="M105.4,144.6a50,50 0 1,0 100,0a50,50 0 1,0 -100,0Z">
                 <aapt:attr name="android:fillColor">
-                    <gradient android:type="linear" android:startX="226" android:startY="74" android:endX="74" android:endY="226">
-                        <item android:offset="0" android:color="#FFFFF7EA" />
-                        <item android:offset="0.45" android:color="#FFF1DFBF" />
-                        <item android:offset="1" android:color="#00F1DFBF" />
+                    <gradient android:type="radial" android:centerX="169.4" android:centerY="124.6" android:gradientRadius="80">
+                        <item android:offset="0" android:color="#FFEBF7FE" />
+                        <item android:offset="0.32" android:color="#FF8CD1F7" />
+                        <item android:offset="0.62" android:color="#FF45B5F2" />
+                        <item android:offset="1" android:color="#FF1570C2" />
                     </gradient>
                 </aapt:attr>
             </path>
+            <group
+                android:name="night"
+                android:pivotX="142.6"
+                android:pivotY="157.4"
+                android:translateX="12.8"
+                android:translateY="-12.8"
+                android:scaleX="1.073"
+                android:scaleY="1.073">
+                <path
+                    android:name="disc"
+                    android:fillColor="#FF090C11"
+                    android:pathData="M94.6,157.4a48,48 0 1,0 96,0a48,48 0 1,0 -96,0Z" />
+                <path
+                    android:name="rim"
+                    android:strokeColor="#1AFFFFFF"
+                    android:strokeWidth="1"
+                    android:pathData="M94.6,157.4a48,48 0 1,0 96,0a48,48 0 1,0 -96,0Z" />
+            </group>
         </vector>
     </aapt:attr>
-    <target android:name="light">
+    <target android:name="night">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator
-                    android:propertyName="pathData"
-                    android:valueType="pathType"
-                    android:valueFrom="M80.731,118.731A76,76 0 1,1 181.269,219.269A76,76 0 1,0 80.731,118.731Z"
-                    android:valueTo="M78.697,123.697A76,76 0 1,1 176.303,221.303A72,72 0 1,0 78.697,123.697Z"
+                    android:propertyName="translateX"
+                    android:valueType="floatType"
+                    android:valueFrom="12.8"
+                    android:valueTo="0"
                     android:duration="700"
                     android:interpolator="@android:interpolator/fast_out_slow_in" />
                 <objectAnimator
-                    android:propertyName="fillAlpha"
+                    android:propertyName="translateY"
                     android:valueType="floatType"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:duration="350"
+                    android:valueFrom="-12.8"
+                    android:valueTo="0"
+                    android:duration="700"
                     android:interpolator="@android:interpolator/fast_out_slow_in" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="glow_inside_0">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
                 <objectAnimator
-                    android:propertyName="fillAlpha"
+                    android:propertyName="scaleX"
                     android:valueType="floatType"
-                    android:valueFrom="0"
+                    android:valueFrom="1.073"
                     android:valueTo="1"
                     android:duration="700"
                     android:interpolator="@android:interpolator/fast_out_slow_in" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="glow_inside_1">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
                 <objectAnimator
-                    android:propertyName="fillAlpha"
+                    android:propertyName="scaleY"
                     android:valueType="floatType"
-                    android:valueFrom="0"
+                    android:valueFrom="1.073"
                     android:valueTo="1"
                     android:duration="700"
                     android:interpolator="@android:interpolator/fast_out_slow_in" />
             </set>
         </aapt:attr>
     </target>
-    <target android:name="glow_inside_2">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:propertyName="fillAlpha"
-                    android:valueType="floatType"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:duration="700"
-                    android:interpolator="@android:interpolator/fast_out_slow_in" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="glow_outside_0">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:propertyName="fillAlpha"
-                    android:valueType="floatType"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:duration="700"
-                    android:interpolator="@android:interpolator/fast_out_slow_in" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="glow_outside_1">
-        <aapt:attr name="android:animation">
-            <set android:ordering="together">
-                <objectAnimator
-                    android:propertyName="fillAlpha"
-                    android:valueType="floatType"
-                    android:valueFrom="0"
-                    android:valueTo="1"
-                    android:duration="700"
-                    android:interpolator="@android:interpolator/fast_out_slow_in" />
-            </set>
-        </aapt:attr>
-    </target>
-    <target android:name="glow_outside_2">
+    <target android:name="halo">
         <aapt:attr name="android:animation">
             <set android:ordering="together">
                 <objectAnimator

@@ -1,12 +1,8 @@
 package com.nocte.tv.player
 
+import com.nocte.tv.ui.look.appear
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -14,11 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -51,9 +44,9 @@ import androidx.compose.ui.unit.dp
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import coil3.size.Scale
+import com.nocte.tv.NocteApp
 import com.nocte.tv.Out
 import com.nocte.tv.R
-import com.nocte.tv.NocteApp
 import com.nocte.tv.ai.SubtitleText
 import com.nocte.tv.jellyfin.NowPlaying
 import com.nocte.tv.jellyfin.Server
@@ -61,27 +54,26 @@ import com.nocte.tv.jellyfin.Title
 import com.nocte.tv.jellyfin.spokenMinutes
 import com.nocte.tv.services.MyListDates
 import com.nocte.tv.services.Ratings
-import com.nocte.tv.ui.LIFT_ROOM_BOTTOM
-import com.nocte.tv.ui.LIFT_ROOM_TOP
-import com.nocte.tv.ui.LandCard
 import com.nocte.tv.ui.PageMarks
+import com.nocte.tv.ui.Picture
 import com.nocte.tv.ui.RatingIcons
 import com.nocte.tv.ui.RowFocus
 import com.nocte.tv.ui.Seen
-import com.nocte.tv.ui.liftedItem
-import com.nocte.tv.ui.look.Caps
-import com.nocte.tv.ui.look.CardShape
 import com.nocte.tv.ui.look.Gaps
+import com.nocte.tv.ui.look.HINT_H
 import com.nocte.tv.ui.look.KeyHint
 import com.nocte.tv.ui.look.LightRow
-import com.nocte.tv.ui.look.LocalFrost
-import com.nocte.tv.ui.look.LocalLook
-import com.nocte.tv.ui.look.LocalStyles
-import com.nocte.tv.ui.look.Look
-import com.nocte.tv.ui.look.PlayerStyles
+import com.nocte.tv.ui.look.Motion
 import com.nocte.tv.ui.look.RowPivot
 import com.nocte.tv.ui.look.SelectChip
-import com.nocte.tv.ui.look.Styles
+import com.nocte.tv.ui.look.Space
+import com.nocte.tv.ui.look.VideoCaps
+import com.nocte.tv.ui.look.VideoCard
+import com.nocte.tv.ui.look.VideoGrid
+import com.nocte.tv.ui.look.VideoLine
+import com.nocte.tv.ui.look.VideoWords
+import com.nocte.tv.ui.look.pictureShade
+import com.nocte.tv.ui.plainCoverOf
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -93,23 +85,15 @@ import kotlinx.coroutines.withContext
 
 /** The ratings in the panel's order (ReproductorFinal: No me gusta, Me gusta, Me encanta). */
 private val RATINGS = listOf(Ratings.DOWN, Ratings.UP, Ratings.LOVE)
-/** The places: the left block at the screen's margin, Más como esta's heading, its cards and the keys' capsule under them. */
-private const val LEFT_X = EDGE
-private const val LEFT_Y = 560
-private const val LEFT_W = 640
-private const val ROW_X = 820
-private const val ROW_TITLE_Y = 648
-private const val CARDS_Y = 690
-private const val HINT_Y = 952
-private const val CARD_GAP = 24
-/** Room left of the cards for the focused one's lift: the gap's width, so the card before it is out of sight. */
+/** The end's two blocks stand on one line over the keys' hint, as far from it as the controls' parts are. */
+private const val BLOCKS_FOOT = VideoGrid.FOOT + HINT_H + VideoGrid.GROUP_GAP + Space.S8
+/** What ended and its ratings: how wide, and its logo at its largest; at its right, where Más como esta's cards start. */
+private const val BLOCK_W = 640
+private const val LOGO_W = 460
+private const val LOGO_H = 96
+private const val ROW_X = VideoGrid.SIDE + BLOCK_W + Space.S64
+/** Room left of the cards for the focused one's lift: the card before it is out of sight past it. */
 private const val CARDS_ROOM = 24
-private const val SCREEN_W = 1920
-/** The scrim's band, from its top (the credits roll on above it). */
-private const val SCRIM_Y = 380
-private const val SCRIM_H = 700
-/** The scrim from its top, clear, to .92 at 38 % and .96 at the foot, baked ([bakedShade]). */
-private val SCRIM = Look.Player.endScrim.let { listOf(0f to it[0], .38f to it[1], 1f to it[2]) }
 /** The cards whose pictures load ahead: those in sight as it opens, and the next. */
 private const val CARDS_AHEAD = 4
 /** How long the line that says a rating was not saved stays. */
@@ -372,43 +356,42 @@ internal fun rememberEndState(playback: Playback, scope: CoroutineScope): EndSta
 }
 
 /**
- * The end panel (docs/redesign: ReproductorFinal; Kodyfin's, spec: When a film ends): over the credits, which roll
- * on above its scrim, what ended (Has terminado and the logo; a series' last episode by its numbers), ¿Qué te ha
- * parecido? with No me gusta, Me gusta and Me encanta (written as the page's Valorar writes them, [PageMarks]),
- * and for a film Más como esta, whose OK opens the title's page in place of the player ([onOpen]). Left and Right
- * go along the ratings and the cards; Back and Up and Down are the controls' ([PlayerControls]). It rises 16 px as
- * it fades in.
+ * The end panel (board 05: «la pausa y el final son de la imagen»; Kodyfin's, spec: When a film ends): the title's picture
+ * fills the screen as the credits roll under it, and on it what ended (Has terminado and the logo; a series' last episode by
+ * its numbers), ¿Qué te ha parecido? with No me gusta, Me gusta and Me encanta (written as the page's Valorar writes them,
+ * [PageMarks]), and for a film Más como esta, whose OK opens the title's page in place of the player ([onOpen]). Left and
+ * Right go along the ratings and the cards; Back and Up and Down are the controls' ([PlayerControls]). Its words settle on
+ * the picture as it fades in ([falls]).
  */
-@OptIn(ExperimentalAnimationApi::class)
 @Composable
-internal fun AnimatedVisibilityScope.EndPanel(end: EndState, playback: Playback, rise: Int, onOpen: ((Title) -> Unit)?) {
+internal fun EndPanel(end: EndState, playback: Playback, onOpen: ((Title) -> Unit)?) {
     val now = playback.nowPlaying ?: return
     val marks = end.marks ?: return
     val kind = end.endFor ?: return
     val cards = end.cards
-    // Every theme is dark: the cards take the household's own look
-    val dark = LocalLook.current
-    val styles = remember(dark) { Styles(dark) }
-    CompositionLocalProvider(LocalLook provides dark, LocalStyles provides styles) {
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.offset(y = SCRIM_Y.dp).fillMaxWidth().height(SCRIM_H.dp).bakedShade(vertical = true, SCRIM))
-            Box(Modifier.fillMaxSize()
-                .animateEnterExit(enter = slideInVertically(tween(RISE_MS, easing = SOFT)) { rise }, exit = ExitTransition.None)) {
-                RatingBlock(end, now, marks, kind, cards.isNotEmpty(), Modifier.offset(LEFT_X.dp, LEFT_Y.dp))
-                if (cards.isNotEmpty()) SimilarRow(end.focus, cards, onOpen)
+    Box(Modifier.fillMaxSize()) {
+        TitlePicture(now.title.backdrop)
+        Box(Modifier.fillMaxSize().pictureShade()) {
+            Box(Modifier.fillMaxSize().appear()) {
+                RatingBlock(end, now, marks, kind, cards.isNotEmpty(),
+                    Modifier.align(Alignment.BottomStart).padding(start = VideoGrid.SIDE.dp, bottom = BLOCKS_FOOT.dp))
+                if (cards.isNotEmpty()) SimilarRow(end.focus, cards, onOpen,
+                    Modifier.align(Alignment.BottomStart).padding(bottom = BLOCKS_FOOT.dp))
+                KeyHint(stringResource(R.string.end_hint),
+                    Modifier.align(Alignment.BottomStart).padding(start = VideoGrid.SIDE.dp, bottom = VideoGrid.FOOT.dp))
             }
         }
     }
 }
 
-/** The left block: what ended, its logo, the question, the three ratings and the line under them. */
+/** What ended and its ratings: the eyebrow, its logo, the question, the three ratings and the line under them. */
 @Composable
 private fun RatingBlock(end: EndState, now: NowPlaying, marks: PageMarks, kind: EndFor, hasCards: Boolean, modifier: Modifier) {
     val focus = end.focus
     val shown = marks.rating
     var focused by remember { mutableStateOf<String?>(null) }
-    Column(modifier.width(LEFT_W.dp)) {
-        val eyebrow = when (kind) {
+    Column(modifier.width(BLOCK_W.dp)) {
+        VideoCaps(when (kind) {
             EndFor.FILM -> stringResource(R.string.end_finished)
             // "T3 · E6 · Último capítulo"
             EndFor.SERIES -> {
@@ -419,24 +402,20 @@ private fun RatingBlock(end: EndState, now: NowPlaying, marks: PageMarks, kind: 
                 listOfNotNull(numbers, stringResource(if (end.seriesEnded) R.string.end_last_episode else R.string.end_last_available))
                     .joinToString(" · ")
             }
-        }
-        VideoEyebrow(eyebrow)
-        Spacer(Modifier.height(PlayerGrid.PART.dp))
-        PlayerLogo(now.title.logo, now.title.name, 460, 90, nameWidth = LEFT_W)
-        Spacer(Modifier.height(PlayerGrid.BLOCK.dp))
-        val question = when {
+        })
+        PlayerLogo(now.title.logo, now.title.name, LOGO_W, LOGO_H, Modifier.padding(top = Space.S16.dp), nameWidth = BLOCK_W)
+        // On two lines where a series' takes them: Más como esta is a film's, so nothing stands at its right
+        BasicText(stringResource(when {
             kind == EndFor.FILM -> R.string.end_question
             end.seriesEnded -> R.string.end_question_series
             else -> R.string.end_question_current
-        }
-        BasicText(stringResource(question), style = PlayerStyles.endQuestion, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(PlayerGrid.BLOCK.dp))
-        // The three at their whole width, past the block's if they must (Me encanta's words never cut): Más como esta
-        // starts far enough to its right
-        Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
+        }), Modifier.padding(top = Space.S32.dp), style = VideoWords.question, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // The three at their whole width, past the block's if they must (Me encanta's words never cut)
+        Row(Modifier.padding(top = Space.S20.dp).wrapContentWidth(Alignment.Start, unbounded = true),
+            horizontalArrangement = Arrangement.spacedBy(Gaps.PIECES.dp)) {
             RATINGS.forEachIndexed { index, rating ->
                 val last = index == RATINGS.lastIndex
-                RateButton(rating, picked = rating == shown, focus.ratings[index],
+                SelectChip(stringResource(RatingIcons.label(rating)), rating == shown, { marks.rate(rating) },
                     Modifier
                         .focusProperties {
                             up = FocusRequester.Cancel
@@ -447,18 +426,17 @@ private fun RatingBlock(end: EndState, now: NowPlaying, marks: PageMarks, kind: 
                         // Right from Me encanta: the card Más como esta was left on
                         .then(if (last && hasCards) Modifier.onPreviewKeyEvent { event ->
                             event.key == Key.DirectionRight && event.type == KeyEventType.KeyDown && focus.row.restore()
-                        } else Modifier),
-                    onFocus = { has ->
+                        } else Modifier)
+                        .focusRequester(focus.ratings[index]),
+                    icon = RatingIcons.of(rating), onFocused = { has ->
                         if (has) {
                             focused = rating
                             focus.rating = index
                             focus.onCards = false
                         } else if (focused == rating) focused = null
-                    },
-                    onClick = { marks.rate(rating) })
+                    })
             }
         }
-        Spacer(Modifier.height(PlayerGrid.BLOCK.dp))
         // A refusal for a while; on the rating on show, that OK takes it back; else what a rating does
         val refusal = marks.note
         LaunchedEffect(refusal) {
@@ -468,67 +446,38 @@ private fun RatingBlock(end: EndState, now: NowPlaying, marks: PageMarks, kind: 
         }
         val line = refusal ?: if (focused != null && focused == shown && shown != Ratings.NONE) stringResource(R.string.end_yours)
             else stringResource(R.string.end_note)
-        Crossfade(line, animationSpec = tween(160), label = "note") { text ->
-            BasicText(text, style = PlayerStyles.endNote, maxLines = 2)
-        }
-        // Without cards the keys stay in this block, the pill's glass a tint over the video (Inicio's frost is not it)
-        if (!hasCards) CompositionLocalProvider(LocalFrost provides null) {
-            KeyHint(stringResource(R.string.end_hint), Modifier.padding(top = PlayerGrid.PART.dp))
-        }
+        Crossfade(line, Modifier.padding(top = Space.S16.dp), animationSpec = Motion.fade(), label = "note") { VideoLine(it) }
     }
 }
 
 /**
- * A rating, the kit's choice ([SelectChip]): its icon and its name (look.md 5: an icon and a word); the rating on show
- * ([picked]) carries the selection, the light's line along its foot.
- */
-@Composable
-private fun RateButton(rating: String, picked: Boolean, requester: FocusRequester, modifier: Modifier, onFocus: (Boolean) -> Unit,
-                       onClick: () -> Unit) {
-    SelectChip(stringResource(RatingIcons.label(rating)), picked, onClick, modifier.focusRequester(requester),
-        icon = RatingIcons.of(rating), onFocused = onFocus)
-}
-
-/**
- * Más como esta: its name, the landscape cards with their line ("2016 · 1 h 56 min · Vista"), and the hint under
- * them. The focused card settles where the first one starts, as Inicio's rows and Kodyfin's (focusposition 0), the
- * ones before it gliding out past the row's left edge.
+ * Más como esta: its name, and the kit's landscape cards on the picture ([VideoCard]) with their words. The focused card
+ * settles where the first one starts, as Inicio's rows, the ones before it gliding out past the row's left edge.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SimilarRow(focus: EndFocus, cards: List<Title>, onOpen: ((Title) -> Unit)?) {
+private fun SimilarRow(focus: EndFocus, cards: List<Title>, onOpen: ((Title) -> Unit)?, modifier: Modifier) {
     val density = LocalDensity.current
     val pivot = remember(density) { RowPivot(with(density) { CARDS_ROOM.dp.toPx() }) }
-    // A row's name, as Inicio's: sentence case, semibold
-    Caps(stringResource(R.string.row_similar), 24, Look.Dark.text, Modifier.offset(ROW_X.dp, ROW_TITLE_Y.dp), shadow = true)
-    CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
-        LightRow(
-            state = focus.list,
-            modifier = Modifier.offset((ROW_X - CARDS_ROOM).dp, (CARDS_Y - LIFT_ROOM_TOP).dp).width((SCREEN_W - ROW_X + CARDS_ROOM).dp)
-                .then(focus.row.row(list = focus.list)),
-            contentPadding = PaddingValues(start = CARDS_ROOM.dp, end = 96.dp, top = LIFT_ROOM_TOP.dp, bottom = LIFT_ROOM_BOTTOM.dp),
-            horizontalArrangement = Arrangement.spacedBy(CARD_GAP.dp),
-        ) {
-            itemsIndexed(cards, key = { _, title -> title.id }) { index, title ->
-                val modifier = focus.row.card(index, cards.size).focusProperties {
-                    up = FocusRequester.Cancel
-                    down = FocusRequester.Cancel
-                    if (index == 0) left = focus.ratings.last()
-                    if (index == cards.lastIndex) right = FocusRequester.Cancel
-                }
-                Column(Modifier.liftedItem()) {
-                    LandCard(title, modifier, onFocused = { focus.onCards = true }, onClick = { onOpen?.invoke(title) },
-                        mark = false, seen = Seen.of(title))
-                    Spacer(Modifier.height(PlayerGrid.NEAR.dp))
-                    BasicText(caption(title), style = PlayerStyles.endCaption, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.width(CardShape.LAND.w.dp))
+    Column(modifier.padding(start = (ROW_X - CARDS_ROOM).dp).fillMaxWidth()) {
+        BasicText(stringResource(R.string.row_similar), Modifier.padding(start = CARDS_ROOM.dp, bottom = Space.S20.dp),
+            style = VideoWords.question, maxLines = 1)
+        CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
+            LightRow(focus.row.row(Modifier.fillMaxWidth(), focus.list), focus.list,
+                contentPadding = PaddingValues(start = CARDS_ROOM.dp, end = VideoGrid.SIDE.dp),
+                horizontalArrangement = Arrangement.spacedBy(Gaps.CARDS.dp)) {
+                itemsIndexed(cards, key = { _, title -> title.id }) { index, title ->
+                    VideoCard(title.name, caption(title), { onOpen?.invoke(title) }, focus.row.card(index, cards.size).focusProperties {
+                        up = FocusRequester.Cancel
+                        down = FocusRequester.Cancel
+                        if (index == 0) left = focus.ratings.last()
+                        if (index == cards.lastIndex) right = FocusRequester.Cancel
+                    }, seen = Seen.of(title), onFocused = { focus.onCards = true }) {
+                        Picture(title.art, Server.LANDSCAPE_W, Server.LANDSCAPE_H, Modifier.matchParentSize(), plainCoverOf(title))
+                    }
                 }
             }
         }
-    }
-    // The pill's glass a tint over the video: Inicio's frost under the player is not this picture
-    CompositionLocalProvider(LocalFrost provides null) {
-        KeyHint(stringResource(R.string.end_hint), Modifier.offset(ROW_X.dp, HINT_Y.dp))
     }
 }
 

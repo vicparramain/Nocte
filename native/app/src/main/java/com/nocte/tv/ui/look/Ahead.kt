@@ -47,12 +47,14 @@ class Ahead<T : Any>(first: T, composed: Boolean = true) {
  * A page as it opens (MainActivity's PageHost), for a page composed ahead (look.md 13): [warm] while it is composed before it
  * is opened (Ajustes, while the focus rests on its button), nothing of it showing and the focus kept out; [whole] once the
  * page says it is composed whole, and it comes in only then. A page composed as it opens, as most are, is whole from the
- * start and says nothing.
+ * start and says nothing. [landed] once it has come in and stands in its place: what lies under a page's first words is composed
+ * only then, so nothing heavy is made in the middle of its move ([landed] as it is made: a page there from the start).
  */
 @Stable
-class PageOpening(ahead: Boolean = false) {
+class PageOpening(ahead: Boolean = false, landed: Boolean = true) {
     var warm by mutableStateOf(false)
     var whole by mutableStateOf(!ahead)
+    var landed by mutableStateOf(landed)
 }
 
 /** The page being composed's [PageOpening]; outside a page (the PC's shots), one opened and whole. */

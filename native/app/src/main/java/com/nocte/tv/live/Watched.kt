@@ -7,8 +7,12 @@ import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A channel watched: its key, and when its play reached its minute (seconds since 1970, as the guide's times). */
-data class Watch(val key: String, val at: Long)
+/**
+ * A channel watched: its key, when its play last reached its minute (seconds since 1970, as the guide's times), and how
+ * many of its plays did while it was kept ([times]: Inicio without Jellyfin's hero, with no favourite, tells the channel
+ * watched most).
+ */
+data class Watch(val key: String, val at: Long, val times: Int = 1)
 
 /**
  * The channels the household watched lately, the newest first, one entry a channel: Inicio's Ahora en directo puts them
@@ -18,12 +22,24 @@ data class Watch(val key: String, val at: Long)
  */
 data class Watched(val entries: List<Watch>) {
     /** [key] watched at [at]: first, its older entry gone, the old ones and those past [KEEP] dropped. */
-    fun noted(key: String, at: Long): Watched = Watched((listOf(Watch(key, at)) + entries.filter { it.key != key }).kept(at))
+    fun noted(key: String, at: Long): Watched {
+        val times = (entries.firstOrNull { it.key == key }?.times ?: 0) + 1
+        return Watched((listOf(Watch(key, at, times)) + entries.filter { it.key != key }).kept(at))
+    }
 
     /** The channels watched within [KEEP_DAYS] days of [now], the newest first. */
     fun recent(now: Long): List<String> = entries.filter { now - it.at <= KEEP_S }.map { it.key }
 
-    fun encode(): String = JSONArray(entries.map { JSONObject().put("key", it.key).put("at", it.at) }).toString()
+    /** When [key] was watched last, in seconds; 0 where it is not kept. */
+    fun at(key: String): Long = entries.firstOrNull { it.key == key }?.at ?: 0
+
+    /** The channels watched within [KEEP_DAYS] days of [now], the one watched most first (of those as often, the newest). */
+    fun most(now: Long): List<String> = entries.filter { now - it.at <= KEEP_S }
+        .sortedWith(compareByDescending<Watch> { it.times }.thenByDescending { it.at }).map { it.key }
+
+    fun encode(): String = JSONArray(entries.map { watch ->
+        JSONObject().put("key", watch.key).put("at", watch.at).apply { if (watch.times > 1) put("n", watch.times) }
+    }).toString()
 
     companion object {
         /** A few weeks... */
@@ -42,7 +58,7 @@ data class Watched(val entries: List<Watch>) {
                 val entry = array.optJSONObject(index) ?: return@mapNotNull null
                 val key = entry.optString("key").takeIf { it.contains(':') } ?: return@mapNotNull null
                 val at = entry.optLong("at").takeIf { it > 0 } ?: return@mapNotNull null
-                Watch(key, at)
+                Watch(key, at, entry.optInt("n", 1).coerceAtLeast(1))
             }
             return Watched(entries.sortedByDescending { it.at }.kept(now))
         }

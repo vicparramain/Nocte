@@ -51,8 +51,6 @@ object EndCredits {
     const val SHORTEST_MS = 180_000L
     /** An episode's last minute, without lines or a mark. */
     const val EPISODE_LAST_MS = 60_000L
-    /** Picture after a credits chapter this long or more is a scene after the credits (spec: Skips, the next episode). */
-    const val SCENE_PICTURE_MS = 20_000L
     /** A window of the panel shorter than this (left by a scene) is none. */
     const val WINDOW_SHORTEST_MS = 5_000L
     /** A probable credits mark of the segment databases this soon after the last line is taken (Kodyfin's MARK_AFTER). */
@@ -147,22 +145,6 @@ object EndCredits {
     /** A credits chapter's start when it is where credits can be (the file's last 12 %). */
     fun within(markMs: Long?, lengthMs: Long): Long? =
         markMs?.takeIf { lengthMs > 0 && lengthMs - REACH * lengthMs <= it && it < lengthMs }
-
-    /** The file's own credits chapter says where they start: the dialogue need not be read (its first request is slow). */
-    fun decided(markMs: Long?, lengthMs: Long): Boolean = within(markMs, lengthMs) != null
-
-    /**
-     * The credits by the file's chapters: a credits chapter in the file's last 40 % (as the next episode's card
-     * reads it), and the picture after it, from 20 s on, as a scene after the credits, up to the next credits
-     * chapter or the end.
-     */
-    fun chapterMark(segments: List<Segment>, lengthMs: Long): Pair<Long?, Span?> {
-        val start = Segments.creditsAt(segments, lengthMs) ?: return null to null
-        val credits = segments.first { it.kind == SegmentKind.OUTRO && it.startMs == start }
-        if (lengthMs - credits.endMs < SCENE_PICTURE_MS) return start to null
-        val more = segments.firstOrNull { it.kind == SegmentKind.OUTRO && it.startMs >= credits.endMs }
-        return start to Span(credits.endMs, more?.startMs ?: lengthMs)
-    }
 
     /**
      * The ending of a file of [lengthMs]: [markMs] its credits chapter, [scene] the picture after it, [found] the

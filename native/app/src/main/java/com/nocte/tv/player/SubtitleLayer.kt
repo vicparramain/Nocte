@@ -30,6 +30,7 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.nocte.tv.R
 import com.nocte.tv.ui.look.Look
+import com.nocte.tv.ui.look.VideoGrid
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -387,9 +388,9 @@ internal fun Subtitles(playback: Playback, aside: Float = 0f, hidden: Boolean = 
     })
 }
 
-/** What a side panel's sheet takes of the screen's right (SidePanel's): the lines keep left of it. */
-internal val PANEL_ASIDE = VideoSheet.SPAN.toFloat()
-/** The next episode's card, [NEXT_X] board pixels in, and 40 more between it and the lines. */
-internal val CARD_ASIDE = 1920f - NEXT_X + 40f
+/** What a side panel takes of the screen's right ([VideoGrid.PANEL_SPAN]), and a breath: the lines keep left of it. */
+internal const val PANEL_ASIDE = VideoGrid.PANEL_SPAN + 24f
+/** The same of the next episode's notice ([VideoGrid.NOTICE_SPAN]). */
+internal const val CARD_ASIDE = VideoGrid.NOTICE_SPAN + 24f
 /** The lines go and come back with what covers the picture (180 ms; Movimiento: 160 to 300). */
 private const val SUBTITLE_FADE_MS = 180

@@ -4,6 +4,7 @@
     <string name="section_updates">Actualizaciones</string>
     <string name="settings_sub_updates">Esta versión y la siguiente, desde GitHub</string>
     <string name="section_updates_note">Nocte busca una versión nueva una vez al día y se instala sola cuando nadie usa la tele, mejor de noche.</string>
+    <string name="section_updates_note_asked">Nocte busca una versión nueva una vez al día y te avisa cuando está lista para instalar.</string>
     <string name="settings_badge_update">Nueva</string>
 
     <string name="updates_heading">Esta versión</string>
@@ -43,10 +44,12 @@
     <string name="updates_notes_none">Sus notas llegan con la próxima comprobación.</string>
 
     <string name="updates_unknown_heading">Para que se actualice sola</string>
+    <string name="updates_unknown_heading_asked">Para instalar sus versiones</string>
     <string name="updates_unknown">Instalar apps desconocidas</string>
     <string name="updates_unknown_on">Permitido</string>
     <string name="updates_unknown_off">Sin permitir</string>
     <string name="updates_unknown_help">Permítelo una vez para que Nocte se actualice sola: OK abre la página de la tele. Si no se abre: Aplicaciones › Seguridad y restricciones › Fuentes desconocidas.</string>
+    <string name="updates_unknown_help_asked">Permítelo una vez para instalar lo nuevo de Nocte: OK abre su página. Si no se abre: Aplicaciones › Seguridad y restricciones › Fuentes desconocidas.</string>
 
     <string name="novedades_title">Novedades de Nocte %1$s</string>
     <string name="novedades_none">Nocte está al día: versión %1$s.</string>

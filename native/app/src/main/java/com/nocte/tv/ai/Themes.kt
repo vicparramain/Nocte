@@ -183,10 +183,6 @@ object Themes {
         return tokens.any { it.isNotEmpty() && it !in FILLER && it !in rest }
     }
 
-    /**
-     * The plain names of the history's titles a theme's name may not hold: those of two words or more, or
-     * one long word, so a common word that happens to be a title does not count.
-     */
     /** Whether a name kept from an earlier day may still show: not one that says its titles were seen ([SEEN]). */
     fun mayShow(name: String): Boolean = !SEEN.containsMatchIn(Plain.of(name))
 
