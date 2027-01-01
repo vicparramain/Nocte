@@ -94,7 +94,8 @@ internal fun UpdatesPanel(first: FocusRequester, onNotes: (FocusRequester) -> Un
             Updater.checkNow(context)
             bar.say(context.getString(R.string.updates_said_checking))
         }
-        if (version != null && view.waiting) {
+        // It stays while it installs: the focus is on it, and would be on nothing as Android's question closed without the install
+        if (version != null && (view.waiting || view.phase == Phase.INSTALLING)) {
             ValueSetting(stringResource(R.string.updates_install_now), stringResource(R.string.updates_installed,
                 stringResource(R.string.brand_name), version),
                 stringResource(if (Edition.OS) R.string.updates_install_help_os else R.string.updates_install_help)) {

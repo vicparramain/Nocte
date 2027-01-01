@@ -55,14 +55,20 @@ class Release(val version: Version, val notes: String, val assets: List<Asset>) 
             val root = runCatching { JSONObject(json) }.getOrNull() ?: return null
             if (root.optBoolean("draft") || root.optBoolean("prerelease")) return null
             val version = Version.parse(root.optString("tag_name")) ?: return null
+            return Release(version, root.optString("body").replace("\r\n", "\n").trim(), assets(root))
+        }
+
+        /** The files of any release of GitHub's answer, a pre-release's too ([Deliveries]); none when it is no answer. */
+        fun assets(json: String): List<Asset> = runCatching { JSONObject(json) }.getOrNull()?.let(::assets).orEmpty()
+
+        private fun assets(root: JSONObject): List<Asset> {
             val files = root.optJSONArray("assets")
-            val assets = (0 until (files?.length() ?: 0)).mapNotNull { index ->
+            return (0 until (files?.length() ?: 0)).mapNotNull { index ->
                 val file = files?.optJSONObject(index) ?: return@mapNotNull null
                 val name = file.optString("name").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val url = file.optString("browser_download_url").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 Asset(name, url, file.optLong("size", -1L), digest(file.optString("digest")))
             }
-            return Release(version, root.optString("body").replace("\r\n", "\n").trim(), assets)
         }
 
         /** GitHub's "sha256:<hex>" as the hex alone, lowercase; null for anything else. */

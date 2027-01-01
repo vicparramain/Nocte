@@ -12,6 +12,7 @@
     <string name="notice_today_premiere">Se estrena hoy</string>
     <string name="notice_fell">Se ha cerrado sola</string>
     <string name="notice_update">Lista para instalar</string>
+    <string name="notice_keys">Tus claves ya están puestas</string>
     <string name="morning">Buenos días</string>
     <string name="morning_note">La primera vez que se enciende la tele por la mañana: el día, el cielo y lo nuevo, antes del escritorio.</string>
     <string name="morning_sky">%1$s, %2$s</string>

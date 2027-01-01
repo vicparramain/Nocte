@@ -138,6 +138,7 @@ object Updater {
                     ?.takeIf { it == BuildConfig.VERSION_NAME }
                 publish(app)
                 UpdateJobs.schedule(app, on = repo(app) != null, soon = soonDue(load(app)))
+                if (Deliveries.start(app)) UpdateJobs.soon(app, Deliveries.SOON_MS)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -270,12 +271,15 @@ object Updater {
     }
 
     /** A short text file of the release (SHA256SUMS). */
-    private fun text(client: OkHttpClient, url: String): String {
+    private fun text(client: OkHttpClient, url: String): String = String(bytes(client, url, MOST_SUMS), Charsets.UTF_8)
+
+    /** A small file of a release, [most] bytes at most. */
+    internal fun bytes(client: OkHttpClient, url: String, most: Int): ByteArray {
         val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
         return client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("sums: HTTP ${response.code}")
-            val body = response.body ?: throw IOException("sums: no body")
-            String(body.byteStream().use { atMost(it, MOST_SUMS) }, Charsets.UTF_8)
+            if (!response.isSuccessful) throw IOException("a small file: HTTP ${response.code}")
+            val body = response.body ?: throw IOException("a small file: no body")
+            body.byteStream().use { atMost(it, most) }
         }
     }
 
@@ -648,6 +652,7 @@ object Updater {
         scope.launch {
             try {
                 check(app, Why.HOUSEHOLD)
+                Deliveries.look(app, Why.HOUSEHOLD)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -717,7 +722,10 @@ object Updater {
                 UpdateJobs.schedule(app, on = repo(app) != null, soon = false)
                 publish(app)
             }
-            arg == "check" -> out.putString("check", runBlocking { check(app, Why.COMPUTER) }.name.lowercase())
+            arg == "check" -> {
+                out.putString("check", runBlocking { check(app, Why.COMPUTER) }.name.lowercase())
+                out.putString("delivery", runBlocking { Deliveries.look(app, Why.COMPUTER) })
+            }
             arg == "install" -> {
                 scope.launch { runCatching { install(app, Why.COMPUTER) }.onFailure { Out.failure("updates: the computer's install", it) } }
                 out.putString("install", "started")
@@ -767,14 +775,14 @@ object Updater {
     private fun fakeAllowed(): Boolean = BuildConfig.DEBUG || Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
 
     /** The computer's fake release server, as the updater asks it ([FakeName]); null without one, or where none may be. */
-    private fun fake(app: Context): HttpUrl? {
+    internal fun fake(app: Context): HttpUrl? {
         if (!fakeAllowed()) return null
         val given = runCatching { File(dir(app), FAKE).readText() }.getOrNull() ?: return null
         return FakeName.base(given)
     }
 
     /** The releases' repository this build reads (the computer's .env, at build time), the fake's stand-in, or none: off. */
-    private fun repo(app: Context): String? =
+    internal fun repo(app: Context): String? =
         BuildConfig.RELEASES_REPO.takeIf { it.isNotEmpty() } ?: FAKE_REPO.takeIf { fake(app) != null }
 
     // ----- the record ------------------------------------------------------------------------------------------------
@@ -790,7 +798,7 @@ object Updater {
         waiting.value = record.version?.takeIf { !Edition.OS && record.phase in HOUSEHOLDS && it != asked }
     }
 
-    private fun dir(app: Context): File = File(app.filesDir, DIR).apply { mkdirs() }
+    internal fun dir(app: Context): File = File(app.filesDir, DIR).apply { mkdirs() }
 
     /** The downloads gone (the record, the notes and the markers kept). */
     private fun clearFiles(app: Context) {

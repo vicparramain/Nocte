@@ -63,7 +63,7 @@ sealed interface JellyfinState {
 /** What the phone's page says back, and what the TV's notes name; the strings come from setup_strings.xml. */
 enum class Note {
     TAKEN_ADDRESS, TAKEN_ACCOUNT, TAKEN_KEYS, WRONG_PASSWORD, LAST_TRY, NO_MORE_TRIES, BAD_TMDB, BAD_GEMINI, BAD_TRAKT,
-    BAD_OPENSUBTITLES, SUBS_EMAIL, SUBS_HALF, SUBS_NO_KEY,
+    BAD_OPENSUBTITLES, SUBS_EMAIL, SUBS_HALF, SUBS_NO_KEY, REST_KEPT,
     NOT_SAVED, INVALID, OFFLINE, NOT_FOUND, NOT_JELLYFIN, INSECURE, CERTIFICATE, SERVER;
 
     companion object {
@@ -479,29 +479,33 @@ class SetupModel(private val host: SetupHost, private val scope: CoroutineScope,
             }
         }
         PhoneAsk.KEYS -> {
-            val given = KeyKind.entries.associateWith { KeyKind.clean(values[it.field].orEmpty()) }.filterValues { it.isNotEmpty() }
-            val wrong = given.entries.firstOrNull { (kind, value) -> !kind.fits(value) }?.key
+            // What is right is kept, always: the form comes back empty, and a whole set lost to one bad key was pasted again
+            val pasted = KeyKind.entries.associateWith { KeyKind.clean(values[it.field].orEmpty()) }.filterValues { it.isNotEmpty() }
+            val given = pasted.filter { (kind, value) -> kind.fits(value) }
+            val wrong = pasted.keys - given.keys
             // OpenSubtitles' account, both or neither, and only with its key (given now, or kept)
             val user = values[SubsAccount.USER].orEmpty().trim()
             val password = values[SubsAccount.PASSWORD].orEmpty()
-            val account = SubsAccount.problem(user, password)
             val base = saved
+            val keyless = user.isNotEmpty() && KeyKind.OPENSUBTITLES !in given && base?.openSubtitlesKey == null
+            val account = SubsAccount.problem(user, password)
+                ?: if (keyless && KeyKind.OPENSUBTITLES !in wrong) Note.SUBS_NO_KEY else null
+            val signs = user.isNotEmpty() && !keyless && account == null
+            val troubles = wrong.map(Note::bad) + listOfNotNull(account)
             when {
-                wrong != null -> PhoneReply.Refused(host.text(Note.bad(wrong)))
-                account != null -> PhoneReply.Refused(host.text(account))
-                user.isNotEmpty() && KeyKind.OPENSUBTITLES !in given && base?.openSubtitlesKey == null ->
-                    PhoneReply.Refused(host.text(Note.SUBS_NO_KEY))
                 base == null -> PhoneReply.Refused(host.text(Note.NOT_SAVED))
+                given.isEmpty() && !signs -> PhoneReply.Refused(troubles.joinToString(" ") { host.text(it) })
                 else -> {
                     val keyed = KeyKind.into(base, given)
-                    val made = if (user.isEmpty()) keyed else keyed.copy(openSubtitlesUser = user, openSubtitlesPassword = password)
+                    val made = if (signs) keyed.copy(openSubtitlesUser = user, openSubtitlesPassword = password) else keyed
                     if (host.save(made)) {
                         saved = made
                         scope.launch {
                             config = made
-                            freshKeys = freshKeys + given.keys + (if (user.isEmpty()) emptySet() else setOf(KeyKind.OPENSUBTITLES))
+                            freshKeys = freshKeys + given.keys + (if (signs) setOf(KeyKind.OPENSUBTITLES) else emptySet())
                         }
-                        PhoneReply.Taken(host.text(Note.TAKEN_KEYS))
+                        if (troubles.isEmpty()) PhoneReply.Taken(host.text(Note.TAKEN_KEYS))
+                        else PhoneReply.Refused((troubles + Note.REST_KEPT).joinToString(" ") { host.text(it) })
                     } else {
                         PhoneReply.Refused(host.text(Note.NOT_SAVED))
                     }

@@ -75,6 +75,7 @@ class SetupHostAndroid(context: Context) : SetupHost {
         Note.SUBS_EMAIL -> R.string.setup_note_subs_email
         Note.SUBS_HALF -> R.string.setup_note_subs_half
         Note.SUBS_NO_KEY -> R.string.setup_note_subs_no_key
+        Note.REST_KEPT -> R.string.setup_note_rest_kept
         Note.NOT_SAVED -> R.string.setup_note_not_saved
         Note.INVALID -> R.string.setup_problem_invalid
         Note.OFFLINE -> R.string.setup_problem_offline

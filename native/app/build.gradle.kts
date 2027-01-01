@@ -7,7 +7,7 @@ plugins {
 // updater compares it, update/Updater.kt): X.Y.Z, each part 0 to 999, and its code X·1 000 000 + Y·1 000 + Z, so the code
 // rises with the name. Raised by hand before a version goes to the household's TV to be validated, never lowered.
 // -Pnocte.version=X.Y.Z builds another, for the updater's tests on the emulator (spike.md: Nocte, updates through GitHub)
-val nocteVersion: String = providers.gradleProperty("nocte.version").orNull ?: "0.8.1"
+val nocteVersion: String = providers.gradleProperty("nocte.version").orNull ?: "0.8.2"
 val nocteVersionCode: Int = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,3})""").matchEntire(nocteVersion)?.destructured
     ?.let { (major, minor, patch) -> major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt() }
     ?.takeIf { it > 0 }

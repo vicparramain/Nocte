@@ -79,7 +79,10 @@ class UpdateJob : JobService() {
         scope.launch {
             try {
                 when (params.jobId) {
-                    UpdateJobs.DAILY, UpdateJobs.SOON -> Updater.check(app, Updater.Why.DAILY)
+                    UpdateJobs.DAILY, UpdateJobs.SOON -> {
+                        Updater.check(app, Updater.Why.DAILY)
+                        Deliveries.look(app, Updater.Why.DAILY)
+                    }
                     UpdateJobs.INSTALL -> Updater.install(app, Updater.Why.DAILY)
                     UpdateJobs.AFTER -> Updater.afterCheck(app)
                 }

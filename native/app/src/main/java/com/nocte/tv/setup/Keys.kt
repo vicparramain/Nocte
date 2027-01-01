@@ -7,7 +7,7 @@ import com.nocte.tv.dev.Config
  * (Top 10 de la semana, the sagas, the services' titles), Gemini's (Ponme al día, ¿Qué me he perdido?, the rows Gemini
  * names, Buscar's requests), the Client ID of the household's Trakt app (the wizard's Trakt step, Ajustes › Trakt) and
  * the household's OpenSubtitles app key (the player's Buscar subtítulos; its account beside it: [SubsAccount]). Checked
- * by their form only: a key pasted whole passes, a cut or mixed-up one does not. Nothing here sends them anywhere.
+ * by their form only: a key pasted whole passes, a cut one does not. Nothing here sends them anywhere.
  */
 enum class KeyKind(val field: String) {
     TMDB("tmdb"),
@@ -16,8 +16,10 @@ enum class KeyKind(val field: String) {
     OPENSUBTITLES("opensubtitles");
 
     /**
-     * Whether [value] has this key's form: a v3 key (32 hex digits) or a v4 token for TMDb, Google's for Gemini, Trakt's 64,
-     * OpenSubtitles' 32 letters and digits.
+     * Whether [value] has this key's form: a v3 key (32 hex digits) or a v4 token for TMDb, OpenSubtitles' 32 letters and
+     * digits. Google's and Trakt's have no one form (Google's «AIza» and 35 more for years, «AQ.» and a longer tail with a
+     * full stop since 2026; Trakt's 64 hex digits, then 43 of any kind), and Nocte refused the new ones until 0.8.2: of
+     * those two, whatever is long enough and in one piece is taken.
      */
     fun fits(value: String): Boolean = when (this) {
         TMDB -> TMDB_V3.matches(value) || (value.length <= 1024 && TMDB_V4.matches(value))
@@ -37,12 +39,17 @@ enum class KeyKind(val field: String) {
     companion object {
         private val TMDB_V3 = Regex("[0-9a-fA-F]{32}")
         private val TMDB_V4 = Regex("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+")
-        private val GEMINI_KEY = Regex("[A-Za-z0-9_-]{30,128}")
-        private val TRAKT_ID = Regex("[0-9a-fA-F]{64}")
+        private val GEMINI_KEY = Regex("[!-~]{30,512}")
+        private val TRAKT_ID = Regex("[!-~]{40,512}")
         private val OPENSUBTITLES_KEY = Regex("[A-Za-z0-9]{32}")
 
-        /** What was pasted, as a key: spaces and quotes round it gone. */
-        fun clean(value: String): String = value.trim().trim('"', '\'', '`').trim()
+        /**
+         * What was pasted, as a key: the quotes round it gone, and any space, line break or unseen mark a message or a
+         * note left anywhere in it, since no key has one.
+         */
+        fun clean(value: String): String = value
+            .filterNot { it.isWhitespace() || it.isISOControl() || it.category == CharCategory.FORMAT }
+            .trim('"', '\'', '`', '“', '”', '‘', '’', '«', '»')
 
         /** [config] with each key given; a key not given stays as it was. */
         fun into(config: Config, keys: Map<KeyKind, String>): Config = config.copy(

@@ -31,6 +31,8 @@ enum class NoticeKind {
     TODAY_PREMIERE,
     /** A new Nocte is ready to install. */
     UPDATE,
+    /** The keys sent from home are in (update/Deliveries.kt). */
+    KEYS,
 }
 
 /** Where OK on a notice goes. */
@@ -175,6 +177,9 @@ object NoticeRules {
     /** [app], named [label], closed by itself: news for a minute. */
     fun fell(app: String, label: String, now: Long) = CornerNotice("fell:$app", NoticeKind.FELL, label, until = now + MINUTE, stamp = now,
         again = MINUTE, goes = NoticeGoes.App(app))
+
+    /** The keys that came [at], told once within [until]. */
+    fun keys(at: Long, until: Long) = CornerNotice("keys:$at", NoticeKind.KEYS, "", until = until, stamp = 0L, again = Long.MAX_VALUE / 2)
 
     fun update(version: String) = CornerNotice("update:$version", NoticeKind.UPDATE, version, until = Long.MAX_VALUE, stamp = 0L,
         again = Long.MAX_VALUE / 2, goes = NoticeGoes.Updates)

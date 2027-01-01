@@ -213,10 +213,11 @@
     <string name="setup_note_no_more_tries">Nocte tries no more passwords: one more wrong try could lock your account. Sign in with Quick Connect.</string>
     <string name="setup_note_bad_tmdb">That TMDb key is not whole: copy it again.</string>
     <string name="setup_note_bad_gemini">That Gemini key is not whole: copy it again.</string>
-    <string name="setup_note_bad_trakt">A Trakt Client ID is 64 letters and digits: copy it whole.</string>
+    <string name="setup_note_bad_trakt">That Trakt Client ID is not whole: copy it again.</string>
     <string name="setup_note_bad_opensubtitles">An OpenSubtitles key is 32 letters and digits: copy it whole.</string>
     <string name="setup_note_subs_email">OpenSubtitles signs in with the user name, not the email.</string>
     <string name="setup_note_subs_half">An OpenSubtitles account needs both the user name and the password.</string>
     <string name="setup_note_subs_no_key">An OpenSubtitles account needs the app\'s key too.</string>
+    <string name="setup_note_rest_kept">The rest is already saved.</string>
     <string name="setup_note_not_saved">The TV could not save it. Try again.</string>
 </resources>

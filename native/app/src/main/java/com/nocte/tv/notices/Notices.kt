@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import com.nocte.tv.Edition
 import com.nocte.tv.Out
 import com.nocte.tv.Quiet
 import com.nocte.tv.games.Pads
@@ -25,6 +26,7 @@ import com.nocte.tv.quick.DeviceKind
 import com.nocte.tv.quick.QuickReader
 import com.nocte.tv.quick.SEE_DEVICES
 import com.nocte.tv.ui.Freshness
+import com.nocte.tv.update.Deliveries
 import com.nocte.tv.update.Phase
 import com.nocte.tv.update.Updater
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +166,9 @@ object NoticeKeeper {
                 Notices.withdraw { it.kind == NoticeKind.UPDATE && it.name != version }
                 if (version != null) Notices.offer(app, NoticeRules.update(version))
             }
+        }
+        if (Edition.DELIVERIES) launch {
+            Deliveries.news.collect { at -> if (at != null) Notices.offer(app, NoticeRules.keys(at, Deliveries.until(at))) }
         }
         launch { devices(app) }
     }

@@ -359,13 +359,18 @@ private fun noticeIcon(notice: CornerNotice): ImageVector = when (notice.kind) {
     NoticeKind.BATTERY -> if (notice.device == DeviceKind.PAD) Icons.game else Icons.headphones
     NoticeKind.CONNECTED -> Icons.bluetooth
     NoticeKind.UPDATE -> Icons.sync
+    NoticeKind.KEYS -> Icons.spark
     NoticeKind.FELL -> Icons.restart
     else -> Icons.tv
 }
 
 @Composable
 private fun noticeName(notice: CornerNotice): String =
-    if (notice.kind == NoticeKind.UPDATE) stringResource(R.string.brand_name) + " " + notice.name else notice.name
+    when (notice.kind) {
+        NoticeKind.UPDATE -> stringResource(R.string.brand_name) + " " + notice.name
+        NoticeKind.KEYS -> stringResource(R.string.brand_name)
+        else -> notice.name
+    }
 
 /** A notice's few words; a programme's minutes count down as they go ([now], the minute's turn). */
 @Composable
@@ -381,6 +386,7 @@ private fun noticeWords(notice: CornerNotice, @Suppress("UNUSED_PARAMETER") now:
     NoticeKind.TODAY_SEASON -> stringResource(R.string.notice_today_season)
     NoticeKind.TODAY_PREMIERE -> stringResource(R.string.notice_today_premiere)
     NoticeKind.UPDATE -> stringResource(R.string.notice_update)
+    NoticeKind.KEYS -> stringResource(R.string.notice_keys)
     NoticeKind.FELL -> stringResource(R.string.notice_fell)
 }
 

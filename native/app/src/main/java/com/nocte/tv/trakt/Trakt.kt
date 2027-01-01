@@ -154,6 +154,21 @@ class Trakt(context: Context) {
         }
     }
 
+    /**
+     * An account signed in to from elsewhere (update/Deliveries.kt), kept as [connect] keeps one; not when this TV has its
+     * own, which stays. Whether it was taken.
+     */
+    fun take(account: TraktAccount, sync: Boolean): Boolean {
+        if (session.connected()) return false
+        session.write(account)
+        state.bind(account)
+        TraktFiles.setSync(folder, sync)
+        Out.i("trakt: connected from a delivery")
+        nudges.trySend(Unit)
+        scope.launch(Dispatchers.Main) { version++ }
+        return true
+    }
+
     /** The dialog closed: no more polling, and nothing kept of a code. */
     fun cancelSignIn() {
         signing?.cancel()

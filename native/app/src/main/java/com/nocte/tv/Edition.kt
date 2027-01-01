@@ -42,6 +42,12 @@ object Edition {
      */
     const val HOME_BUTTON = PLUS
 
+    /**
+     * The keys and Trakt's sign-in sent from home to a friend's TV, in a file it alone opens beside Nocte's releases
+     * (update/Delivery.kt, native/tools/deliver.py). The shared Nocte's alone: the household's come from its computer.
+     */
+    const val DELIVERIES = PLUS
+
     /** The household's Sonos soundbar (sonos/): Ajustes › Sonido, the player's and Panel rápido's switches. NocteOS's alone. */
     const val SOUNDBAR = OS
 }

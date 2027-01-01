@@ -213,10 +213,11 @@
     <string name="setup_note_no_more_tries">Nocte no prueba más contraseñas: otro fallo podría bloquear tu cuenta. Entra con Quick Connect.</string>
     <string name="setup_note_bad_tmdb">Esa clave de TMDb no está entera: cópiala otra vez.</string>
     <string name="setup_note_bad_gemini">Esa clave de Gemini no está entera: cópiala otra vez.</string>
-    <string name="setup_note_bad_trakt">El Client ID de Trakt son 64 letras y números: cópialo entero.</string>
+    <string name="setup_note_bad_trakt">Ese Client ID de Trakt no está entero: cópialo otra vez.</string>
     <string name="setup_note_bad_opensubtitles">La clave de OpenSubtitles son 32 letras y números: cópiala entera.</string>
     <string name="setup_note_subs_email">En OpenSubtitles se entra con el nombre de usuario, no con el correo.</string>
     <string name="setup_note_subs_half">Para la cuenta de OpenSubtitles hacen falta el usuario y la contraseña.</string>
     <string name="setup_note_subs_no_key">La cuenta de OpenSubtitles necesita también la clave de la app.</string>
+    <string name="setup_note_rest_kept">Lo demás ya está guardado.</string>
     <string name="setup_note_not_saved">La tele no pudo guardarlo. Prueba otra vez.</string>
 </resources>
